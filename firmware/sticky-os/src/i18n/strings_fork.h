@@ -34,4 +34,3 @@ S(S_HASS_SETUP, "Smart home shows and switches your Home Assistant lights, switc
 S(S_HASS_GETTING, "Asking Home Assistant...")
 S(S_HASS_CANT, "Can't reach Home Assistant")
 S(S_HASS_UNAVAILABLE, "Unavailable")
-S(S_UPD_DONT_TURN_OFF, "Don't turn it off")  // the update screen on battery, where "Don't unplug" would make no sense

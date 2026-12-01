@@ -5,7 +5,7 @@
 // ---------------------------------------------------------------- software update
 
 // An install in progress, full screen: what it installs, a bar that moves
-// in tens of percent (each step a partial refresh), and not to unplug.
+// in tens of percent (each step a partial refresh), and that it restarts by itself.
 static void drawUpdating() {
   UpdInfo u = updInfo();
   bool restarting = u.state == UPD_RESTARTING;
@@ -20,8 +20,9 @@ static void drawUpdating() {
   char line[24];
   snprintf(line, sizeof line, "%d%%", pct);
   textCentre(W / 2, by + bh + 44, &FreeSansBold12pt7b, line);
-  textCentre(W / 2, by + bh + 110, &FreeSansBold18pt7b, T(restarting ? S_UPD_START_NEW : now.usb ? S_UPD_DONT_UNPLUG : S_UPD_DONT_TURN_OFF));
-  if (!restarting) textCentre(W / 2, by + bh + 150, &FreeSans12pt7b, T(S_UPD_RESTARTS));
+  // Fork: no "Don't unplug" warning; the title says it is updating, which is enough.
+  if (restarting) textCentre(W / 2, by + bh + 110, &FreeSansBold18pt7b, T(S_UPD_START_NEW));
+  else textCentre(W / 2, by + bh + 110, &FreeSans12pt7b, T(S_UPD_RESTARTS));
 }
 
 // Draws the current app. Photos use the four-grey refresh; the rest are black and white.
