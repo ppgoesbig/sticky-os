@@ -20,7 +20,7 @@ static void drawUpdating() {
   char line[24];
   snprintf(line, sizeof line, "%d%%", pct);
   textCentre(W / 2, by + bh + 44, &FreeSansBold12pt7b, line);
-  textCentre(W / 2, by + bh + 110, &FreeSansBold18pt7b, T(restarting ? S_UPD_START_NEW : S_UPD_DONT_UNPLUG));
+  textCentre(W / 2, by + bh + 110, &FreeSansBold18pt7b, T(restarting ? S_UPD_START_NEW : now.usb ? S_UPD_DONT_UNPLUG : S_UPD_DONT_TURN_OFF));
   if (!restarting) textCentre(W / 2, by + bh + 150, &FreeSans12pt7b, T(S_UPD_RESTARTS));
 }
 
