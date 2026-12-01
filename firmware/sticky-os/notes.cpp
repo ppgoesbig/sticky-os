@@ -214,6 +214,18 @@ void notesTestRelay(const String &host, int port) {
 
 static bool viaRelay() { return testHost.length() || cfg::str("openai.relay_host").length() > 0; }
 
+// Fork: another OpenAI-compatible service instead of OpenAI (ai.base_url),
+// e.g. https://api.groq.com/openai or https://openrouter.ai/api. It must
+// answer /v1/responses (and /v1/audio/transcriptions for voice); the models
+// are notes.ai_model and notes.stt_model, the key openai.api_key.
+static String aiBase() {
+  String b = cfg::str("ai.base_url");
+  while (b.endsWith("/")) b.remove(b.length() - 1);
+  if (b.endsWith("/v1")) b.remove(b.length() - 3);
+  return b.startsWith("https://") ? b : String("https://api.openai.com");
+}
+static bool otherAi() { return !viaRelay() && cfg::str("ai.base_url").startsWith("https://"); }
+
 // OpenAI's API, straight (checked against the public CAs), or through a
 // relay on your own network (openai.relay_host): an HTTPS server that takes
 // the same paths and passes them on, checked against your own CA (mqtt.ca)
@@ -235,7 +247,7 @@ static int post(const char *path, const String &type, const uint8_t *body, size_
   http.setConnectTimeout(NET_CONNECT_MS);
   String base = test    ? "https://" + testHost + ":" + testPort
                 : relay ? "https://" + cfg::str("openai.relay_host") + ":" + cfg::num("openai.relay_port")
-                        : String("https://api.openai.com");
+                        : aiBase();
   if (!http.begin(tls, base + path)) return -1;
   if (!test) http.addHeader("Authorization", "Bearer " + cfg::str("openai.api_key"));
   // Which speech-to-text engine the relay uses: OpenAI's, or its own
@@ -265,7 +277,7 @@ static int post(const char *path, const String &type, const uint8_t *body, size_
 
 // What went wrong, in plain words for the screen.
 static String failure(int code, const String &reply) {
-  const char *who = viaRelay() ? T(S_N_SVC_RELAY) : "OpenAI";
+  const char *who = viaRelay() ? T(S_N_SVC_RELAY) : otherAi() ? T(S_N_SVC_AI) : "OpenAI";
   if (code < 0) return netFailText(who, code);
   if (reply.indexOf("insufficient_quota") >= 0) return T(S_N_AI_NO_CREDIT);
   if (reply.indexOf("expired") >= 0 || reply.indexOf("invalid_api_key") >= 0 || code == 401) return T(S_N_AI_KEY_REJECTED);

@@ -874,6 +874,13 @@ static void settingsLoad() {
     prefs.putBool("bus_shown", true);
   }
   settings.gamesHidden = prefs.getUInt("ghidden", 0);
+  // Fork: Tutor (Romanian 7th-grade geometry lessons) starts hidden, once;
+  // Settings > Home screen > Games brings it back.
+  if (!prefs.getBool("fork_hid", false)) {
+    settings.gamesHidden |= 1u << GAME_TUTOR7;
+    prefs.putBool("fork_hid", true);
+    prefs.putUInt("ghidden", settings.gamesHidden);
+  }
   settings.fullScreen = prefs.getUInt("full", 0) & (1u << APP_PHOTOS | 1u << APP_QUOTE);
   settings.fullTried = prefs.getBool("fulltried", false);
 }
