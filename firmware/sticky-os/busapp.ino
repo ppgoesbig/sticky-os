@@ -216,9 +216,9 @@ static int busStopBlock(int x, int y, int w, const BusBoard &b, const char *code
 // One departure in the list: the route, where it goes, the minutes (bold:
 // live; plain: the timetable's) and the clock time.
 static void busRow(int x, int y, int w, int h, const BusDep &d, time_t now) {
-  char hm[8];
+  char hm[12];
   time_t at = d.at;
-  strftime(hm, sizeof hm, "%H:%M", localtime(&at));
+  tStrftime(hm, sizeof hm, "%H:%M", localtime(&at));
   int cy = y + h / 2;
   int bw = busBadge(x, cy - 17, 34, &FreeSansBold12pt7b, d.line, INK, 62);
   int timeW = textW(&FreeSans12pt7b, "00:00"), minsRight = x + w - timeW - 18;
@@ -403,9 +403,9 @@ static void drawBusLater(const char *code, int i, int n, const BusBoard &b, time
       y += rowH;
       day = dd;
     }
-    char hm[8];
+    char hm[12];
     time_t at = d.at;
-    strftime(hm, sizeof hm, "%H:%M", localtime(&at));
+    tStrftime(hm, sizeof hm, "%H:%M", localtime(&at));
     int cy = y + rowH / 2;
     int bw = busBadge(16, cy - 16, 32, &FreeSansBold12pt7b, d.line, INK, 62);
     int timeW = textW(&FreeSansBold12pt7b, "00:00");
@@ -546,9 +546,9 @@ static void busCommand(String args) {
     if (busError[i].length()) Serial.printf(", error: %s", busError[i].c_str());
     Serial.println();
     for (int k = 0; have && k < b.n; k++) {
-      char hm[8];
+      char hm[12];
       time_t at = b.dep[k].at;
-      strftime(hm, sizeof hm, "%H:%M", localtime(&at));
+      tStrftime(hm, sizeof hm, "%H:%M", localtime(&at));
       Serial.printf("bus:   %s %s %s %s\n", b.dep[k].line, hm, b.dep[k].live ? "live" : "timetable", b.dep[k].dest);
     }
   }

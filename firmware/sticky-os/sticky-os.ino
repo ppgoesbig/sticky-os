@@ -70,6 +70,7 @@
 #include <Fonts/FreeSerifItalic24pt7b.h>
 #include "src/fonts/FreeSerifItalic32pt7b.h"  // the Quote app's full screen
 #include "src/fonts/FreeSerifItalic40pt7b.h"
+#include "src/fonts/ClockDigits.h"  // fork: the Clock's and the Timer's digits
 // The letters beyond ASCII for each of them (glyphs.h).
 #ifdef STICKY_FREESANS  // fork: Inter's are in its own headers
 #include "src/fonts/FreeSans9ptExt.h"
@@ -280,7 +281,7 @@ enum Screen { SCREEN_HOME, SCREEN_APP, SCREEN_QUICK, SCREEN_WELCOME };
 
 // Settings, like Android's: a main list and a page for each choice. WiFi
 // has three: the saved networks, a scan to add one, and one saved network.
-enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE, SP_CLEAN, SP_KEY_UP, SP_KEY_DOWN, SP_SLEEP_FACE, SP_AMBIENT };
+enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE, SP_CLEAN, SP_KEY_UP, SP_KEY_DOWN, SP_SLEEP_FACE, SP_AMBIENT, SP_OK_MODE };
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
 // ROW_BRAND: About's first page, a page of its own (drawAboutHome()).
@@ -320,7 +321,11 @@ struct Settings {
   int downApp = APP_NOTES;  // fork: the same for DOWN
   int sleepFace = 1;        // fork: the sleep screen, 0 as it was (upstream), 1 the clock
   int ambientChoice = 2;    // fork: index into AMBIENT_MIN (fork_sleep.ino), how often the clock redraws asleep
+  bool batteryPct = true;   // fork: the battery's percentage in the status bar
+  bool clock12 = true;      // fork: 12-hour time ("2:30 PM") everywhere a time is shown
+  int okMode = 0;           // fork: OK_SLEEP_ASK, or OK_UPSTREAM (a press is the app's action, held a voice note)
 };
+enum { OK_SLEEP_ASK, OK_UPSTREAM };  // fork: what the OK button does (Settings > OK button)
 static const int KEY_HOLD_MS = 900;  // fork: how long UP or DOWN alone is held to open its app
 static const int KEY_NONE = 99;      // fork: the "Nothing" row on the shortcut pages
 // Fork: the ghosting budget show() allows before a full refresh (upstream: 60).
@@ -864,6 +869,10 @@ static void settingsLoad() {
   settings.downApp = prefs.getInt("kdown", APP_NOTES);
   settings.sleepFace = constrain(prefs.getInt("sface", 1), 0, 1);
   settings.ambientChoice = constrain(prefs.getInt("amb", 2), 0, 3);
+  settings.batteryPct = prefs.getBool("batpct", true);
+  settings.clock12 = prefs.getBool("clk12", true);
+  settings.okMode = constrain(prefs.getInt("okmode", OK_SLEEP_ASK), 0, 1);
+  i18nClock12(settings.clock12);
   if (settings.upApp >= APP_COUNT) settings.upApp = -1;
   if (settings.downApp >= APP_COUNT) settings.downApp = -1;
   settings.hidden = prefs.getUInt("hidden", 0) & ~(1u << APP_SETTINGS);
@@ -887,6 +896,12 @@ static void settingsLoad() {
     prefs.putBool("fork_hid", true);
     prefs.putUInt("ghidden", settings.gamesHidden);
   }
+  // Fork: Recipes starts hidden too, once; Settings > Home screen brings it back.
+  if (!prefs.getBool("fork_hid2", false)) {
+    settings.hidden |= 1u << APP_RECIPES;
+    prefs.putBool("fork_hid2", true);
+    prefs.putUInt("hidden", settings.hidden);
+  }
   settings.fullScreen = prefs.getUInt("full", 0) & (1u << APP_PHOTOS | 1u << APP_QUOTE);
   settings.fullTried = prefs.getBool("fulltried", false);
 }
@@ -901,6 +916,10 @@ static void settingsSave() {
   prefs.putInt("kdown", settings.downApp);
   prefs.putInt("sface", settings.sleepFace);
   prefs.putInt("amb", settings.ambientChoice);
+  prefs.putBool("batpct", settings.batteryPct);
+  prefs.putBool("clk12", settings.clock12);
+  prefs.putInt("okmode", settings.okMode);
+  i18nClock12(settings.clock12);
   prefs.putUInt("hidden", settings.hidden);
   prefs.putUInt("ghidden", settings.gamesHidden);
   prefs.putUInt("full", settings.fullScreen);
@@ -1115,10 +1134,12 @@ static void drawBar() {
   int right = W - 16;
   batteryIcon(right - 40, 12);
   right -= 48;
-  if (now.battery) snprintf(line, sizeof line, "%d%%", now.percent);
-  else strlcpy(line, "--", sizeof line);
-  textRight(right, 29, &FreeSansBold12pt7b, line);
-  right -= textW(&FreeSansBold12pt7b, line) + 12;
+  if (settings.batteryPct) {  // fork: Settings > Battery percentage
+    if (now.battery) snprintf(line, sizeof line, "%d%%", now.percent);
+    else strlcpy(line, "--", sizeof line);
+    textRight(right, 29, &FreeSansBold12pt7b, line);
+    right -= textW(&FreeSansBold12pt7b, line) + 12;
+  }
   if (now.usb) {
     boltIcon(right - 12, 11);
     right -= 26;
@@ -1131,26 +1152,19 @@ static void drawBar() {
   edge = right - 14;
   bluetoothIcon(right - 14, 10, setupMode);  // Bluetooth is on in setup mode only
   right -= 26;
-  if (photosCardIn()) {
-    edge = right - 16;
-    cardIcon(right - 16, 11);
-    right -= 28;
-  }
+  // Fork: no card icon (upstream shows one while a microSD card is in).
   if (sleepingNow) {
     edge = right - 20;
     moonIcon(right - 20, 10, INK, PAPER);
     right -= 32;
   }
 
+  // Fork: no house (upstream draws one in an app); a tap on the bar still goes home.
   int x = 16;
   bool inApp = screen == SCREEN_APP || (screen == SCREEN_QUICK && quickFrom == SCREEN_APP);
-  if (inApp) {
-    houseIcon(x, 11);
-    x += 36;
-  }
   if (!(inApp && app == APP_PHOTOS) && timeKnown()) {  // photos stay up for minutes: a clock there would be wrong
     time_t t = time(nullptr);
-    strftime(line, sizeof line, "%H:%M", localtime(&t));
+    tStrftime(line, sizeof line, "%H:%M", localtime(&t));
     text(x, 29, &FreeSansBold12pt7b, line);
     x = canvas->getCursorX() + 14;
   }
@@ -1181,39 +1195,45 @@ static void drawBar() {
 
 // ---------------------------------------------------------------- clock
 
-static void segmentDigit(int x, int y, int w, int h, int t, int digit) {
-  static const uint8_t SEGMENTS[] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};  // gfedcba
-  uint8_t on = digit < 0 ? 0x40 : SEGMENTS[digit % 10];
-  int half = (h - t) / 2, r = t / 2;
-  if (on & 0x01) canvas->fillRoundRect(x + r, y, w - t, t, r, INK);
-  if (on & 0x40) canvas->fillRoundRect(x + r, y + half, w - t, t, r, INK);
-  if (on & 0x08) canvas->fillRoundRect(x + r, y + h - t, w - t, t, r, INK);
-  if (on & 0x20) canvas->fillRoundRect(x, y + r + 2, t, half - 4, r, INK);
-  if (on & 0x02) canvas->fillRoundRect(x + w - t, y + r + 2, t, half - 4, r, INK);
-  if (on & 0x10) canvas->fillRoundRect(x, y + half + r + 2, t, half - 4, r, INK);
-  if (on & 0x04) canvas->fillRoundRect(x + w - t, y + half + r + 2, t, half - 4, r, INK);
+// Fork: the Clock's and the Timer's digits in Inter Display Bold (ClockDigits.h), in
+// place of upstream's seven segments. Each digit sits in a cell as wide as the widest,
+// so the time doesn't shift as it changes. `s`: digits, ':' and '-'. The digits'
+// tops at `top`; returns their height. (Their offsets are from half way up the
+// digits, and their line height is the digits' height: digits.py.)
+static int bigTime(const GFXfont *f, const char *s, int cx, int top) {
+  auto g = [f](char c) -> const GFXglyph & { return f->glyph[c - f->first]; };
+  int cell = 0;
+  for (char c = '0'; c <= '9'; c++) cell = max<int>(cell, g(c).xAdvance);
+  int colon = g(':').xAdvance * 115 / 100, total = 0;
+  for (const char *p = s; *p; p++) total += *p == ':' ? colon : cell;
+  int height = f->yAdvance, base = top + height - height / 2, x = cx - total / 2;
+  canvas->setFont(f);
+  canvas->setTextColor(INK);
+  for (const char *p = s; *p; p++) {
+    int w = *p == ':' ? colon : cell;
+    if (*p >= f->first && *p <= f->last) {
+      canvas->setCursor(x + (w - g(*p).xAdvance) / 2, base);
+      canvas->write(*p);
+    }
+    x += w;
+  }
+  canvas->setFont(nullptr);
+  return height;
 }
 
 static void drawClock() {
-  // The digits are sized from the width, so they fill either way up.
-  const int DW = W * 15 / 100, DH = DW * 7 / 4, TH = DW * 22 / 100, GAP = DW * 18 / 100, COLON = DW * 42 / 100;
-  int x = (W - (4 * DW + 2 * GAP + COLON)) / 2, y = BODY_Y + (TALL ? 150 : 34);
+  // Fork: real digits (bigTime), the big ones across, the smaller ones upright;
+  // 12-hour time (Settings) without a leading zero and without AM/PM, as phones do.
   bool known = timeKnown();
   time_t t = time(nullptr);
   struct tm tm = *localtime(&t);
-  int digits[4] = {tm.tm_hour / 10, tm.tm_hour % 10, tm.tm_min / 10, tm.tm_min % 10};
-  for (int i = 0; i < 4; i++) {
-    segmentDigit(x, y, DW, DH, TH, known ? digits[i] : -1);
-    x += DW + (i == 1 ? 0 : GAP);
-    if (i == 1) {
-      canvas->fillCircle(x + COLON / 2, y + DH / 3, TH / 2, INK);
-      canvas->fillCircle(x + COLON / 2, y + DH * 2 / 3, TH / 2, INK);
-      x += COLON;
-    }
-  }
-
   char line[64];
-  int below = y + DH;
+  int hour = tm.tm_hour;
+  if (settings.clock12) hour = hour % 12 ? hour % 12 : 12;
+  if (!known) strlcpy(line, "--:--", sizeof line);
+  else snprintf(line, sizeof line, settings.clock12 ? "%d:%02d" : "%02d:%02d", hour, tm.tm_min);
+  int y = BODY_Y + (TALL ? 150 : 46);
+  int below = y + bigTime(TALL ? &ClockDigits120 : &ClockDigits178, line, W / 2, y);
   if (!known) {
     // No network saved: say where WiFi is set (landscape has room for one line only).
     bool noNets = !netUp() && cfg::wifiNetworks().empty();
@@ -1227,7 +1247,7 @@ static void drawClock() {
     textCentre(W / 2, below + 114, &FreeSansBold18pt7b, line);
   } else {
     tStrftime(line, sizeof line, T(S_FMT_DATE_FULL), &tm);
-    textCentre(W / 2, below + 60, &FreeSansBold18pt7b, line);
+    textCentre(W / 2, below + 70, &FreeSansBold18pt7b, line);
   }
 
   if (now.climate) {
@@ -1237,7 +1257,7 @@ static void drawClock() {
     snprintf(number, sizeof number, "%.1f", shownTemp(now.tempC));
     decimalFix(number);
     int width = textW(font, number) + 16 + textW(font, line);
-    tempText((W - width) / 2, below + (TALL ? 190 : 124), font, shownTemp(now.tempC), 1, line);
+    tempText((W - width) / 2, below + (TALL ? 190 : 130), font, shownTemp(now.tempC), 1, line);
   }
 }
 

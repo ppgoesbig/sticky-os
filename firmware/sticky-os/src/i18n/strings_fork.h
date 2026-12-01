@@ -34,3 +34,15 @@ S(S_HASS_SETUP, "Smart home shows and switches your Home Assistant lights, switc
 S(S_HASS_GETTING, "Asking Home Assistant...")
 S(S_HASS_CANT, "Can't reach Home Assistant")
 S(S_HASS_UNAVAILABLE, "Unavailable")
+S(S_SET_CLOCK12, "12-hour time")  // Settings, Display: a switch
+S(S_CLOCK12_ON, "2:30 PM")         // its value, on
+S(S_CLOCK12_OFF, "14:30")          // its value, off
+S(S_SET_BATTERY_PCT, "Battery percentage")  // Settings, Display: the number beside the battery in the status bar
+S(S_SET_OK_BUTTON, "OK button")    // Settings, Sound and power: what the top button does
+S(S_OK_SLEEP_ASK, "Press to sleep, hold to ask the AI")
+S(S_OK_SLEEP_ASK_HINT, "Like a phone's side button")
+S(S_OK_UPSTREAM, "Press for the app, hold for a voice note")
+S(S_TAP_RETRY, "Tap to try again")  // in place of "Press OK to try again" when OK puts the board to sleep
+S(S_Q_CLOSE_SWIPE, "Swipe up to close")
+S(S_HOURS_BACK_TAP, "Tap the day again to go back")
+S(S_TIMER_ENDS, "> %H:%M")  // Timer, under the bar: when it rings, "> 2:30 PM"

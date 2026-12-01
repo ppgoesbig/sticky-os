@@ -56,6 +56,10 @@ String TP(StrId id, long n) {
 
 String TItem(StrId list, int index) { return part(T(list), index); }
 
+static bool clock12;
+void i18nClock12(bool on) { clock12 = on; }
+bool i18nIsClock12() { return clock12; }
+
 size_t tStrftime(char *out, size_t size, const char *format, const struct tm *tm) {
   String s;
   char piece[48], spec[3] = {'%', 0, 0};
@@ -65,6 +69,13 @@ size_t tStrftime(char *out, size_t size, const char *format, const struct tm *tm
       continue;
     }
     char c = *++p;
+    if (c == 'H' && clock12 && !strncmp(p + 1, ":%M", 3)) {  // fork: "2:30 PM"
+      int h = tm->tm_hour % 12;
+      snprintf(piece, sizeof piece, "%d:%02d %s", h ? h : 12, tm->tm_min, tm->tm_hour < 12 ? "AM" : "PM");
+      s += piece;
+      p += 3;
+      continue;
+    }
     switch (c) {
       case 'A': s += TItem(S_DAYS, tm->tm_wday); break;
       case 'a': s += TItem(S_DAYS_SHORT, tm->tm_wday); break;

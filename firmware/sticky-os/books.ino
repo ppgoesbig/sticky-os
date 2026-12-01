@@ -553,7 +553,7 @@ static void booksDrawHeader(bool marked) {
   char right[24] = "";
   if (timeKnown()) {
     time_t t = time(nullptr);
-    strftime(right, sizeof right, "%H:%M", localtime(&t));
+    tStrftime(right, sizeof right, "%H:%M", localtime(&t));
   }
   if (now.battery) snprintf(right + strlen(right), sizeof right - strlen(right), "%s%d%%", right[0] ? "   " : "", now.percent);
   int rw = textW(&FreeSans9pt7b, right);

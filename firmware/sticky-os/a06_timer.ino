@@ -12,8 +12,10 @@ static bool pomoOn;      // the Focus cycle is running
 static int pomoRound;    // 1..4: which focus this is (or the break after it)
 static bool pomoBreak;   // in a break
 static const int POMO_FOCUS_MIN = 25, POMO_BREAK_MIN = 5, POMO_LONG_MIN = 15, POMO_ROUNDS = 4;
+static int timerTotalS = 1;  // fork: the running timer's whole length, +1 and +5 included: its bar
 static void pomoPhase(int minutes) {
   timerMinutes = minutes;
+  timerTotalS = minutes * 60;
   timerRingsAt = millis() + minutes * 60000UL;
   timerRunning = true;
   timerSay = "";
@@ -40,31 +42,30 @@ static void drawTimer() {
   timerDrawnAt = millis();
   int left = timerRunning ? timerSecondsLeft() : timerMinutes * 60;
   int mm = left / 60, ss = left % 60;
-  bool hours = mm >= 100;
-  int digits[4] = {hours ? 9 : mm / 10, hours ? 9 : mm % 10, ss / 10, ss % 10};
-  const int DW = TALL ? 72 : 76, DH = DW * 7 / 4, TH = DW * 22 / 100, GAP = DW * 18 / 100, COLON = DW * 42 / 100;
-  int x = (W - (4 * DW + 2 * GAP + COLON)) / 2, y = BODY_Y + (TALL ? 70 : 22);
-  for (int i = 0; i < 4; i++) {
-    segmentDigit(x, y, DW, DH, TH, digits[i]);
-    x += DW + (i == 1 ? 0 : GAP);
-    if (i == 1) {
-      canvas->fillCircle(x + COLON / 2, y + DH / 3, TH / 2, INK);
-      canvas->fillCircle(x + COLON / 2, y + DH * 2 / 3, TH / 2, INK);
-      x += COLON;
-    }
-  }
+  if (mm >= 100) mm = 99;  // as upstream: 99:ss past 99 minutes
   char line[64];
+  snprintf(line, sizeof line, "%02d:%02d", mm, ss);
+  // Fork: real digits, as big as the clock's across, and while it runs a bar
+  // under them that empties as the time runs out.
+  int y = BODY_Y + (TALL ? 70 : 24);
+  int below = y + bigTime(TALL ? &ClockDigits120 : &ClockDigits178, line, W / 2, y);
   if (timerRunning) {
+    int bw = TALL ? W - 80 : 600, bh = 18, bx = (W - bw) / 2, by = below + (TALL ? 30 : 22);
+    canvas->drawRoundRect(bx, by, bw, bh, bh / 2, INK);
+    canvas->drawRoundRect(bx + 1, by + 1, bw - 2, bh - 2, bh / 2 - 1, INK);
+    int inner = bw - 10, fill = (int)((long)inner * min(left, timerTotalS) / max(timerTotalS, 1));
+    if (fill > 0) canvas->fillRoundRect(bx + 5, by + 5, max(fill, bh - 10), bh - 10, (bh - 10) / 2, INK);
+    below = by + bh;
     time_t end = time(nullptr) + left;
-    tStrftime(line, sizeof line, T(timeKnown() ? S_TIMER_RINGS : S_TIMER_RUNNING), localtime(&end));
-    if (pomoOn) {  // fork: "Focus 2 of 4 · rings at 14:32" / "Break · rings at 14:32"
+    tStrftime(line, sizeof line, T(timeKnown() ? S_TIMER_ENDS : S_TIMER_RUNNING), localtime(&end));
+    if (pomoOn) {  // fork: "Focus 2 of 4   > 2:32 PM" / "Break   > 2:32 PM"
       String phase = pomoBreak ? String(T(S_POMO_BREAK)) : TF(S_POMO_FOCUS_N, pomoRound, POMO_ROUNDS);
-      String all = phase + " \xC2\xB7 " + line;
+      String all = phase + "   " + line;
       utf8Copy(line, all.c_str(), sizeof line);
     }
   } else if (timerSay.length()) utf8Copy(line, timerSay.c_str(), sizeof line);
   else utf8Copy(line, T(S_TIMER_TAP), sizeof line);
-  textCentre(W / 2, y + DH + (TALL ? 60 : 42), TALL ? &FreeSansBold18pt7b : &FreeSansBold12pt7b, line);
+  textCentre(W / 2, below + (TALL ? 60 : 40), TALL ? &FreeSansBold18pt7b : &FreeSansBold12pt7b, line);
 
   for (int i = 0; i < timerButtonCount(); i++) {
     int bx, by, w, h;
@@ -90,7 +91,10 @@ static void timerTap(int x, int y) {
       pomoOn = !TIMER_PRESETS[i];
       pomoRound = 1, pomoBreak = false;
       pomoPhase(pomoOn ? POMO_FOCUS_MIN : TIMER_PRESETS[i]);
-    } else if (i < 2) timerRingsAt += (i == 0 ? 1 : 5) * 60000UL;
+    } else if (i < 2) {
+      timerRingsAt += (i == 0 ? 1 : 5) * 60000UL;
+      timerTotalS = max(timerTotalS + (i == 0 ? 1 : 5) * 60, timerSecondsLeft());
+    }
     else timerRunning = false, pomoOn = false, timerSay = T(S_TIMER_STOPPED);
     Serial.printf("timer: %s, %d s left\n", timerRunning ? "running" : "stopped", timerSecondsLeft());
     beep(2600, 30);

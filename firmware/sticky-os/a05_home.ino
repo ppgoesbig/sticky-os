@@ -229,7 +229,7 @@ static void drawHomeWidget() {
   HomeLayout L = homeLayout();
   int x = 24, y = BODY_Y;
   if (timeKnown()) {
-    strftime(line, sizeof line, "%H:%M", &tm);
+    tStrftime(line, sizeof line, "%H:%M", &tm);
     text(x, y + 56, &FreeSansBold24pt7b, line);
     tStrftime(line, sizeof line, T(S_FMT_WEEKDAY_DAY_MONTH), &tm);
     text(x, y + 92, &FreeSans12pt7b, line);
