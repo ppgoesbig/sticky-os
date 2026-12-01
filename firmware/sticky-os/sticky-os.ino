@@ -100,6 +100,7 @@
 #include "card.h"
 #include "config.h"
 #include "games.h"
+#include "habits.h"  // fork: the Habits app (habits.ino)
 #include "tutor7_core.h"
 #include "tutor7_lessons.h"
 #include "tutor7_ui.h"
@@ -255,15 +256,15 @@ static Readings now;
 // "app <n>" uses them): a new app takes the next number, and APP_ORDER says
 // where it goes on the home screen.
 enum App { APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS, APP_CLAUDE, APP_SETTINGS, APP_ABOUT,
-           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_BUS, APP_COUNT };
+           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_BUS, APP_HABITS, APP_COUNT };  // fork: Habits (habits.ino)
 // English, for the log; the screens use appName().
 static const char *const APP_NAMES[] = {"Clock", "Weather", "Calendar", "Notes", "Timer", "Photos", "Claude", "Settings", "About",
-                                        "Quote", "Recipes", "Games", "Books", "Bus"};
+                                        "Quote", "Recipes", "Games", "Books", "Bus", "Habits"};
 static const StrId APP_LABELS[] = {S_APP_CLOCK, S_APP_WEATHER, S_APP_CALENDAR, S_APP_NOTES, S_APP_TIMER, S_APP_PHOTOS,
                                    S_APP_CLAUDE, S_APP_SETTINGS, S_APP_ABOUT, S_APP_QUOTE, S_APP_RECIPES, S_APP_GAMES, S_APP_BOOKS,
-                                   S_APP_BUS};
+                                   S_APP_BUS, S_APP_HABITS};
 #define appName(a) T(APP_LABELS[a])  // a macro: Arduino puts its prototypes above the first function
-static const int APP_ORDER[APP_COUNT] = {APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS,
+static const int APP_ORDER[APP_COUNT] = {APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_HABITS, APP_TIMER, APP_PHOTOS,
                                          APP_BOOKS, APP_BUS, APP_QUOTE, APP_RECIPES, APP_GAMES, APP_CLAUDE, APP_SETTINGS, APP_ABOUT};
 
 // What fills the screen: the home screen, an app, the quick settings over
@@ -272,7 +273,7 @@ enum Screen { SCREEN_HOME, SCREEN_APP, SCREEN_QUICK, SCREEN_WELCOME };
 
 // Settings, like Android's: a main list and a page for each choice. WiFi
 // has three: the saved networks, a scan to add one, and one saved network.
-enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE, SP_CLEAN };
+enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE, SP_CLEAN, SP_KEY_UP, SP_KEY_DOWN, SP_SLEEP_FACE, SP_AMBIENT };
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
 // ROW_BRAND: About's first page, a page of its own (drawAboutHome()).
@@ -296,6 +297,8 @@ static const StrId TURN_LABELS[] = {S_TURN_AUTO, S_TURN_LANDSCAPE, S_TURN_LANDSC
 // "sleep2"; the old "sleep" key (0, 1 = 5 min, 2 = 30 min) is read once.
 static const int SLEEP_MINUTES[] = {0, 2, 5, 10, 15, 30, 60};  // no 1: "After %d minutes" is plural in every language
 static const int SLEEP_CHOICES = sizeof SLEEP_MINUTES / sizeof SLEEP_MINUTES[0];
+static const int AMBIENT_MIN[] = {0, 15, 30, 60};  // fork: Refresh while asleep, minutes (fork_sleep.ino)
+static const int AMBIENT_CHOICES = sizeof AMBIENT_MIN / sizeof AMBIENT_MIN[0];
 struct Settings {
   int turn = TURN_AUTO;
   bool sound = false;       // as the board came: buzzer off
@@ -306,7 +309,13 @@ struct Settings {
   uint32_t fullScreen = 0;  // apps shown full screen (a double tap in Photos or Quote), one bit each
   bool fullTried = false;   // full screen has been used once: Quote's hint stops showing
   int cleanChoice = 1;      // fork: index into CLEAN_BUDGET, how often a full refresh clears ghosts
+  int upApp = APP_TIMER;    // fork: the app UP held for a second opens (-1: none)
+  int downApp = APP_NOTES;  // fork: the same for DOWN
+  int sleepFace = 1;        // fork: the sleep screen, 0 as it was (upstream), 1 the clock
+  int ambientChoice = 2;    // fork: index into AMBIENT_MIN (fork_sleep.ino), how often the clock redraws asleep
 };
+static const int KEY_HOLD_MS = 900;  // fork: how long UP or DOWN alone is held to open its app
+static const int KEY_NONE = 99;      // fork: the "Nothing" row on the shortcut pages
 // Fork: the ghosting budget show() allows before a full refresh (upstream: 60).
 static const int CLEAN_BUDGET[] = {30, 60, 120};
 static const StrId CLEAN_LABELS[] = {S_CLEAN_OFTEN, S_CLEAN_NORMAL, S_CLEAN_RARELY};
@@ -318,6 +327,8 @@ static uint32_t lastActivity;
 RTC_DATA_ATTR static int app = APP_CLOCK;   // kept across deep sleep
 RTC_DATA_ATTR static int screen = SCREEN_HOME;
 RTC_DATA_ATTR static int photoIndex = 0;
+RTC_DATA_ATTR static int sleepSwapApp = -1;  // fork: the app the Clock sleep screen stood in for (fork_sleep.ino)
+RTC_DATA_ATTR static int sleepSwapScreen;
 
 // Declared up here: Arduino writes its function prototypes above the first function.
 enum Sky { SKY_CLEAR, SKY_PARTLY, SKY_CLOUD, SKY_FOG, SKY_RAIN, SKY_SNOW, SKY_THUNDER };
@@ -376,6 +387,8 @@ static struct { int16_t x, y, w, h; long date; } weatherDayHit[6];  // where Wea
 static int weatherDayHits;
 static int busPage;               // Bus: 0 the live times; 1 on the timetable's later ones (busapp.ino)
 static int busLastPage = -1;      // Bus: the last page there is, as last drawn; -1: not known yet
+static bool habitsTyping;         // fork, Habits: the keyboard is up for a new habit's name (habits.ino)
+static int habitDeleteArmed = -1; // fork, Habits: the habit whose name was tapped once
 static void quoteReset();         // the Quote app shows the day's quote again
 static int calendarPage, notesPage;
 static String notesSay;  // the AI's last line; empty: the hint (S_NOTES_HINT)
@@ -837,6 +850,12 @@ static void settingsLoad() {
     settings.sleepChoice = FROM_UPSTREAM[constrain(prefs.getInt("sleep", 0), 0, 2)];
   }
   settings.cleanChoice = constrain(prefs.getInt("clean", 1), 0, 2);
+  settings.upApp = prefs.getInt("kup", APP_TIMER);
+  settings.downApp = prefs.getInt("kdown", APP_NOTES);
+  settings.sleepFace = constrain(prefs.getInt("sface", 1), 0, 1);
+  settings.ambientChoice = constrain(prefs.getInt("amb", 2), 0, 3);
+  if (settings.upApp >= APP_COUNT) settings.upApp = -1;
+  if (settings.downApp >= APP_COUNT) settings.downApp = -1;
   settings.hidden = prefs.getUInt("hidden", 0) & ~(1u << APP_SETTINGS);
   // Bus is for the UK, so it starts hidden, until a stop is set: the first
   // start after that shows it once (Settings can hide it again).
@@ -861,6 +880,10 @@ static void settingsSave() {
   prefs.putBool("fahrenheit", settings.fahrenheit);
   prefs.putInt("sleep2", settings.sleepChoice);
   prefs.putInt("clean", settings.cleanChoice);
+  prefs.putInt("kup", settings.upApp);
+  prefs.putInt("kdown", settings.downApp);
+  prefs.putInt("sface", settings.sleepFace);
+  prefs.putInt("amb", settings.ambientChoice);
   prefs.putUInt("hidden", settings.hidden);
   prefs.putUInt("ghidden", settings.gamesHidden);
   prefs.putUInt("full", settings.fullScreen);
@@ -2760,7 +2783,7 @@ static bool appShown(int a);
 static std::vector<int> homeApps();
 static void openApp(int next);
 
-enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS, SI_ABOUT, SI_SETUP, SI_ADD, SI_UPDATE, SI_CHECK, SI_LANGUAGE, SI_CLEAN };
+enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS, SI_ABOUT, SI_SETUP, SI_ADD, SI_UPDATE, SI_CHECK, SI_LANGUAGE, SI_CLEAN, SI_KEY_UP, SI_KEY_DOWN };
 // A list row's icon: -1 none, 0.. a settings picture (SetIcon), 100 + n app
 // n's icon, ICON_SIGNAL + bars * 2 + locked: a network's signal (Settings -> WiFi).
 static const int ICON_SIGNAL = 200;
@@ -2814,6 +2837,14 @@ static void settingsIcon(int which, int cx, int cy) {  // about 32 x 32
       canvas->fillRect(cx + 11, cy + 3, 4, 11, INK);
       canvas->fillRect(cx - 15, cy + 11, 30, 4, INK);
       break;
+    case SI_KEY_UP:    // fork: a button with an arrow up
+    case SI_KEY_DOWN: {  // and down
+      canvas->drawRoundRect(cx - 12, cy - 12, 24, 24, 6, INK);
+      canvas->drawRoundRect(cx - 11, cy - 11, 22, 22, 5, INK);
+      int d = which == SI_KEY_UP ? -1 : 1;
+      canvas->fillTriangle(cx - 6, cy - 2 * d, cx + 6, cy - 2 * d, cx, cy + 6 * d, INK);
+      break;
+    }
     case SI_CLEAN:  // fork: a screen with a sweep and two sparkles
       canvas->drawRoundRect(cx - 14, cy - 10, 22, 18, 3, INK);
       canvas->drawRoundRect(cx - 13, cy - 9, 20, 16, 2, INK);
@@ -3029,6 +3060,27 @@ static std::vector<ListRow> settingsRows() {
       add(ROW_BACK, -1, -1, T(S_SET_CLEAN), "");
       for (int i = 0; i < 3; i++) add(ROW_RADIO, i, -1, T(CLEAN_LABELS[i]), i == 0 ? T(S_CLEAN_OFTEN_HINT) : i == 2 ? T(S_CLEAN_RARELY_HINT) : "", settings.cleanChoice == i);
       return rows;
+    case SP_SLEEP_FACE:
+      add(ROW_BACK, -1, -1, T(S_SET_SLEEP_FACE), "");
+      add(ROW_RADIO, 0, -1, T(S_SLEEP_FACE_AS_IT_WAS), "", settings.sleepFace == 0);
+      add(ROW_RADIO, 1, -1, T(S_SLEEP_FACE_CLOCK), T(S_SLEEP_FACE_CLOCK_HINT), settings.sleepFace == 1);
+      return rows;
+    case SP_AMBIENT:
+      add(ROW_BACK, -1, -1, T(S_SET_AMBIENT), "");
+      for (int i = 0; i < AMBIENT_CHOICES; i++) {
+        if (AMBIENT_MIN[i]) snprintf(v, sizeof v, T(S_AMBIENT_EVERY), AMBIENT_MIN[i]);
+        else utf8Copy(v, T(S_NEVER), sizeof v);
+        add(ROW_RADIO, i, -1, v, i ? T(S_AMBIENT_HINT) : "", settings.ambientChoice == i);
+      }
+      return rows;
+    case SP_KEY_UP:
+    case SP_KEY_DOWN: {
+      int now = settingsPage == SP_KEY_UP ? settings.upApp : settings.downApp;
+      add(ROW_BACK, -1, -1, T(settingsPage == SP_KEY_UP ? S_SET_KEY_UP : S_SET_KEY_DOWN), "");
+      add(ROW_RADIO, KEY_NONE, -1, T(S_KEY_NOTHING), "", now < 0);
+      for (int k = 0; k < APP_COUNT; k++) add(ROW_RADIO, APP_ORDER[k], -1, appName(APP_ORDER[k]), "", now == APP_ORDER[k]);
+      return rows;
+    }
     case SP_APPS:
       add(ROW_BACK, -1, -1, T(S_SET_HOME_APPS), "");
       for (int a : APP_ORDER)
@@ -3146,6 +3198,14 @@ static std::vector<ListRow> settingsRows() {
   if (SLEEP_MINUTES[settings.sleepChoice]) snprintf(v, sizeof v, T(S_SLEEP_AFTER), SLEEP_MINUTES[settings.sleepChoice]);
   else utf8Copy(v, T(S_NEVER), sizeof v);
   add(ROW_LINK, SP_SLEEP, SI_SLEEP, T(S_SET_SLEEP), v);
+  add(ROW_LINK, SP_SLEEP_FACE, SI_SLEEP, T(S_SET_SLEEP_FACE), T(settings.sleepFace ? S_SLEEP_FACE_CLOCK : S_SLEEP_FACE_AS_IT_WAS));
+  if (settings.sleepFace) {
+    if (AMBIENT_MIN[settings.ambientChoice]) snprintf(v, sizeof v, T(S_AMBIENT_EVERY), AMBIENT_MIN[settings.ambientChoice]);
+    else utf8Copy(v, T(S_NEVER), sizeof v);
+    add(ROW_LINK, SP_AMBIENT, SI_CLEAN, T(S_SET_AMBIENT), v);
+  }
+  add(ROW_LINK, SP_KEY_UP, SI_KEY_UP, T(S_SET_KEY_UP), settings.upApp < 0 ? T(S_KEY_NOTHING) : appName(settings.upApp));
+  add(ROW_LINK, SP_KEY_DOWN, SI_KEY_DOWN, T(S_SET_KEY_DOWN), settings.downApp < 0 ? T(S_KEY_NOTHING) : appName(settings.downApp));
   add(ROW_HEADER, -1, -1, T(S_SET_CONNECTIONS), "");
   if (netUp()) snprintf(v, sizeof v, "%s, %s, %d dBm", netName().c_str(), netAddress().c_str(), netSignal());
   else if (cfg::wifiNetworks().empty()) utf8Copy(v, T(S_NO_NETWORKS_TAP), sizeof v);
@@ -3299,6 +3359,10 @@ static void settingsTap(int y) {
       else if (settingsPage == SP_TEMPERATURE) settings.fahrenheit = r.id == 1;
       else if (settingsPage == SP_SLEEP) settings.sleepChoice = r.id;
       else if (settingsPage == SP_CLEAN) settings.cleanChoice = r.id;
+      else if (settingsPage == SP_SLEEP_FACE) settings.sleepFace = r.id;
+      else if (settingsPage == SP_AMBIENT) settings.ambientChoice = r.id;
+      else if (settingsPage == SP_KEY_UP) settings.upApp = r.id == KEY_NONE ? -1 : r.id;
+      else if (settingsPage == SP_KEY_DOWN) settings.downApp = r.id == KEY_NONE ? -1 : r.id;
       settingsSave();
       setRotation(wantedRotation());
       Serial.printf("settings: rotation %s, fahrenheit %d, sleep %d min\n", TURN_NAMES[settings.turn], settings.fahrenheit,
@@ -3459,6 +3523,7 @@ static uint8_t *photoBuffer;  // BODY_H rows of four-grey pixels
 static void openApp(int next);
 static void fetchFor(int which, bool force);
 static void deepSleep();
+static void sleepHardware();
 
 static int openTasks() {
   int n = 0;
@@ -3579,6 +3644,7 @@ static void appIcon(int a, int cx, int cy, int s) {
     case APP_GAMES: gamesFolderIcon(cx, cy, s * 135 / 100); break;  // a folder: four of its games, small
     case APP_BOOKS: booksIcon(cx, cy, s); break;
     case APP_BUS: busIcon(cx, cy, s, t); break;
+    case APP_HABITS: habitsIcon(cx, cy, s, t); break;
     case APP_ABOUT: {
       ring(cx, cy, r, t);
       canvas->fillCircle(cx, cy - r * 45 / 100, t, INK);
@@ -3605,6 +3671,7 @@ static void badge(int cx, int cy, int number) {
 static int appBadge(int a) {
   if (a == APP_NOTES) return openTasks();
   if (a == APP_TIMER && timerRunning) return (timerSecondsLeft() + 59) / 60;
+  if (a == APP_HABITS) return habitsLeftToday();
   return 0;
 }
 
@@ -3901,13 +3968,26 @@ static void quickTap(int x, int y) {
 
 // ---------------------------------------------------------------- timer
 
-static const int TIMER_PRESETS[] = {1, 3, 5, 10, 25, 60};
+// Fork: the last button is Focus (0 here), a Pomodoro cycle, in place of upstream's 60 min:
+// 25 min of focus, a 5 min break, and after the fourth focus a 15 min one; Stop ends it.
+static const int TIMER_PRESETS[] = {1, 3, 5, 10, 25, 0};
 static uint32_t timerDrawnAt;
+static bool pomoOn;      // the Focus cycle is running
+static int pomoRound;    // 1..4: which focus this is (or the break after it)
+static bool pomoBreak;   // in a break
+static const int POMO_FOCUS_MIN = 25, POMO_BREAK_MIN = 5, POMO_LONG_MIN = 15, POMO_ROUNDS = 4;
+static void pomoPhase(int minutes) {
+  timerMinutes = minutes;
+  timerRingsAt = millis() + minutes * 60000UL;
+  timerRunning = true;
+  timerSay = "";
+}
 
 static int timerButtonCount() { return timerRunning ? 3 : 6; }
 static const char *timerButtonLabel(int i) {
   static char label[40];
   if (timerRunning) return T(i == 0 ? S_TIMER_PLUS1 : i == 1 ? S_TIMER_PLUS5 : S_TIMER_STOP);
+  if (!TIMER_PRESETS[i]) return T(S_TIMER_FOCUS);
   snprintf(label, sizeof label, T(TIMER_PRESETS[i] == 60 ? S_TIMER_HOUR : S_MIN_SHORT), TIMER_PRESETS[i]);
   return label;
 }
@@ -3941,6 +4021,11 @@ static void drawTimer() {
   if (timerRunning) {
     time_t end = time(nullptr) + left;
     tStrftime(line, sizeof line, T(timeKnown() ? S_TIMER_RINGS : S_TIMER_RUNNING), localtime(&end));
+    if (pomoOn) {  // fork: "Focus 2 of 4 · rings at 14:32" / "Break · rings at 14:32"
+      String phase = pomoBreak ? String(T(S_POMO_BREAK)) : TF(S_POMO_FOCUS_N, pomoRound, POMO_ROUNDS);
+      String all = phase + " \xC2\xB7 " + line;
+      utf8Copy(line, all.c_str(), sizeof line);
+    }
   } else if (timerSay.length()) utf8Copy(line, timerSay.c_str(), sizeof line);
   else utf8Copy(line, T(S_TIMER_TAP), sizeof line);
   textCentre(W / 2, y + DH + (TALL ? 60 : 42), TALL ? &FreeSansBold18pt7b : &FreeSansBold12pt7b, line);
@@ -3966,12 +4051,11 @@ static void timerTap(int x, int y) {
     timerButton(i, bx, by, w, h);
     if (x < bx || x >= bx + w || y < by || y >= by + h) continue;
     if (!timerRunning) {
-      timerMinutes = TIMER_PRESETS[i];
-      timerRingsAt = millis() + timerMinutes * 60000UL;
-      timerRunning = true;
-      timerSay = "";
+      pomoOn = !TIMER_PRESETS[i];
+      pomoRound = 1, pomoBreak = false;
+      pomoPhase(pomoOn ? POMO_FOCUS_MIN : TIMER_PRESETS[i]);
     } else if (i < 2) timerRingsAt += (i == 0 ? 1 : 5) * 60000UL;
-    else timerRunning = false, timerSay = T(S_TIMER_STOPPED);
+    else timerRunning = false, pomoOn = false, timerSay = T(S_TIMER_STOPPED);
     Serial.printf("timer: %s, %d s left\n", timerRunning ? "running" : "stopped", timerSecondsLeft());
     beep(2600, 30);
     render(false);
@@ -3981,6 +4065,29 @@ static void timerTap(int x, int y) {
 
 // The time is up: show the timer whatever is on screen, and ring (even with sounds off).
 static void timerRing() {
+  if (pomoOn) {  // fork: the Focus cycle goes on by itself, with a short ring
+    if (pomoBreak) {
+      if (pomoRound >= POMO_ROUNDS) pomoRound = 0;
+      pomoRound++;
+      pomoBreak = false;
+      pomoPhase(POMO_FOCUS_MIN);
+    } else {
+      pomoBreak = true;
+      pomoPhase(pomoRound >= POMO_ROUNDS ? POMO_LONG_MIN : POMO_BREAK_MIN);
+    }
+    Serial.printf("timer: focus cycle, %s %d\n", pomoBreak ? "break after" : "focus", pomoRound);
+    screen = SCREEN_APP;
+    app = APP_TIMER;
+    noteOpen = -1;
+    render(false);
+    for (int k = 0; k < (pomoBreak ? 2 : 3); k++) {
+      tone(PIN_BUZZER, 2800, 120);
+      delay(220);
+    }
+    noTone(PIN_BUZZER);
+    lastActivity = millis();
+    return;
+  }
   timerRunning = false;
   time_t t = time(nullptr);
   char line[64];
@@ -4633,7 +4740,7 @@ static int voiceCardState(const char *&hint) {
   }
   if (listenHint) return hint = listenHint, 1;
   if (screen != SCREEN_APP || setupMode || updScreen || !notesPending()) return 0;
-  bool typing = (app == APP_NOTES && notesTyping) || (app == APP_RECIPES && recipeMode == RM_TYPING) || app == APP_GAMES;
+  bool typing = (app == APP_NOTES && notesTyping) || (app == APP_HABITS && habitsTyping) || (app == APP_RECIPES && recipeMode == RM_TYPING) || app == APP_GAMES;
   if (notesKind() == JOB_DICTATE) return typing ? (hint = T(S_TURNING_SPEECH), 2) : 0;
   if (app == APP_NOTES && noteJobPending() && !notesTyping && noteOpen < 0) return hint = T(S_TAP_TO_CANCEL), 2;
   if (app == APP_RECIPES && recipeMode == RM_LIST && recipeThinking()) return hint = T(S_WRITING_RECIPE_HINT), 2;
@@ -5244,6 +5351,7 @@ static void render(bool full) {
       break;
     case APP_CLAUDE: xSemaphoreTake(dataLock, portMAX_DELAY); drawClaude(); xSemaphoreGive(dataLock); break;
     case APP_BUS: xSemaphoreTake(dataLock, portMAX_DELAY); drawBus(); xSemaphoreGive(dataLock); break;
+    case APP_HABITS: drawHabits(); break;
     case APP_CALENDAR: xSemaphoreTake(dataLock, portMAX_DELAY); drawCalendar(); xSemaphoreGive(dataLock); break;
     case APP_NOTES: drawNotes(); break;
     case APP_SETTINGS: drawSettings(); break;
@@ -5445,7 +5553,13 @@ static void deepSleep() {
   // The screen stays as it was (e-paper keeps a picture with no power), drawn
   // once more with a full refresh and the moon that says it's asleep.
   sleepingNow = true;
+  sleepFaceSwap();  // fork: the clock as the sleep screen
   render(true);
+  sleepHardware();
+}
+
+// The board off but for the button (and, fork, the timer): the screen keeps its picture.
+static void sleepHardware() {
   seeed_epaper_panel_sleep(panel);
   while (digitalRead(PIN_BTN_OK) == LOW) delay(20);  // or the held button wakes it at once
   delay(60);
@@ -5467,6 +5581,7 @@ static void deepSleep() {
   gpio_pullup_en((gpio_num_t)PIN_BTN_OK);
   gpio_hold_en((gpio_num_t)PIN_BTN_OK);
   esp_sleep_enable_ext1_wakeup_io(1ULL << PIN_BTN_OK, ESP_EXT1_WAKEUP_ANY_LOW);
+  ambientArm();  // fork: and the timer, to redraw the clock
   gpio_deep_sleep_hold_en();
   Serial.println("power: deep sleep, OK wakes");
   Serial.flush();
@@ -5867,7 +5982,8 @@ static void notesPoll() {
   bool recipeTyping = screen == SCREEN_APP && app == APP_RECIPES && recipeMode == RM_TYPING;  // the same keyboard
   bool gameTyping = screen == SCREEN_APP && app == APP_GAMES && gamesTyping();
   if (kind == JOB_DICTATE) {
-    if (!notesTyping && !recipeTyping && !gameTyping) return;  // the keyboard has gone: the words aren't wanted
+    bool habitTyping = screen == SCREEN_APP && app == APP_HABITS && habitsTyping;  // fork
+    if (!notesTyping && !recipeTyping && !gameTyping && !habitTyping) return;  // the keyboard has gone: the words aren't wanted
     if (say.length()) noteKb.note = say;
     else {
       if (noteKb.text.length() && !noteKb.text.endsWith(" ")) noteKb.text += " ";
@@ -5881,7 +5997,7 @@ static void notesPoll() {
     notesPage = 0;
   }
   if (serialVoice) Serial.printf("voice: %s\n", say.c_str()), serialVoice = false;
-  if (screen == SCREEN_APP && (app == APP_NOTES || (app == APP_RECIPES && recipeTyping) || gameTyping)) render(false);
+  if (screen == SCREEN_APP && (app == APP_NOTES || (app == APP_RECIPES && recipeTyping) || gameTyping || app == APP_HABITS)) render(false);
 }
 
 // Cancel: a tap on the strip, or OK, while it's thinking.
@@ -5937,6 +6053,7 @@ static void openApp(int next) {
   if (app == APP_GAMES) gamesOpenApp();  // it opens on its launcher (a game left half-played waits there)
   if (app == APP_BOOKS) booksOpenApp();  // the book left open, else the library
   if (app == APP_BUS) busPage = 0;       // it opens on the live times
+  habitsTyping = false, habitDeleteArmed = -1;
   Serial.printf("app: %s\n", APP_NAMES[app]);
   fetchFor(app, false);  // nothing to show yet: ask for it; the screen redraws when it arrives
   photoAt = millis();
@@ -6051,6 +6168,7 @@ static void action() {  // OK, or a tap in the middle of the screen
   if (app == APP_RECIPES) return recipesAction();
   if (app == APP_GAMES) return gamesOk();
   if (app == APP_BOOKS) return booksOk();
+  if (app == APP_HABITS) return habitsOk();
   if (app == APP_BUS) busPage = 0;  // OK: back to now, and fetch
   readSensors();
   fetchFor(app, true);
@@ -6107,6 +6225,7 @@ static void tap(int x, int y) {
   if (app == APP_WEATHER && weatherTap(x, y)) return;  // a day: its hours
   if (app == APP_QUOTE) return quoteTap(x, y);
   if (app == APP_BUS) return busTap(x, y);
+  if (app == APP_HABITS) return habitsTap(x, y);
   if (app == APP_RECIPES) return recipesTap(x, y);
   if (app == APP_GAMES) return gamesTap(x, y);
   if (app == APP_NOTES && notesTyping) return typedNoteTap(x, y);
@@ -6613,6 +6732,9 @@ void setup() {
   touchOk = touchBegin();
   Serial.printf("touch: %s\n", touchOk ? "ok" : "FAILED");
   settingsLoad();
+  if (sensorBus) rtcChipLoad();  // fork: the time from the clock chip, more exact than the ESP32's after deep sleep
+  bool ambient = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER && sleepSwapApp >= 0;  // fork
+  if (!ambient) sleepFaceRestore();
   setupMode = prefs.getBool("setup_next", false);
   if (setupMode) prefs.remove("setup_next");  // once: a failed start doesn't come back to it
   if (screen == SCREEN_QUICK || screen == SCREEN_WELCOME || (screen == SCREEN_APP && !appShown(app))) screen = SCREEN_HOME;
@@ -6634,6 +6756,7 @@ void setup() {
   hourlyCache = (HourlyDay *)heap_caps_calloc(HOURLY_DAYS, sizeof(HourlyDay), MALLOC_CAP_SPIRAM);
   busBegin();
   photoStoreBegin(NW, NH - BAR_H, NH, NW - BAR_H, NW, NH);  // the Photos app's area, landscape and portrait; full screen
+  if (ambient && !setupMode) ambientWake();  // fork: the clock redrawn, and back to sleep (doesn't return)
   netBegin();  // before the network task: what both tasks read is loaded once, here
   if (cfg::reverted()) prefs.putBool("revnote", true);  // shown until it's dismissed, across restarts
   revertNotice = prefs.getBool("revnote", false) && !setupMode;
@@ -6796,6 +6919,22 @@ void loop() {
     interrupts();
     if (move) { beep(2600, 30); moveBy(move); }
   }
+  // Fork: UP or DOWN alone, held: open its app (Settings > Hold UP / Hold DOWN).
+  {
+    static uint32_t oneAt;
+    static int oneWas;  // 0 none, 1 UP, 2 DOWN
+    static bool oneFired;
+    int one = up && !down ? 1 : down && !up ? 2 : 0;
+    if (one != oneWas) { oneAt = millis(); oneFired = false; }
+    oneWas = one;
+    int target = one == 1 ? settings.upApp : one == 2 ? settings.downApp : -1;
+    if (one && !oneFired && !bothWas && target >= 0 && !setupMode && millis() - oneAt > KEY_HOLD_MS) {
+      oneFired = true;
+      beep(1800, 60);
+      Serial.printf("buttons: %s held, %s\n", one == 1 ? "UP" : "DOWN", APP_NAMES[target]);
+      openApp(target);
+    }
+  }
 
   // OK: held 400 ms is a voice note (until it's let go); a short press is the app's action.
   if (ok && !okWas) { okDownAt = millis(); okHeld = false; }
@@ -6901,6 +7040,7 @@ void loop() {
     bool first = shownMinute < 0;
     shownMinute = minute;
     quoteRefresh();  // after midnight the day's quote; once a day, today's from ZenQuotes
+    rtcChipTick();   // fork: NTP's time into the clock chip
     if (!first) {
       readSensors();
       if (screen == SCREEN_APP && app == APP_PHOTOS) {
