@@ -9,6 +9,7 @@ FreeSerifItalic*pt7b ones pixel for pixel in style and size.
 
   fontext <font.ttf> <points> <name> <codes.txt> > <name>Ext.h
   fontext book <font.ttf> <points> <name> <codes.txt> > <name>.h
+  fontext ui <font.ttf> <points> <name> <codes.txt> <line height> > <name>.h
 
 codes.txt: the code points, one hex number a line, sorted, the same file for
 every font (the board keeps one list of codes and an index into each
@@ -18,6 +19,12 @@ font's table). make.sh builds this and writes every font.
 as an Adafruit GFX font (what fontconvert writes: the library ships FreeSerif
 at 9, 12, 18 and 24 pt only), the same extra letters, and the line metrics
 measured from the glyphs (bookfonts.h).
+
+"ui" (fork) writes a whole interface font in one header, for a typeface
+Adafruit doesn't ship (the fork's Inter, make.sh): printable ASCII as an
+Adafruit GFX font named <name>pt7b with the given line height (yAdvance,
+kept the same as the FreeSans size it stands in for), and the extra letters
+as <name>ptExt. The points may have a fraction (11.5).
 */
 #include <ctype.h>
 #include <ft2build.h>
@@ -55,8 +62,11 @@ typedef struct { int offset, w, h, adv, xo, yo; } Glyph;
 // library's own fonts; FreeType since 2.10 or so hands back one blank pixel
 // for it, which the older tables here keep.
 static int raster(FT_Face face, unsigned code, Glyph *g, const char *name, int tidy) {
-  if (FT_Get_Char_Index(face, code) == 0) fprintf(stderr, "%s: no glyph for U+%04X\n", name, code);
-  if (FT_Load_Char(face, code, FT_LOAD_TARGET_MONO) || FT_Render_Glyph(face->glyph, FT_RENDER_MODE_MONO)) {
+  FT_UInt index = FT_Get_Char_Index(face, code);
+  // Two that some typefaces (Inter) leave out: the soft hyphen drawn as a hyphen, and ŉ as n.
+  if (index == 0 && (code == 0xAD || code == 0x149)) index = FT_Get_Char_Index(face, code == 0xAD ? '-' : 'n');
+  if (index == 0) fprintf(stderr, "%s: no glyph for U+%04X\n", name, code);
+  if (FT_Load_Glyph(face, index, FT_LOAD_TARGET_MONO) || FT_Render_Glyph(face->glyph, FT_RENDER_MODE_MONO)) {
     fprintf(stderr, "%s: U+%04X failed\n", name, code);
     return 0;
   }
@@ -102,14 +112,21 @@ static int reach(const Glyph *ascii, const char *chars, int below) {
 }
 
 int main(int argc, char *argv[]) {
-  int book = argc == 6 && !strcmp(argv[1], "book");
+  int ui = argc == 7 && !strcmp(argv[1], "ui");
+  int book = (argc == 6 && !strcmp(argv[1], "book")) || ui;
   if (argc != 5 && !book) {
-    fprintf(stderr, "usage: %s [book] font.ttf points name codes.txt\n", argv[0]);
+    fprintf(stderr, "usage: %s [book] font.ttf points name codes.txt\n       %s ui font.ttf points name codes.txt line-height\n", argv[0], argv[0]);
     return 1;
   }
   argv += book;
-  int size = atoi(argv[2]);
-  const char *name = argv[3];
+  int lineHeight = ui ? atoi(argv[5]) : 0;
+  double points = atof(argv[2]);
+  int size = (int)points;
+  // The GFX font's name and the extra letters' (book: <name>, <name>Ext; ui: <name>pt7b, <name>ptExt).
+  char gfx[96], ext[96];
+  snprintf(gfx, sizeof gfx, ui ? "%spt7b" : "%s", argv[3]);
+  snprintf(ext, sizeof ext, ui ? "%sptExt" : book ? "%sExt" : "%s", argv[3]);
+  const char *name = gfx;
   FILE *f = fopen(argv[4], "r");
   if (!f) return perror(argv[4]), 1;
   unsigned codes[2048];
@@ -125,18 +142,26 @@ int main(int argc, char *argv[]) {
   FT_UInt interpreter = TT_INTERPRETER_VERSION_35;
   FT_Property_Set(lib, "truetype", "interpreter-version", &interpreter);
   if (FT_New_Face(lib, argv[1], 0, &face)) return fprintf(stderr, "can't load %s\n", argv[1]), 1;
-  FT_Set_Char_Size(face, size << 6, 0, DPI, 0);
+  FT_Set_Char_Size(face, (FT_F26Dot6)(points * 64 + 0.5), 0, DPI, 0);
   const char *ttf = strrchr(argv[1], '/') ? strrchr(argv[1], '/') + 1 : argv[1];
 
   Glyph *g = calloc(n, sizeof *g);
   Glyph ascii[0x7F - 0x20];
   long asciiBytes = 0;
-  if (book) {
+  if (ui) {
+    printf("// %s and %s: %s at %g pt, 141 dpi (a %.1f px em), for the screens:\n", gfx, ext, ttf, points, points * DPI / 72);
+    printf("// printable ASCII as an Adafruit GFX font and the %d letters beyond it (glyphs.h).\n", n);
+    printf("// Made by firmware/tools/fontext (make.sh), rendered as Adafruit GFX's fontconvert does.\n");
+    printf("// The typeface's licence is with it in src/fonts. Generated: don't edit.\n");
+    printf("#pragma once\n#include <Adafruit_GFX.h>\n#include \"../../glyphs.h\"\n\n");
+  } else if (book) {
     printf("// %s: GNU FreeFont 20120503's %s at %d pt, 141 dpi (a %d px em), for the Books\n", name, ttf, size, (size * DPI + 36) / 72);
     printf("// app (bookfonts.h): printable ASCII as an Adafruit GFX font, the %d letters beyond it\n", n);
     printf("// (glyphs.h) and the line's measures. Made by firmware/tools/fontext, rendered as\n");
     printf("// Adafruit GFX's fontconvert does. GNU FreeFont is GPLv3 with the font exception.\n");
     printf("// Generated: don't edit.\n#pragma once\n#include \"../../bookfonts.h\"\n\n");
+  }
+  if (book) {
     printf("static const uint8_t %sBitmaps[] PROGMEM = {\n", name);
     for (int c = 0x20; c < 0x7F; c++) {
       Glyph *a = &ascii[c - 0x20];
@@ -149,10 +174,10 @@ int main(int argc, char *argv[]) {
       printf("  { %5d, %3d, %3d, %3d, %4d, %4d }%s  // '%c'\n", a->offset, a->w, a->h, a->adv, a->xo, a->yo, c < 0x7E ? "," : " ", c);
     }
     printf("};\n\nstatic const GFXfont %s PROGMEM = {(uint8_t *)%sBitmaps, (GFXglyph *)%sGlyphs, 0x20, 0x7E, %d};\n\n", name, name, name,
-           (int)(face->size->metrics.height >> 6));
+           ui ? lineHeight : (int)(face->size->metrics.height >> 6));
     asciiBytes = bytes + 8L * (0x7F - 0x20);
     bytes = 0, column = 0;
-    printf("static const uint8_t %sExtBitmaps[] PROGMEM = {\n", name);
+    printf("static const uint8_t %sBitmaps[] PROGMEM = {\n", ext);
   } else {
     printf("// %s: %d letters beyond ASCII (glyphs.h), made by firmware/tools/fontext from\n", name, n);
     printf("// GNU FreeFont 20120503's %s at %d pt, 141 dpi, as Adafruit GFX's own fonts.\n", ttf, size);
@@ -167,15 +192,16 @@ int main(int argc, char *argv[]) {
     }
   }
   if (!bytes) printf("  0x00");
-  printf(" };\n\nstatic const ExtGlyph %s%sGlyphs[] PROGMEM = {\n", name, book ? "Ext" : "");
+  printf(" };\n\nstatic const ExtGlyph %sGlyphs[] PROGMEM = {\n", ext);
   for (int i = 0; i < n; i++)
     printf("  { %6d, %3d, %3d, %3d, %4d, %4d }%s  // U+%04X\n", g[i].offset, g[i].w, g[i].h, g[i].adv, g[i].xo, g[i].yo,
            i + 1 < n ? "," : " ", codes[i]);
+  printf("};\n\nstatic const ExtFont %s = {%sBitmaps, %sGlyphs};\n\n", ext, ext, ext);
   if (!book) {
-    printf("};\n\nstatic const ExtFont %s = {%sBitmaps, %sGlyphs};\n\n", name, name, name);
     printf("// About %ld bytes of flash\n", bytes + 12L * n);
+  } else if (ui) {
+    printf("// About %ld bytes of flash\n", asciiBytes + bytes + 12L * n + 20);
   } else {
-    printf("};\n\nstatic const ExtFont %sExt = {%sExtBitmaps, %sExtGlyphs};\n\n", name, name, name);
     // The line's measures, in pixels from the baseline: the tall and the hanging
     // lower-case letters, x and capital height, and the ink of every glyph
     // (an accented capital rises above a 'd').

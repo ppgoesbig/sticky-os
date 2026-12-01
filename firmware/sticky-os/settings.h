@@ -11,7 +11,7 @@
 // The project's homes, as the About app shows them (and its QR code, SITE_URL).
 #define SITE_URL "https://sticky-os.space.fast"
 #define SITE_URL_SHORT "sticky-os.space.fast"
-#define SOURCE_URL_SHORT "github.com/Sticky-OS/sticky-os"
+#define SOURCE_URL_SHORT "github.com/ppgoesbig/sticky-os"  // this fork; upstream: github.com/Sticky-OS/sticky-os
 #define VIDEOS_URL_SHORT "youtube.com/@stickyosapp"
 
 // The panel's SPI clock for an SSD1677, which is only written to. (The
@@ -25,11 +25,12 @@
 // top folder when it doesn't exist. Baseline JPEG only.
 #define PHOTO_DIR "/sd/photos"
 
-// How often each thing is fetched, in minutes.
+// How often each thing is fetched, in minutes. Fork: fewer fetches for the
+// battery (upstream: weather 30, Claude 5, calendar 10).
 #define WEATHER_EVERY_MIN 30
-#define CLAUDE_EVERY_MIN 5
+#define CLAUDE_EVERY_MIN 15
 #define PHOTO_EVERY_MIN 10
-#define CALENDAR_EVERY_MIN 10
+#define CALENDAR_EVERY_MIN 15
 
 // The longest voice note.
 #define NOTES_MAX_SECONDS 30

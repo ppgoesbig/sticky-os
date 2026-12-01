@@ -4,13 +4,16 @@
 # punctuation marks, for every Adafruit GFX font the screens use; and the
 # Books app's reading typeface, whole (BookSerif*.h: ASCII, the same extra
 # letters and the line's measures; see bookfonts.h).
-#   firmware/tools/fontext/make.sh <folder with GNU FreeFont 20120503's .ttf files>
+#   firmware/tools/fontext/make.sh <folder with GNU FreeFont 20120503's .ttf files> [<folder with Inter's .ttf files>]
 # OUT=<folder> writes there instead of the firmware's src/fonts (to compare).
 # Needs FreeType (macOS: brew install freetype; Debian: libfreetype-dev). An Intel
 # Homebrew on Apple silicon: CFLAGS="-arch x86_64" make.sh ...
 # FreeFont: https://ftp.gnu.org/gnu/freefont/freefont-ttf-20120503.zip
+# Fork: the screens' typeface, Inter 4.1: https://github.com/rsms/inter/releases/tag/v4.1
+# (Inter-4.1.zip, extras/ttf). Without that folder, the Inter*.h headers stay as they are.
 set -euo pipefail
-TTF=${1:?usage: make.sh <folder with FreeSans*.ttf and FreeSerif*.ttf>}
+TTF=${1:?usage: make.sh <folder with FreeSans*.ttf and FreeSerif*.ttf> [<folder with Inter-Regular.ttf and Inter-Bold.ttf>]}
+INTER=${2:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:-"$HERE/../../sticky-os/src/fonts"}
 TMP=$(mktemp -d)
@@ -40,6 +43,19 @@ for spec in FreeSans:9 FreeSans:12 FreeSans:18 FreeSansBold:9 FreeSansBold:12 Fr
   "$TMP/fontext" "$TTF/$face.ttf" "$pt" "${face}${pt}ptExt" "$TMP/codes.txt" > "$OUT/${face}${pt}ptExt.h"
   echo "$face $pt pt: $(tail -1 "$OUT/${face}${pt}ptExt.h")"
 done
+
+# Fork: Inter for the screens (fonts.h), a whole font a header in place of each
+# FreeSans size: a little smaller in points, where Inter's hinting lands on the
+# same x-height (a cap height a pixel under), so a line measures within a few
+# per cent of FreeSans's; and FreeSans's line height (yAdvance).
+if [ -n "$INTER" ]; then
+  for spec in Regular:Inter:9:8.75:22 Regular:Inter:12:11.5:29 Regular:Inter:18:17:42 \
+              Bold:InterBold:9:8.75:22 Bold:InterBold:12:11.5:29 Bold:InterBold:18:17:42 Bold:InterBold:24:22.75:56; do
+    IFS=: read -r style name slot pt line <<< "$spec"
+    "$TMP/fontext" ui "$INTER/Inter-$style.ttf" "$pt" "${name}${slot}" "$TMP/codes.txt" "$line" > "$OUT/${name}${slot}pt.h"
+    echo "$name for $slot pt ($pt pt): $(tail -1 "$OUT/${name}${slot}pt.h")"
+  done
+fi
 
 # The Books app: FreeSerif in four styles at the seven text sizes, and two
 # larger bolds for chapter titles. bookfonts.cpp lists the same fonts: a
