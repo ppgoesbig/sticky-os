@@ -81,8 +81,8 @@ text gets the language as a hint).
 
 Text from the internet shows with its accents too: calendar events, notes,
 recipes, quotes and the AI's answers in any of these languages, Latin or
-Cyrillic. The fonts are Adafruit GFX's FreeSans and FreeSerif with a second
-table of 340 letters each (Latin-1, Latin Extended-A, Romanian's ș ț,
+Cyrillic. The fonts are Inter (this fork; upstream uses Adafruit GFX's
+FreeSans) and FreeSerif with a second table of 340 letters each (Latin-1, Latin Extended-A, Romanian's ș ț,
 Cyrillic, some punctuation), so a character outside them (Chinese, Arabic,
 emoji) still becomes an ASCII stand-in or nothing.
 
@@ -247,3 +247,6 @@ the rules of Solitaire, Mines, Four in a Row, Chess and the daily Sudoku and Non
   Sticky OS draws them with its own screens. The chess pieces are the
   "celtic" set by Maurizio Monge
   ([chess-art](https://github.com/maurimo/chess-art)), MIT.
+- This fork's screen typeface is [Inter](https://github.com/rsms/inter) by
+  Rasmus Andersson and the Inter Project Authors, under the SIL Open Font
+  Licence 1.1 (`firmware/sticky-os/src/fonts/Inter-OFL.txt`).

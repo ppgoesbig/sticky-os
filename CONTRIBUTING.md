@@ -289,6 +289,12 @@ and run it. Scripts that need shaping or thousands of glyphs (Chinese,
 Japanese, Arabic, Hindi...) need a different text engine: see the pull
 request that added the languages.
 
+This fork draws the screens in Inter instead of FreeSans: `src/fonts/fonts.h`
+points each FreeSans name the code uses at Inter's font for that size
+(`src/fonts/Inter*pt.h`: ASCII and the same 340 letters, from `make.sh`'s
+second folder), so upstream's screens merge unchanged. `-DSTICKY_FREESANS`
+builds with FreeSans again.
+
 The Books app reads in GNU FreeSerif (regular, italic, bold, bold italic at
 seven sizes, and larger bolds for chapter titles: `src/fonts/BookSerif*.h`).
 Each comes whole from the same script, `make.sh`: ASCII, the extra letters and

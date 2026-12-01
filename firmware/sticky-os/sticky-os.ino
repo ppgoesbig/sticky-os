@@ -52,14 +52,18 @@
 
 #include <Arduino.h>
 #include <Adafruit_GFX.h>
+#include <Preferences.h>
+#ifdef STICKY_FREESANS  // fork: the screens are in Inter (src/fonts/fonts.h) unless this is set
 #include <Fonts/FreeSans12pt7b.h>
 #include <Fonts/FreeSans9pt7b.h>
-#include <Preferences.h>
 #include <Fonts/FreeSans18pt7b.h>
 #include <Fonts/FreeSansBold9pt7b.h>
 #include <Fonts/FreeSansBold12pt7b.h>
 #include <Fonts/FreeSansBold18pt7b.h>
 #include <Fonts/FreeSansBold24pt7b.h>
+#else
+#include "src/fonts/fonts.h"
+#endif
 #include <Fonts/FreeSerifItalic9pt7b.h>
 #include <Fonts/FreeSerifItalic12pt7b.h>
 #include <Fonts/FreeSerifItalic18pt7b.h>
@@ -67,6 +71,7 @@
 #include "src/fonts/FreeSerifItalic32pt7b.h"  // the Quote app's full screen
 #include "src/fonts/FreeSerifItalic40pt7b.h"
 // The letters beyond ASCII for each of them (glyphs.h).
+#ifdef STICKY_FREESANS  // fork: Inter's are in its own headers
 #include "src/fonts/FreeSans9ptExt.h"
 #include "src/fonts/FreeSans12ptExt.h"
 #include "src/fonts/FreeSans18ptExt.h"
@@ -74,6 +79,7 @@
 #include "src/fonts/FreeSansBold12ptExt.h"
 #include "src/fonts/FreeSansBold18ptExt.h"
 #include "src/fonts/FreeSansBold24ptExt.h"
+#endif
 #include "src/fonts/FreeSerifItalic9ptExt.h"
 #include "src/fonts/FreeSerifItalic12ptExt.h"
 #include "src/fonts/FreeSerifItalic18ptExt.h"
