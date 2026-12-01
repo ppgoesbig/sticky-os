@@ -238,6 +238,7 @@ static uint8_t *grey;      // a four-grey frame, 2 bits a pixel, for photos
 static uint8_t *greyOut;   // the same, turned 180 degrees
 static bool greyShown;     // the panel holds greys: the next black-and-white draw must be a full one
 static int partials;       // ghosting since the last full refresh, in fifths of a partial (see show())
+static bool showTick;      // fork: the next show() is a timed tick (the Timer's seconds): it costs 1, as an idle one
 static seeed_epaper_panel_handle_t panel;
 static const char *panelName = "none";
 static bool panelSsd2677;  // newer boards: it takes its waveform temperature from the SHT40
@@ -561,7 +562,8 @@ static void moonIcon(int x, int y, uint16_t ink, uint16_t paper);
 // every 12 minutes.
 static void show(bool full) {
   if (!panel) return;
-  bool idle = (int32_t)(millis() - lastActivity) > 60000;
+  bool idle = (int32_t)(millis() - lastActivity) > 60000 || showTick;  // fork: a timer tick changes a few digits
+  showTick = false;
   if (greyShown || partials + (idle ? 1 : 5) > CLEAN_BUDGET[settings.cleanChoice]) full = true;  // partial refreshes leave ghosts that add up
   greyShown = false;
   partials = full ? 0 : partials + (idle ? 1 : 5);
