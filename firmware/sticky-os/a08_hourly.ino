@@ -270,7 +270,7 @@ static void drawHourly() {
     bool asking = hourlyAsk == hourlyDate;
     textCentre(W / 2, H / 2, &FreeSansBold18pt7b, T(asking ? S_HOURS_FETCHING : netUp() ? S_HOURS_NONE : S_HOURS_NO_WIFI));
     if (!asking) failureLine(H / 2 + 44, hourlyError);
-    if (!asking) textCentre(W / 2, H / 2 + 84, &FreeSans12pt7b, T(S_HOURS_BACK));
+    if (!asking) textCentre(W / 2, H / 2 + 84, &FreeSans12pt7b, T(okHint(S_HOURS_BACK)));
     return;
   }
   if (TALL) hourlyList(*d);

@@ -264,15 +264,15 @@ static Readings now;
 // "app <n>" uses them): a new app takes the next number, and APP_ORDER says
 // where it goes on the home screen.
 enum App { APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS, APP_CLAUDE, APP_SETTINGS, APP_ABOUT,
-           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_BUS, APP_HABITS, APP_HASS, APP_COUNT };  // fork: Habits (habits.ino), Smart home (homeapp.ino)
+           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_BUS, APP_HABITS, APP_HASS, APP_ASK, APP_COUNT };  // fork: Habits (habits.ino), Smart home (homeapp.ino), Ask (ask.ino)
 // English, for the log; the screens use appName().
 static const char *const APP_NAMES[] = {"Clock", "Weather", "Calendar", "Notes", "Timer", "Photos", "Claude", "Settings", "About",
-                                        "Quote", "Recipes", "Games", "Books", "Bus", "Habits", "Smart home"};
+                                        "Quote", "Recipes", "Games", "Books", "Bus", "Habits", "Smart home", "Ask"};
 static const StrId APP_LABELS[] = {S_APP_CLOCK, S_APP_WEATHER, S_APP_CALENDAR, S_APP_NOTES, S_APP_TIMER, S_APP_PHOTOS,
                                    S_APP_CLAUDE, S_APP_SETTINGS, S_APP_ABOUT, S_APP_QUOTE, S_APP_RECIPES, S_APP_GAMES, S_APP_BOOKS,
-                                   S_APP_BUS, S_APP_HABITS, S_APP_HASS};
+                                   S_APP_BUS, S_APP_HABITS, S_APP_HASS, S_APP_ASK};
 #define appName(a) T(APP_LABELS[a])  // a macro: Arduino puts its prototypes above the first function
-static const int APP_ORDER[APP_COUNT] = {APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_HABITS, APP_TIMER, APP_PHOTOS,
+static const int APP_ORDER[APP_COUNT] = {APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_ASK, APP_HABITS, APP_TIMER, APP_PHOTOS,
                                          APP_BOOKS, APP_BUS, APP_HASS, APP_QUOTE, APP_RECIPES, APP_GAMES, APP_CLAUDE, APP_SETTINGS, APP_ABOUT};
 
 // What fills the screen: the home screen, an app, the quick settings over
@@ -391,7 +391,7 @@ static bool revertNotice;  // the settings went back by themselves (cfg::reverte
 static bool serialVoice;   // the serial "voice" command waits for its note
 static bool recipeJob;     // the notes task is writing a recipe, not changing the list (Recipes)
 // A job for the list (a note, typed or spoken, or dictation): not a recipe's, not a game's.
-static bool noteJobPending() { return notesPending() && !recipeJob && notesKind() != JOB_GAME; }
+static bool noteJobPending() { return notesPending() && !recipeJob && notesKind() != JOB_GAME && !notesJobIsAsk(notesKind()); }
 enum RecipeMode { RM_LIST, RM_OPEN, RM_TYPING };
 static int recipeMode = RM_LIST;  // Recipes: the saved list, one open, or the keyboard
 static long hourlyDate;           // Weather: the day whose hours are open (20261114); 0: the app's own screen
@@ -401,6 +401,9 @@ static int busPage;               // Bus: 0 the live times; 1 on the timetable's
 static int busLastPage = -1;      // Bus: the last page there is, as last drawn; -1: not known yet
 static bool habitsTyping;         // fork, Habits: the keyboard is up for a new habit's name (habits.ino)
 static int habitDeleteArmed = -1; // fork, Habits: the habit whose name was tapped once
+static bool askTyping;            // fork, Ask (ask.ino): the keyboard is up for a question
+static void askVoice(bool byTouch);  // fork, Ask: listen (OK held, or the microphone tapped), then ask
+static void askArrived(const String &say, const String &heard, const String &answer);
 static HassBoard *hassBoard;         // fork, Smart home (homeapp.ino): the states, in PSRAM, under dataLock
 static String hassError;             // fork, Smart home: why the last read failed, "" when it worked; under dataLock
 static volatile int hassToggleAsk = -1;  // fork, Smart home: loop -> network task, the tile to toggle
@@ -1460,7 +1463,7 @@ static void drawWeather() {
     textCentre(W / 2, H / 2 - 10, &FreeSansBold18pt7b, T(netUp() ? S_WEATHER_NONE : S_WEATHER_NONE_NO_WIFI));
     failureLine(H / 2 + 34, netUp() ? weatherError : String());
     // No network saved at all: OK can't help, so say where WiFi is set.
-    textCentre(W / 2, H / 2 + 70, &FreeSans12pt7b, T(cfg::wifiNetworks().empty() ? S_SET_UP_WIFI : S_PRESS_OK_RETRY));
+    textCentre(W / 2, H / 2 + 70, &FreeSans12pt7b, T(okHint(cfg::wifiNetworks().empty() ? S_SET_UP_WIFI : S_PRESS_OK_RETRY)));
     return;
   }
   // Now: the sky, the temperature, and the details under it. A tap on a day
@@ -1570,7 +1573,7 @@ static void drawClaude() {
   if (!claude.ok) {
     textCentre(W / 2, H / 2, &FreeSansBold18pt7b, T(netUp() ? S_CLAUDE_NONE : S_CLAUDE_NONE_NO_WIFI));
     failureLine(H / 2 + 44, netUp() ? claudeError : String());
-    textCentre(W / 2, H / 2 + 80, &FreeSans12pt7b, T(S_PRESS_OK_RETRY));
+    textCentre(W / 2, H / 2 + 80, &FreeSans12pt7b, T(okHint(S_PRESS_OK_RETRY)));
     return;
   }
   bool stale;

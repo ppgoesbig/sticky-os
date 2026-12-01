@@ -62,12 +62,12 @@ void netApplyTimezone();  // device.timezone, for the clock and localtime()
 String netTimezone();     // the POSIX TZ in use (device.timezone, or the weather's); network task only
 
 // What each app needs set up (the settings), for its "set this up" screen.
-bool weatherConfigured();   // weather.locate, or weather.lat and weather.lon
+bool weatherConfigured();   // weather.locate, or weather.lat and weather.lon, or (fork) weather.place
 bool claudeConfigured();    // mqtt.host and claude.topic
 bool telemetryConfigured(); // telemetry.enabled and mqtt.host
 bool busConfigured();       // bus.stops has a stop code in it
 
-bool weatherLocate();          // finds the town from the internet address; false if it can't
+bool weatherLocate();          // finds the town: (fork) the typed one first, else from the internet address; false if it can't
 bool weatherKnowsWhere();      // coordinates known: set, or found
 const char *weatherPlace();    // the town the forecast is for ("" if none)
 // False, with a short plain reason for the screen in `error`, if they failed.

@@ -75,6 +75,7 @@ static void render(bool full) {
     case APP_BUS: xSemaphoreTake(dataLock, portMAX_DELAY); drawBus(); xSemaphoreGive(dataLock); break;
     case APP_HABITS: drawHabits(); break;
     case APP_HASS: xSemaphoreTake(dataLock, portMAX_DELAY); drawHass(); xSemaphoreGive(dataLock); break;
+    case APP_ASK: drawAsk(); break;
     case APP_CALENDAR: xSemaphoreTake(dataLock, portMAX_DELAY); drawCalendar(); xSemaphoreGive(dataLock); break;
     case APP_NOTES: drawNotes(); break;
     case APP_SETTINGS: drawSettings(); break;

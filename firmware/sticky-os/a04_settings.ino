@@ -109,6 +109,12 @@ enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS
 static const int ICON_SIGNAL = 200;
 static const int ICON_GAME = 400;  // + GameId: a game's icon
 
+// Fork: where a hint says "press OK" and OK puts the board to sleep instead, it says what to tap.
+static StrId okHint(StrId id) {
+  if (settings.okMode != OK_SLEEP_ASK) return id;
+  return id == S_PRESS_OK_RETRY ? S_TAP_RETRY : id == S_Q_CLOSE ? S_Q_CLOSE_SWIPE : id == S_HOURS_BACK ? S_HOURS_BACK_TAP : id;
+}
+
 static void settingsIcon(int which, int cx, int cy) {  // about 32 x 32
   switch (which) {
     case SI_ROTATION:  // a board and a turning arrow

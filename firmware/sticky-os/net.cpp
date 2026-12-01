@@ -74,8 +74,8 @@ static void autoTimezone(const String &body) {
   netApplyTimezone();
 }
 
-bool weatherConfigured() {
-  return cfg::flag("weather.locate") || (cfg::isSet("weather.lat") && cfg::isSet("weather.lon"));
+bool weatherConfigured() {  // fork: a typed town alone is enough (weatherLocate finds it)
+  return cfg::flag("weather.locate") || (cfg::isSet("weather.lat") && cfg::isSet("weather.lon")) || cfg::str("weather.place").length();
 }
 bool claudeConfigured() { return cfg::str("mqtt.host").length() && cfg::str("claude.topic").length(); }
 bool busConfigured() {
@@ -467,8 +467,70 @@ static String textAfter(const String &json, const char *key) {
   return json.substring(at, json.indexOf('"', at));
 }
 
+// Fork: the town typed in the setup app (weather.place), found by Open-Meteo's
+// geocoding: 1 found (its coordinates are now the weather's), 0 no such town,
+// -1 no answer. Over TLS, as the forecast (the same Let's Encrypt chain).
+static int geocodePlace(const String &name) {
+  String q;
+  for (unsigned char c : name) {
+    if (isalnum(c) || c == '-' || c == '.' || c == '_') q += (char)c;
+    else {
+      char hex[4];
+      snprintf(hex, sizeof hex, "%%%02X", c);
+      q += hex;
+    }
+  }
+  NetTls use;
+  WiFiClientSecure tls;
+  tls.setCACert(LETSENCRYPT_CA);
+  tls.setHandshakeTimeout(NET_HANDSHAKE_S);
+  tls.setTimeout(8000);
+  HTTPClient http;
+  http.setTimeout(8000);
+  http.setConnectTimeout(NET_CONNECT_MS);
+  if (!http.begin(tls, "https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&name=" + q)) return -1;
+  int status = http.GET();
+  String body;
+  if (status == 200 && !netReadBody(http, body, 4096)) status = -200;
+  http.end();
+  if (status != 200) {
+    Serial.printf("weather: couldn't look up the town (%d)\n", status);
+    return -1;
+  }
+  float lat = numberAfter(body, "latitude", 0), lon = numberAfter(body, "longitude", 0);
+  if (body.indexOf("\"results\"") < 0 || isnan(lat) || isnan(lon) || fabsf(lat) > 90 || fabsf(lon) > 180) {
+    Serial.printf("weather: no town called %s\n", name.c_str());
+    return 0;
+  }
+  snprintf(latitude, sizeof latitude, "%.2f", lat);
+  snprintf(longitude, sizeof longitude, "%.2f", lon);
+  Serial.printf("weather: %s is at %s, %s\n", name.c_str(), latitude, longitude);
+  return 1;
+}
+
+static bool addressLocate(bool keepName);
+
 bool weatherLocate() {
-  if (!cfg::flag("weather.locate") || !netUp()) return false;
+  if (!netUp()) return false;
+  // Fork: a typed town wins over the address's guess, which can be a town or
+  // two away (the guess overwrote it before). With its coordinates set too
+  // there's nothing to find; else Open-Meteo finds it by name, and only when
+  // there's no such town does the address's guess (if that's on) take over.
+  String typed = cfg::str("weather.place");
+  if (typed.length() && !(cfg::isSet("weather.lat") && cfg::isSet("weather.lon"))) {
+    int found = geocodePlace(typed);
+    if (!found && typed.indexOf(',') > 0) found = geocodePlace(typed.substring(0, typed.indexOf(',')));  // "Rye, NY": the name alone
+    if (found > 0) return true;
+    if (found < 0) {  // no answer: the address's guess meanwhile, under the typed name, and the name again later
+      if (cfg::flag("weather.locate") && !weatherKnowsWhere()) addressLocate(true);
+      return false;
+    }
+  } else if (typed.length()) return true;
+  return cfg::flag("weather.locate") && addressLocate(false);
+}
+
+// The town from the internet address (ip-api.com): its coordinates, and its name unless `keepName`.
+static bool addressLocate(bool keepName) {
   HTTPClient http;
   http.setTimeout(6000);
   http.setConnectTimeout(NET_CONNECT_MS);
@@ -488,7 +550,7 @@ bool weatherLocate() {
   snprintf(lo, sizeof lo, "%.2f", lon);
   strlcpy(latitude, la, sizeof latitude);
   strlcpy(longitude, lo, sizeof longitude);
-  utf8Copy(place, city.c_str(), sizeof place);
+  if (!keepName) utf8Copy(place, city.c_str(), sizeof place);
   Serial.printf("weather: the address is in %s\n", place);
   return true;
 }

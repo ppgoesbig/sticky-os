@@ -266,7 +266,7 @@ static void drawBus() {
     textCentre(W / 2, H / 2, &FreeSansBold18pt7b, T(why.length() ? S_BUS_CANT : S_BUS_GETTING));
     if (why.length()) {
       failureLine(H / 2 + 44, why);
-      textCentre(W / 2, H / 2 + 80, &FreeSans12pt7b, T(S_PRESS_OK_RETRY));
+      textCentre(W / 2, H / 2 + 80, &FreeSans12pt7b, T(okHint(S_PRESS_OK_RETRY)));
     }
     return;
   }

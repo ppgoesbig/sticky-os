@@ -46,3 +46,9 @@ S(S_TAP_RETRY, "Tap to try again")  // in place of "Press OK to try again" when 
 S(S_Q_CLOSE_SWIPE, "Swipe up to close")
 S(S_HOURS_BACK_TAP, "Tap the day again to go back")
 S(S_TIMER_ENDS, "> %H:%M")  // Timer, under the bar: when it rings, "> 2:30 PM"
+S(S_APP_ASK, "Ask")  // the AI chat app's name: under its icon (12pt, ~180 px), the status bar
+S(S_ASK_EMPTY, "Ask anything")  // Ask with no chat yet, bold 24pt
+S(S_ASK_EMPTY_HINT, "Hold OK and speak, or tap the keyboard")
+S(S_ASK_HINT, "Hold OK to ask a follow-up")  // the strip under an answer
+S(S_ASK_TYPE, "Ask")  // the keyboard's label
+S(S_ASK_TYPE_HINT, "Ask anything")  // the empty field
