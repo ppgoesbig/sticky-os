@@ -86,12 +86,14 @@ jobs:
           git fetch --force --tags origin
           SHA=$(git rev-parse --verify "origin/$REF^{commit}" 2>/dev/null || git rev-parse --verify "$REF^{commit}")
           git merge-base --is-ancestor "$SHA" origin/main || { echo "$REF ($SHA) isn't on main"; exit 1; }
-          LAST=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+          # Fork: `|| true`, so a repository with no release tag yet (a new fork) gets an empty LAST, not a silent exit.
+          LAST=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
           if [ -n "$VERSION" ]; then
             V="$VERSION"
             [[ "$V" == v* ]] || V="v$V"
           else
-            IFS=. read -r MA MI PA <<< "${LAST#v}"
+            L="${LAST:-v0.0.0}"
+            IFS=. read -r MA MI PA <<< "${L#v}"
             case "$BUMP" in
               major) V="v$((MA + 1)).0.0" ;;
               minor) V="v$MA.$((MI + 1)).0" ;;
