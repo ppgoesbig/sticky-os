@@ -47,6 +47,10 @@ static const CfgKey KEYS[] = {
   {"update.url",          "upd_url",     CFG_STR,    false, CHK_URL,    0,    200,   "",                       "Release feed URL (empty: GitHub)"},
   {"quotes.online",       "quote_online",CFG_BOOL,   false, CHK_TEXT,   0,    0,     "true",                   "Quote of the Day from ZenQuotes (off: the board's own list)"},
   {"games.ai",            "games_ai",    CFG_BOOL,   false, CHK_TEXT,   0,    0,     "true",                   "Quiz and Adventure ask the AI (off: the board's own quiz and story)"},
+  // fork: Home Assistant (hass.h)
+  {"ha.url",              "ha_url",      CFG_STR,    false, CHK_URL,    0,    200,   "",                       "Home Assistant address, e.g. http://homeassistant.local:8123"},
+  {"ha.token",            "ha_token",    CFG_STR,    true,  CHK_TOKEN,  0,    300,   "",                       "Home Assistant long-lived access token"},
+  {"ha.entities",         "ha_entities", CFG_STR,    false, CHK_TEXT,   0,    400,   "",                       "Entities to show, comma separated (light.desk, sensor.bedroom_temperature)"},
 };
 static const size_t N = sizeof(KEYS) / sizeof(KEYS[0]);
 

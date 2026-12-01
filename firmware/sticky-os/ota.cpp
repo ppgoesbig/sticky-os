@@ -21,7 +21,7 @@
 #define UPD_STR2(x) #x
 #define UPD_STR(x) UPD_STR2(x)
 
-// Ziad's fork: updates come from this fork's own releases, never upstream's,
+// This fork: updates come from this fork's own releases, never upstream's,
 // so a WiFi update can't replace the custom build with Sticky OS proper.
 // Override with -DSTICKY_OTA_REPO=owner/name (upload.sh passes STICKY_OTA_REPO).
 #ifndef STICKY_OTA_REPO

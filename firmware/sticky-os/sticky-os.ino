@@ -101,6 +101,7 @@
 #include "config.h"
 #include "games.h"
 #include "habits.h"  // fork: the Habits app (habits.ino)
+#include "hass.h"    // fork: Home Assistant (homeapp.ino)
 #include "tutor7_core.h"
 #include "tutor7_lessons.h"
 #include "tutor7_ui.h"
@@ -256,16 +257,16 @@ static Readings now;
 // "app <n>" uses them): a new app takes the next number, and APP_ORDER says
 // where it goes on the home screen.
 enum App { APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS, APP_CLAUDE, APP_SETTINGS, APP_ABOUT,
-           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_BUS, APP_HABITS, APP_COUNT };  // fork: Habits (habits.ino)
+           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_BUS, APP_HABITS, APP_HASS, APP_COUNT };  // fork: Habits (habits.ino), Smart home (homeapp.ino)
 // English, for the log; the screens use appName().
 static const char *const APP_NAMES[] = {"Clock", "Weather", "Calendar", "Notes", "Timer", "Photos", "Claude", "Settings", "About",
-                                        "Quote", "Recipes", "Games", "Books", "Bus", "Habits"};
+                                        "Quote", "Recipes", "Games", "Books", "Bus", "Habits", "Smart home"};
 static const StrId APP_LABELS[] = {S_APP_CLOCK, S_APP_WEATHER, S_APP_CALENDAR, S_APP_NOTES, S_APP_TIMER, S_APP_PHOTOS,
                                    S_APP_CLAUDE, S_APP_SETTINGS, S_APP_ABOUT, S_APP_QUOTE, S_APP_RECIPES, S_APP_GAMES, S_APP_BOOKS,
-                                   S_APP_BUS, S_APP_HABITS};
+                                   S_APP_BUS, S_APP_HABITS, S_APP_HASS};
 #define appName(a) T(APP_LABELS[a])  // a macro: Arduino puts its prototypes above the first function
 static const int APP_ORDER[APP_COUNT] = {APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_HABITS, APP_TIMER, APP_PHOTOS,
-                                         APP_BOOKS, APP_BUS, APP_QUOTE, APP_RECIPES, APP_GAMES, APP_CLAUDE, APP_SETTINGS, APP_ABOUT};
+                                         APP_BOOKS, APP_BUS, APP_HASS, APP_QUOTE, APP_RECIPES, APP_GAMES, APP_CLAUDE, APP_SETTINGS, APP_ABOUT};
 
 // What fills the screen: the home screen, an app, the quick settings over
 // either, or the welcome screen of a board with no WiFi saved.
@@ -389,6 +390,9 @@ static int busPage;               // Bus: 0 the live times; 1 on the timetable's
 static int busLastPage = -1;      // Bus: the last page there is, as last drawn; -1: not known yet
 static bool habitsTyping;         // fork, Habits: the keyboard is up for a new habit's name (habits.ino)
 static int habitDeleteArmed = -1; // fork, Habits: the habit whose name was tapped once
+static HassBoard *hassBoard;         // fork, Smart home (homeapp.ino): the states, in PSRAM, under dataLock
+static String hassError;             // fork, Smart home: why the last read failed, "" when it worked; under dataLock
+static volatile int hassToggleAsk = -1;  // fork, Smart home: loop -> network task, the tile to toggle
 static void quoteReset();         // the Quote app shows the day's quote again
 static int calendarPage, notesPage;
 static String notesSay;  // the AI's last line; empty: the hint (S_NOTES_HINT)
@@ -3645,6 +3649,7 @@ static void appIcon(int a, int cx, int cy, int s) {
     case APP_BOOKS: booksIcon(cx, cy, s); break;
     case APP_BUS: busIcon(cx, cy, s, t); break;
     case APP_HABITS: habitsIcon(cx, cy, s, t); break;
+    case APP_HASS: hassIcon(cx, cy, s, t); break;
     case APP_ABOUT: {
       ring(cx, cy, r, t);
       canvas->fillCircle(cx, cy - r * 45 / 100, t, INK);
@@ -5352,6 +5357,7 @@ static void render(bool full) {
     case APP_CLAUDE: xSemaphoreTake(dataLock, portMAX_DELAY); drawClaude(); xSemaphoreGive(dataLock); break;
     case APP_BUS: xSemaphoreTake(dataLock, portMAX_DELAY); drawBus(); xSemaphoreGive(dataLock); break;
     case APP_HABITS: drawHabits(); break;
+    case APP_HASS: xSemaphoreTake(dataLock, portMAX_DELAY); drawHass(); xSemaphoreGive(dataLock); break;
     case APP_CALENDAR: xSemaphoreTake(dataLock, portMAX_DELAY); drawCalendar(); xSemaphoreGive(dataLock); break;
     case APP_NOTES: drawNotes(); break;
     case APP_SETTINGS: drawSettings(); break;
@@ -5595,7 +5601,7 @@ static uint32_t photoAt;  // millis() when the photo on screen went up
 // Asks the network task to fetch for an app now. It also fetches on its own schedule.
 static void fetchFor(int which, bool force) {
   bool have = which == APP_WEATHER ? weather.ok : which == APP_CLAUDE ? claude.ok : which == APP_CALENDAR ? calendarOk
-            : which == APP_BUS ? busFresh() : true;
+            : which == APP_BUS ? busFresh() : which == APP_HASS ? hassBoard && hassBoard->ok : true;
   if (force || !have) fetchAsk[which] = true;
 }
 
@@ -5857,6 +5863,8 @@ static void netTask(void *) {
       }
       serviceWifiAsks();
       if (netUp()) busNetTick();  // only while Bus is on screen, or asked (busapp.ino)
+      serviceWifiAsks();
+      if (netUp()) hassNetTick();  // fork: Smart home, the same way (homeapp.ino)
     }
     serviceWifiAsks();
     if (netUp() && telemetryConfigured() && !voiceBusy && (!telemetryAt || millis() - telemetryAt > telemetryGap)) {
@@ -6226,6 +6234,7 @@ static void tap(int x, int y) {
   if (app == APP_QUOTE) return quoteTap(x, y);
   if (app == APP_BUS) return busTap(x, y);
   if (app == APP_HABITS) return habitsTap(x, y);
+  if (app == APP_HASS) return hassTap(x, y);
   if (app == APP_RECIPES) return recipesTap(x, y);
   if (app == APP_GAMES) return gamesTap(x, y);
   if (app == APP_NOTES && notesTyping) return typedNoteTap(x, y);
@@ -6755,6 +6764,7 @@ void setup() {
   booksBegin();
   hourlyCache = (HourlyDay *)heap_caps_calloc(HOURLY_DAYS, sizeof(HourlyDay), MALLOC_CAP_SPIRAM);
   busBegin();
+  hassBoard = (HassBoard *)heap_caps_calloc(1, sizeof(HassBoard), MALLOC_CAP_SPIRAM);  // fork: Smart home
   photoStoreBegin(NW, NH - BAR_H, NH, NW - BAR_H, NW, NH);  // the Photos app's area, landscape and portrait; full screen
   if (ambient && !setupMode) ambientWake();  // fork: the clock redrawn, and back to sleep (doesn't return)
   netBegin();  // before the network task: what both tasks read is loaded once, here

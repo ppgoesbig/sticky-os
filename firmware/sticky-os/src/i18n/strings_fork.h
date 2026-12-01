@@ -1,4 +1,4 @@
-// Ziad's fork: strings for what the fork adds. English only for now: T() shows
+// This fork: strings for what the fork adds. English only for now: T() shows
 // English where a language has no row. Kept apart from strings.h so upstream
 // merges stay easy.
 S(S_SET_CLEAN, "Screen cleaning")  // Settings, Display: how often a full refresh clears ghosts
@@ -28,3 +28,9 @@ S(S_SLEEP_FACE_CLOCK_HINT, "The time, date and room temperature")
 S(S_SET_AMBIENT, "Refresh while asleep")  // Settings: how often the sleeping board redraws its clock
 S(S_AMBIENT_EVERY, "Every %d minutes")
 S(S_AMBIENT_HINT, "Uses a little battery; no WiFi")
+S(S_APP_HASS, "Smart home")  // the Home Assistant app's name: under its icon, the status bar
+S(S_HASS_SETUP_TITLE, "Home Assistant")
+S(S_HASS_SETUP, "Smart home shows and switches your Home Assistant lights, switches and sensors. It needs your Home Assistant's address, a long-lived access token and the entities to show.")
+S(S_HASS_GETTING, "Asking Home Assistant...")
+S(S_HASS_CANT, "Can't reach Home Assistant")
+S(S_HASS_UNAVAILABLE, "Unavailable")
