@@ -223,7 +223,7 @@ S(S_SET_TEMPERATURE, "Temperature")
 S(S_CELSIUS, "Celsius")
 S(S_FAHRENHEIT, "Fahrenheit")
 S(S_SET_SLEEP, "Sleep on battery")
-S(S_AFTER_MINUTES, "After %d minutes")  // always 5 or 30
+S(S_AFTER_MINUTES, "After %d minutes")  // 2 to 60 (fork: SLEEP_MINUTES)
 S(S_NEVER, "Never")
 S(S_SET_SLEEP_HINT, "without a touch or a button")  // under "After 5 minutes"
 S(S_SET_HOME_APPS, "Home screen apps")
@@ -496,3 +496,4 @@ S(S_KB_ABC, "ABC")  // the key back to the letters, ~110 px, bold 12pt (Russian:
 #include "strings_net.h"  // the network side: errors, statuses, the AI's own replies
 #include "strings_books.h"  // the Books app
 #include "strings_bus.h"  // the Bus app
+#include "strings_fork.h"  // Ziad's fork: its own settings and apps (English; other languages fall back to it)

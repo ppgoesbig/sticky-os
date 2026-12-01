@@ -272,7 +272,7 @@ enum Screen { SCREEN_HOME, SCREEN_APP, SCREEN_QUICK, SCREEN_WELCOME };
 
 // Settings, like Android's: a main list and a page for each choice. WiFi
 // has three: the saved networks, a scan to add one, and one saved network.
-enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE };
+enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE, SP_CLEAN };
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
 // ROW_BRAND: About's first page, a page of its own (drawAboutHome()).
@@ -292,7 +292,10 @@ struct HomeLayout {
 enum Turn { TURN_AUTO, TURN_LANDSCAPE, TURN_LANDSCAPE_FLIPPED, TURN_PORTRAIT, TURN_PORTRAIT_FLIPPED, TURN_COUNT };
 static const char *const TURN_NAMES[] = {"Automatic", "Landscape", "Landscape, flipped", "Portrait", "Portrait, flipped"};  // the log's
 static const StrId TURN_LABELS[] = {S_TURN_AUTO, S_TURN_LANDSCAPE, S_TURN_LANDSCAPE_FLIPPED, S_TURN_PORTRAIT, S_TURN_PORTRAIT_FLIPPED};
-static const int SLEEP_MINUTES[] = {0, 5, 30};
+// Fork: more choices than upstream's never / 5 / 30. Stored as an index under
+// "sleep2"; the old "sleep" key (0, 1 = 5 min, 2 = 30 min) is read once.
+static const int SLEEP_MINUTES[] = {0, 2, 5, 10, 15, 30, 60};  // no 1: "After %d minutes" is plural in every language
+static const int SLEEP_CHOICES = sizeof SLEEP_MINUTES / sizeof SLEEP_MINUTES[0];
 struct Settings {
   int turn = TURN_AUTO;
   bool sound = false;       // as the board came: buzzer off
@@ -302,7 +305,11 @@ struct Settings {
   uint32_t gamesHidden = 0; // games left out of the Games folder, one bit each (GameId)
   uint32_t fullScreen = 0;  // apps shown full screen (a double tap in Photos or Quote), one bit each
   bool fullTried = false;   // full screen has been used once: Quote's hint stops showing
+  int cleanChoice = 1;      // fork: index into CLEAN_BUDGET, how often a full refresh clears ghosts
 };
+// Fork: the ghosting budget show() allows before a full refresh (upstream: 60).
+static const int CLEAN_BUDGET[] = {30, 60, 120};
+static const StrId CLEAN_LABELS[] = {S_CLEAN_OFTEN, S_CLEAN_NORMAL, S_CLEAN_RARELY};
 static Settings settings;
 static Preferences prefs;
 static int rotation;        // 0..3, quarter turns of the picture
@@ -524,7 +531,7 @@ static void moonIcon(int x, int y, uint16_t ink, uint16_t paper);
 static void show(bool full) {
   if (!panel) return;
   bool idle = (int32_t)(millis() - lastActivity) > 60000;
-  if (greyShown || partials + (idle ? 1 : 5) > 60) full = true;  // partial refreshes leave ghosts that add up
+  if (greyShown || partials + (idle ? 1 : 5) > CLEAN_BUDGET[settings.cleanChoice]) full = true;  // partial refreshes leave ghosts that add up
   greyShown = false;
   partials = full ? 0 : partials + (idle ? 1 : 5);
   (full ? fullRefreshes : partialRefreshes)++;
@@ -824,7 +831,12 @@ static void settingsLoad() {
   settings.turn = constrain(prefs.getInt("turn", TURN_AUTO), 0, TURN_COUNT - 1);
   settings.sound = prefs.getBool("sound", false);
   settings.fahrenheit = prefs.getBool("fahrenheit", false);
-  settings.sleepChoice = constrain(prefs.getInt("sleep", 0), 0, 2);
+  if (prefs.isKey("sleep2")) settings.sleepChoice = constrain(prefs.getInt("sleep2", 0), 0, SLEEP_CHOICES - 1);
+  else {
+    static const int FROM_UPSTREAM[] = {0, 2, 5};  // upstream's never / 5 / 30, as indexes here
+    settings.sleepChoice = FROM_UPSTREAM[constrain(prefs.getInt("sleep", 0), 0, 2)];
+  }
+  settings.cleanChoice = constrain(prefs.getInt("clean", 1), 0, 2);
   settings.hidden = prefs.getUInt("hidden", 0) & ~(1u << APP_SETTINGS);
   // Bus is for the UK, so it starts hidden, until a stop is set: the first
   // start after that shows it once (Settings can hide it again).
@@ -847,7 +859,8 @@ static void settingsSave() {
   prefs.putInt("turn", settings.turn);
   prefs.putBool("sound", settings.sound);
   prefs.putBool("fahrenheit", settings.fahrenheit);
-  prefs.putInt("sleep", settings.sleepChoice);
+  prefs.putInt("sleep2", settings.sleepChoice);
+  prefs.putInt("clean", settings.cleanChoice);
   prefs.putUInt("hidden", settings.hidden);
   prefs.putUInt("ghidden", settings.gamesHidden);
   prefs.putUInt("full", settings.fullScreen);
@@ -2654,6 +2667,7 @@ static std::vector<std::pair<String, String>> aboutLines() {
   char v[128], num[16];
   auto add = [&](StrId label, const char *value) { out.push_back({T(label), value}); };
   add(S_ABOUT_VERSION, updVersion());
+  add(S_ABOUT_FORK, "ppgoesbig/sticky-os");  // fork: which build this is, at a glance
   snprintf(v, sizeof v, T(S_ABOUT_FIRMWARE_V), __DATE__ " " __TIME__, STICKY_STR(STICKY_COMMIT));
   add(S_ABOUT_FIRMWARE, v);
   add(S_ABOUT_NAME, deviceName().c_str());
@@ -2746,7 +2760,7 @@ static bool appShown(int a);
 static std::vector<int> homeApps();
 static void openApp(int next);
 
-enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS, SI_ABOUT, SI_SETUP, SI_ADD, SI_UPDATE, SI_CHECK, SI_LANGUAGE };
+enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS, SI_ABOUT, SI_SETUP, SI_ADD, SI_UPDATE, SI_CHECK, SI_LANGUAGE, SI_CLEAN };
 // A list row's icon: -1 none, 0.. a settings picture (SetIcon), 100 + n app
 // n's icon, ICON_SIGNAL + bars * 2 + locked: a network's signal (Settings -> WiFi).
 static const int ICON_SIGNAL = 200;
@@ -2799,6 +2813,15 @@ static void settingsIcon(int which, int cx, int cy) {  // about 32 x 32
       canvas->fillRect(cx - 15, cy + 3, 4, 11, INK);
       canvas->fillRect(cx + 11, cy + 3, 4, 11, INK);
       canvas->fillRect(cx - 15, cy + 11, 30, 4, INK);
+      break;
+    case SI_CLEAN:  // fork: a screen with a sweep and two sparkles
+      canvas->drawRoundRect(cx - 14, cy - 10, 22, 18, 3, INK);
+      canvas->drawRoundRect(cx - 13, cy - 9, 20, 16, 2, INK);
+      for (int k = 0; k < 3; k++) canvas->drawLine(cx - 9 + k, cy + 4, cx + 1 + k, cy - 6, INK);
+      canvas->drawFastHLine(cx + 9, cy - 12, 7, INK);
+      canvas->drawFastVLine(cx + 12, cy - 15, 7, INK);
+      canvas->drawFastHLine(cx + 10, cy + 9, 5, INK);
+      canvas->drawFastVLine(cx + 12, cy + 7, 5, INK);
       break;
     case SI_LANGUAGE:  // a globe: a circle, its equator and a meridian
       ring(cx, cy, 14, 2);
@@ -2996,11 +3019,15 @@ static std::vector<ListRow> settingsRows() {
       return rows;
     case SP_SLEEP:
       add(ROW_BACK, -1, -1, T(S_SET_SLEEP), "");
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < SLEEP_CHOICES; i++) {
         if (SLEEP_MINUTES[i]) snprintf(v, sizeof v, T(S_AFTER_MINUTES), SLEEP_MINUTES[i]);
         else utf8Copy(v, T(S_NEVER), sizeof v);
         add(ROW_RADIO, i, -1, v, i ? T(S_SET_SLEEP_HINT) : "", settings.sleepChoice == i);
       }
+      return rows;
+    case SP_CLEAN:
+      add(ROW_BACK, -1, -1, T(S_SET_CLEAN), "");
+      for (int i = 0; i < 3; i++) add(ROW_RADIO, i, -1, T(CLEAN_LABELS[i]), i == 0 ? T(S_CLEAN_OFTEN_HINT) : i == 2 ? T(S_CLEAN_RARELY_HINT) : "", settings.cleanChoice == i);
       return rows;
     case SP_APPS:
       add(ROW_BACK, -1, -1, T(S_SET_HOME_APPS), "");
@@ -3113,6 +3140,7 @@ static std::vector<ListRow> settingsRows() {
   else utf8Copy(v, T(TURN_LABELS[settings.turn]), sizeof v);
   add(ROW_LINK, SP_ROTATION, SI_ROTATION, T(S_SET_ROTATION), v);
   add(ROW_LINK, SP_TEMPERATURE, SI_TEMPERATURE, T(S_SET_TEMPERATURE), T(settings.fahrenheit ? S_FAHRENHEIT : S_CELSIUS));
+  add(ROW_LINK, SP_CLEAN, SI_CLEAN, T(S_SET_CLEAN), T(CLEAN_LABELS[settings.cleanChoice]));
   add(ROW_HEADER, -1, -1, T(S_SET_SOUND_POWER), "");
   add(ROW_SWITCH, 100, SI_SOUND, T(S_BUTTON_SOUNDS), T(settings.sound ? S_SOUND_ON : S_SOUND_OFF), settings.sound);
   if (SLEEP_MINUTES[settings.sleepChoice]) snprintf(v, sizeof v, T(S_SLEEP_AFTER), SLEEP_MINUTES[settings.sleepChoice]);
@@ -3270,6 +3298,7 @@ static void settingsTap(int y) {
       if (settingsPage == SP_ROTATION) settings.turn = r.id;
       else if (settingsPage == SP_TEMPERATURE) settings.fahrenheit = r.id == 1;
       else if (settingsPage == SP_SLEEP) settings.sleepChoice = r.id;
+      else if (settingsPage == SP_CLEAN) settings.cleanChoice = r.id;
       settingsSave();
       setRotation(wantedRotation());
       Serial.printf("settings: rotation %s, fahrenheit %d, sleep %d min\n", TURN_NAMES[settings.turn], settings.fahrenheit,

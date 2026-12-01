@@ -21,7 +21,13 @@
 #define UPD_STR2(x) #x
 #define UPD_STR(x) UPD_STR2(x)
 
-static const char *const GITHUB_FEED = "https://api.github.com/repos/Sticky-OS/sticky-os/releases/latest";
+// Ziad's fork: updates come from this fork's own releases, never upstream's,
+// so a WiFi update can't replace the custom build with Sticky OS proper.
+// Override with -DSTICKY_OTA_REPO=owner/name (upload.sh passes STICKY_OTA_REPO).
+#ifndef STICKY_OTA_REPO
+#define STICKY_OTA_REPO ppgoesbig/sticky-os
+#endif
+static const char *const GITHUB_FEED = "https://api.github.com/repos/" UPD_STR(STICKY_OTA_REPO) "/releases/latest";
 static const char *const ASSET = "sticky-os.bin";
 static const size_t FEED_MAX = 96 * 1024;  // the release JSON, in PSRAM; the assets come before the long parts
 
