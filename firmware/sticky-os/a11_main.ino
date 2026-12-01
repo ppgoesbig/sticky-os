@@ -1152,6 +1152,8 @@ void setup() {
                 gpio_get_level((gpio_num_t)PIN_BAT_CHG_EN));
   updBegin();  // which slot, and whether this firmware is new and on trial
   Serial.printf("sticky: Sticky OS %s, %s, source https://%s\n", updVersion(), SITE_URL, SOURCE_URL_SHORT);
+  Serial.printf("sticky: reset reason %d\n", (int)esp_reset_reason());  // fork: 9 a brownout, 4-7 a crash (crashReport)
+  crashReport();  // fork: the last crash's place, from the core dump (fork_crash.ino)
   cfg::begin();
   cfgSeedFromBuild();  // the author's board: its values, once, from an optional git-ignored header
   netApplyTimezone();

@@ -403,6 +403,7 @@ static int busLastPage = -1;      // Bus: the last page there is, as last drawn;
 static bool habitsTyping;         // fork, Habits: the keyboard is up for a new habit's name (habits.ino)
 static int habitDeleteArmed = -1; // fork, Habits: the habit whose name was tapped once
 static bool askTyping;            // fork, Ask (ask.ino): the keyboard is up for a question
+static String crashLine;          // fork, About: "net @ 0x4201abcd < 0x42...", the last crash (fork_crash.ino); "" with none
 static void askVoice(bool byTouch);  // fork, Ask: listen (OK held, or the microphone tapped), then ask
 static void askArrived(const String &say, const String &heard, const String &answer);
 static HassBoard *hassBoard;         // fork, Smart home (homeapp.ino): the states, in PSRAM, under dataLock
