@@ -103,11 +103,17 @@ static bool appShown(int a);
 static std::vector<int> homeApps();
 static void openApp(int next);
 
-enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS, SI_ABOUT, SI_SETUP, SI_ADD, SI_UPDATE, SI_CHECK, SI_LANGUAGE, SI_CLEAN, SI_KEY_UP, SI_KEY_DOWN };
+enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS, SI_ABOUT, SI_SETUP, SI_ADD, SI_UPDATE, SI_CHECK, SI_LANGUAGE, SI_CLEAN, SI_KEY_UP, SI_KEY_DOWN, SI_CLOCK12, SI_BATTERY, SI_OK_BUTTON };
 // A list row's icon: -1 none, 0.. a settings picture (SetIcon), 100 + n app
 // n's icon, ICON_SIGNAL + bars * 2 + locked: a network's signal (Settings -> WiFi).
 static const int ICON_SIGNAL = 200;
 static const int ICON_GAME = 400;  // + GameId: a game's icon
+
+// Fork: where a hint says "press OK" and OK puts the board to sleep instead, it says what to tap.
+static StrId okHint(StrId id) {
+  if (settings.okMode != OK_SLEEP_ASK) return id;
+  return id == S_PRESS_OK_RETRY ? S_TAP_RETRY : id == S_Q_CLOSE ? S_Q_CLOSE_SWIPE : id == S_HOURS_BACK ? S_HOURS_BACK_TAP : id;
+}
 
 static void settingsIcon(int which, int cx, int cy) {  // about 32 x 32
   switch (which) {
@@ -173,6 +179,16 @@ static void settingsIcon(int which, int cx, int cy) {  // about 32 x 32
       canvas->drawFastVLine(cx + 12, cy - 15, 7, INK);
       canvas->drawFastHLine(cx + 10, cy + 9, 5, INK);
       canvas->drawFastVLine(cx + 12, cy + 7, 5, INK);
+      break;
+    case SI_CLOCK12:  // fork: a clock face at ten past two
+      ring(cx, cy, 14, 2);
+      canvas->fillRect(cx - 1, cy - 9, 3, 10, INK);
+      for (int k = -1; k <= 1; k++) canvas->drawLine(cx, cy + k, cx + 7, cy - 3 + k, INK);
+      break;
+    case SI_BATTERY: batteryIcon(cx - 19, cy - 9); break;  // fork
+    case SI_OK_BUTTON:  // fork: a round button, pressed
+      ring(cx, cy, 14, 2);
+      canvas->fillCircle(cx, cy, 7, INK);
       break;
     case SI_LANGUAGE:  // a globe: a circle, its equator and a meridian
       ring(cx, cy, 14, 2);
@@ -393,6 +409,11 @@ static std::vector<ListRow> settingsRows() {
         add(ROW_RADIO, i, -1, v, i ? T(S_AMBIENT_HINT) : "", settings.ambientChoice == i);
       }
       return rows;
+    case SP_OK_MODE:  // fork
+      add(ROW_BACK, -1, -1, T(S_SET_OK_BUTTON), "");
+      add(ROW_RADIO, OK_SLEEP_ASK, -1, T(S_OK_SLEEP_ASK), T(S_OK_SLEEP_ASK_HINT), settings.okMode == OK_SLEEP_ASK);
+      add(ROW_RADIO, OK_UPSTREAM, -1, T(S_OK_UPSTREAM), "", settings.okMode == OK_UPSTREAM);
+      return rows;
     case SP_KEY_UP:
     case SP_KEY_DOWN: {
       int now = settingsPage == SP_KEY_UP ? settings.upApp : settings.downApp;
@@ -513,6 +534,8 @@ static std::vector<ListRow> settingsRows() {
   add(ROW_LINK, SP_ROTATION, SI_ROTATION, T(S_SET_ROTATION), v);
   add(ROW_LINK, SP_TEMPERATURE, SI_TEMPERATURE, T(S_SET_TEMPERATURE), T(settings.fahrenheit ? S_FAHRENHEIT : S_CELSIUS));
   add(ROW_LINK, SP_CLEAN, SI_CLEAN, T(S_SET_CLEAN), T(CLEAN_LABELS[settings.cleanChoice]));
+  add(ROW_SWITCH, 106, SI_CLOCK12, T(S_SET_CLOCK12), T(settings.clock12 ? S_CLOCK12_ON : S_CLOCK12_OFF), settings.clock12);  // fork
+  add(ROW_SWITCH, 107, SI_BATTERY, T(S_SET_BATTERY_PCT), T(settings.batteryPct ? S_SHOWN : S_HIDDEN), settings.batteryPct);  // fork
   add(ROW_HEADER, -1, -1, T(S_SET_SOUND_POWER), "");
   add(ROW_SWITCH, 100, SI_SOUND, T(S_BUTTON_SOUNDS), T(settings.sound ? S_SOUND_ON : S_SOUND_OFF), settings.sound);
   if (SLEEP_MINUTES[settings.sleepChoice]) snprintf(v, sizeof v, T(S_SLEEP_AFTER), SLEEP_MINUTES[settings.sleepChoice]);
@@ -526,6 +549,7 @@ static std::vector<ListRow> settingsRows() {
   }
   add(ROW_LINK, SP_KEY_UP, SI_KEY_UP, T(S_SET_KEY_UP), settings.upApp < 0 ? T(S_KEY_NOTHING) : appName(settings.upApp));
   add(ROW_LINK, SP_KEY_DOWN, SI_KEY_DOWN, T(S_SET_KEY_DOWN), settings.downApp < 0 ? T(S_KEY_NOTHING) : appName(settings.downApp));
+  add(ROW_LINK, SP_OK_MODE, SI_OK_BUTTON, T(S_SET_OK_BUTTON), T(settings.okMode == OK_SLEEP_ASK ? S_OK_SLEEP_ASK : S_OK_UPSTREAM));  // fork
   add(ROW_HEADER, -1, -1, T(S_SET_CONNECTIONS), "");
   if (netUp()) snprintf(v, sizeof v, "%s, %s, %d dBm", netName().c_str(), netAddress().c_str(), netSignal());
   else if (cfg::wifiNetworks().empty()) utf8Copy(v, T(S_NO_NETWORKS_TAP), sizeof v);
@@ -683,6 +707,7 @@ static void settingsTap(int y) {
       else if (settingsPage == SP_AMBIENT) settings.ambientChoice = r.id;
       else if (settingsPage == SP_KEY_UP) settings.upApp = r.id == KEY_NONE ? -1 : r.id;
       else if (settingsPage == SP_KEY_DOWN) settings.downApp = r.id == KEY_NONE ? -1 : r.id;
+      else if (settingsPage == SP_OK_MODE) settings.okMode = r.id;
       settingsSave();
       setRotation(wantedRotation());
       Serial.printf("settings: rotation %s, fahrenheit %d, sleep %d min\n", TURN_NAMES[settings.turn], settings.fahrenheit,
@@ -717,6 +742,12 @@ static void settingsTap(int y) {
         bool ok = pj::parse(text, strlen(text), val) && cfg::setInPlace("update.auto", val, err);
         Serial.printf("settings: update.auto %s%s%s\n", text, ok ? "" : ": ", err.c_str());
         break;
+      } else if (r.id == 106) {  // fork
+        settings.clock12 = !settings.clock12;
+        Serial.printf("settings: 12-hour time %d\n", settings.clock12);
+      } else if (r.id == 107) {  // fork
+        settings.batteryPct = !settings.batteryPct;
+        Serial.printf("settings: battery percentage %d\n", settings.batteryPct);
       } else if (r.id == 100) {
         settings.sound = !settings.sound;
         beep(2600, 40);

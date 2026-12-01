@@ -134,6 +134,7 @@ static void appIcon(int a, int cx, int cy, int s) {
     case APP_BUS: busIcon(cx, cy, s, t); break;
     case APP_HABITS: habitsIcon(cx, cy, s, t); break;
     case APP_HASS: hassIcon(cx, cy, s, t); break;
+    case APP_ASK: askIcon(cx, cy, s); break;
     case APP_ABOUT: {
       ring(cx, cy, r, t);
       canvas->fillCircle(cx, cy - r * 45 / 100, t, INK);
@@ -229,7 +230,7 @@ static void drawHomeWidget() {
   HomeLayout L = homeLayout();
   int x = 24, y = BODY_Y;
   if (timeKnown()) {
-    strftime(line, sizeof line, "%H:%M", &tm);
+    tStrftime(line, sizeof line, "%H:%M", &tm);
     text(x, y + 56, &FreeSansBold24pt7b, line);
     tStrftime(line, sizeof line, T(S_FMT_WEEKDAY_DAY_MONTH), &tm);
     text(x, y + 92, &FreeSans12pt7b, line);
@@ -407,7 +408,7 @@ static void drawQuick() {
   }
   int x, y, w, h;
   quickTile(Q_COUNT - 1, x, y, w, h);
-  textCentre(W / 2, min(H - 16, y + h + 40), &FreeSans9pt7b, T(S_Q_CLOSE));
+  textCentre(W / 2, min(H - 16, y + h + 40), &FreeSans9pt7b, T(okHint(S_Q_CLOSE)));
 }
 
 static void openQuick() {

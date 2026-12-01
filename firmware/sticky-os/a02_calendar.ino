@@ -40,9 +40,9 @@ static void timeRange(const CalEvent &e, char *out, size_t size) {
     return;
   }
   time_t s = e.start, en = e.end;
-  char a[8], b[8];
-  strftime(a, sizeof a, "%H:%M", localtime(&s));
-  strftime(b, sizeof b, "%H:%M", localtime(&en));
+  char a[12], b[12];  // fork: room for "12:30 PM"
+  tStrftime(a, sizeof a, "%H:%M", localtime(&s));
+  tStrftime(b, sizeof b, "%H:%M", localtime(&en));
   snprintf(out, size, "%s - %s", a, b);
 }
 
@@ -78,21 +78,21 @@ static void calCard(int x, int y, int w, int h, const CalList &all) {
   }
   const CalEvent *shown = cur ? cur : next;
   String label, aside, last, then;  // then: the next event's start, after `last` (", then 16:00")
-  char hm[8], line[48];
+  char hm[12], line[48];
   if (cur) {
     time_t end = cur->end;
-    strftime(hm, sizeof hm, "%H:%M", localtime(&end));
+    tStrftime(hm, sizeof hm, "%H:%M", localtime(&end));
     label = T(S_CAL_NOW);
     aside = TF(S_CAL_UNTIL, hm);
     last = TF(S_CAL_LEFT, calDuration(cur->end - now).c_str());
     if (next && (time_t)next->start < tomorrow) {
       time_t s = next->start;
-      strftime(hm, sizeof hm, "%H:%M", localtime(&s));
+      tStrftime(hm, sizeof hm, "%H:%M", localtime(&s));
       then = TF(S_CAL_THEN, hm);
     }
   } else if (next && (time_t)next->start < tomorrow) {
     time_t s = next->start;
-    strftime(hm, sizeof hm, "%H:%M", localtime(&s));
+    tStrftime(hm, sizeof hm, "%H:%M", localtime(&s));
     label = TF(S_CAL_FREE_UNTIL, hm);
     aside = TF(S_CAL_IN, calDuration(next->start - now).c_str());
     timeRange(*next, line, sizeof line);
@@ -324,8 +324,8 @@ static void calDrawDetail() {
   text(24, y + 26, &FreeSans12pt7b, line);
   y += 40;
   bool sameDay = st.tm_yday == et.tm_yday && st.tm_year == et.tm_year;
-  char from[8], to[48];
-  strftime(from, sizeof from, "%H:%M", &st);
+  char from[12], to[48];
+  tStrftime(from, sizeof from, "%H:%M", &st);
   tStrftime(to, sizeof to, T(e.allDay ? S_FMT_DAY_DATE : S_FMT_DAY_DATE_HM), &et);
   if (sameDay) timeRange(e, when, sizeof when);
   else if (e.allDay) snprintf(when, sizeof when, T(S_CAL_ALL_DAY_UNTIL), to);

@@ -56,9 +56,11 @@ static int voiceCardState(const char *&hint) {
   }
   if (listenHint) return hint = listenHint, 1;
   if (screen != SCREEN_APP || setupMode || updScreen || !notesPending()) return 0;
-  bool typing = (app == APP_NOTES && notesTyping) || (app == APP_HABITS && habitsTyping) || (app == APP_RECIPES && recipeMode == RM_TYPING) || app == APP_GAMES;
+  bool typing = (app == APP_NOTES && notesTyping) || (app == APP_HABITS && habitsTyping) || (app == APP_RECIPES && recipeMode == RM_TYPING) || app == APP_GAMES ||
+                (app == APP_ASK && askTyping);
   if (notesKind() == JOB_DICTATE) return typing ? (hint = T(S_TURNING_SPEECH), 2) : 0;
   if (app == APP_NOTES && noteJobPending() && !notesTyping && noteOpen < 0) return hint = T(S_TAP_TO_CANCEL), 2;
+  if (app == APP_ASK && notesJobIsAsk(notesKind()) && !askTyping) return hint = T(S_TAP_TO_CANCEL), 2;  // fork
   if (app == APP_RECIPES && recipeMode == RM_LIST && recipeThinking()) return hint = T(S_WRITING_RECIPE_HINT), 2;
   return 0;
 }

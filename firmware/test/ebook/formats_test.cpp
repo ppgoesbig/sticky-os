@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "ebook.h"
+#include "bookformats.h"
 #include "flowcheck.h"
 
 static int fails;
@@ -158,6 +159,13 @@ static void meta(const std::string &dir) {
         printf("FAIL %s meta: \"%s\" \"%s\" \"%s\" \"%s\"\n", m.file, b->title.c_str(), b->author.c_str(), b->language.c_str(), b->description.c_str()), fails++;
     }
     CHECK(r.meta.cover == m.cover);
+    if (std::string(m.file).find(".epub") != std::string::npos) {  // fork: the cover alone, for the list, is the same file
+      std::string only = std::string(COVER) + ".only";
+      char kind = 0;
+      bool got = epubCoverOnly(path.c_str(), only.c_str(), kind);
+      CHECK(got == (m.cover != 0) && kind == m.cover && (!got || flowSlurp(only) == r.cover));
+      remove(only.c_str());
+    }
     if (m.cover == 'j') CHECK(r.cover.size() > 4 && (uint8_t)r.cover[0] == 0xFF && (uint8_t)r.cover[1] == 0xD8 && (uint8_t)r.cover[r.cover.size() - 1] == 0xD9);
     if (m.cover == 'p') CHECK(r.cover.size() > 8 && !memcmp(r.cover.data(), "\x89PNG", 4) && !memcmp(r.cover.data() + r.cover.size() - 4, "\xAE\x42\x60\x82", 4));
   }

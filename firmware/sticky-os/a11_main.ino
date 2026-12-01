@@ -217,7 +217,7 @@ static void netTask(void *) {
     if (timeKnown() && !timeWasKnown) timeWasKnown = fetchDone[APP_CLOCK] = true;
     if (netUp()) {
       if (!located && (!locateAt || (int32_t)(millis() - locateAt) >= 0)) {
-        located = weatherLocate() || !cfg::flag("weather.locate");
+        located = weatherLocate() || (!cfg::flag("weather.locate") && !cfg::str("weather.place").length());
         locateFails = located ? 0 : min<uint8_t>(locateFails + 1, 6);
         locateAt = millis() + backoffMs(locateFails);
         if (!locateAt) locateAt = 1;
@@ -395,11 +395,13 @@ static void notesPoll() {
   if (!notesFinish(say, heard, kind, &raw)) return;
   if (notesJobIsRecipe(kind)) return recipeArrived(say, heard, raw);
   if (kind == JOB_GAME) return gamesAiArrived(say, raw);
+  if (notesJobIsAsk(kind)) return askArrived(say, heard, raw);  // fork
   bool recipeTyping = screen == SCREEN_APP && app == APP_RECIPES && recipeMode == RM_TYPING;  // the same keyboard
   bool gameTyping = screen == SCREEN_APP && app == APP_GAMES && gamesTyping();
   if (kind == JOB_DICTATE) {
     bool habitTyping = screen == SCREEN_APP && app == APP_HABITS && habitsTyping;  // fork
-    if (!notesTyping && !recipeTyping && !gameTyping && !habitTyping) return;  // the keyboard has gone: the words aren't wanted
+    bool askKb = screen == SCREEN_APP && app == APP_ASK && askTyping;  // fork
+    if (!notesTyping && !recipeTyping && !gameTyping && !habitTyping && !askKb) return;  // the keyboard has gone: the words aren't wanted
     if (say.length()) noteKb.note = say;
     else {
       if (noteKb.text.length() && !noteKb.text.endsWith(" ")) noteKb.text += " ";
@@ -413,7 +415,7 @@ static void notesPoll() {
     notesPage = 0;
   }
   if (serialVoice) Serial.printf("voice: %s\n", say.c_str()), serialVoice = false;
-  if (screen == SCREEN_APP && (app == APP_NOTES || (app == APP_RECIPES && recipeTyping) || gameTyping || app == APP_HABITS)) render(false);
+  if (screen == SCREEN_APP && (app == APP_NOTES || (app == APP_RECIPES && recipeTyping) || gameTyping || app == APP_HABITS || app == APP_ASK)) render(false);
 }
 
 // Cancel: a tap on the strip, or OK, while it's thinking.
@@ -527,6 +529,26 @@ static void dismissRevertNotice() {
   render(false);
 }
 
+// Fork: OK pressed. With Settings > OK button on "Press to sleep", the board
+// sleeps, as a phone's side button locks it. Where OK answers something on
+// the screen (a keyboard's Done, setup mode, a notice, a job to cancel) it
+// does that; with a timer running it shows the timer (asleep, it couldn't ring).
+static void okPress() {
+  bool inApp = screen == SCREEN_APP;
+  bool typing = inApp && ((app == APP_NOTES && notesTyping) || (app == APP_SETTINGS && (wifiTyping || wifiJoining)) ||
+                          (app == APP_HABITS && habitsTyping) || (app == APP_ASK && askTyping) ||
+                          (app == APP_RECIPES && recipeMode == RM_TYPING) || (app == APP_GAMES && gamesTyping()));
+  bool waiting = inApp && notesPending() && (app == APP_NOTES || app == APP_ASK || app == APP_RECIPES || app == APP_GAMES);
+  if (settings.okMode != OK_SLEEP_ASK || setupMode || revertNotice || screen == SCREEN_WELCOME || typing || waiting) return action();
+  if (timerRunning) {
+    if (!(inApp && app == APP_TIMER)) openApp(APP_TIMER);
+    return;
+  }
+  Serial.println("buttons: OK pressed: sleep");
+  beep(1300, 80);
+  deepSleep();
+}
+
 static void action() {  // OK, or a tap in the middle of the screen
   if (setupMode) return bleProvStop();  // OK leaves setup mode
   if (revertNotice) return dismissRevertNotice();
@@ -585,6 +607,7 @@ static void action() {  // OK, or a tap in the middle of the screen
   if (app == APP_GAMES) return gamesOk();
   if (app == APP_BOOKS) return booksOk();
   if (app == APP_HABITS) return habitsOk();
+  if (app == APP_ASK) return askOk();  // fork
   if (app == APP_BUS) busPage = 0;  // OK: back to now, and fetch
   readSensors();
   fetchFor(app, true);
@@ -643,6 +666,7 @@ static void tap(int x, int y) {
   if (app == APP_BUS) return busTap(x, y);
   if (app == APP_HABITS) return habitsTap(x, y);
   if (app == APP_HASS) return hassTap(x, y);
+  if (app == APP_ASK) return askTap(x, y);  // fork
   if (app == APP_RECIPES) return recipesTap(x, y);
   if (app == APP_GAMES) return gamesTap(x, y);
   if (app == APP_NOTES && notesTyping) return typedNoteTap(x, y);
@@ -1234,7 +1258,7 @@ void setup() {
 
 void loop() {
   static uint32_t okDownAt, bothDownAt, lastTap;
-  static bool wasTouching, okWas, okHeld, bothWas;
+  static bool wasTouching, okWas, okHeld, bothWas, okSeenUp;
   static int shownMinute = -1;
 
   // A new firmware is on trial until it has shown that it works: online
@@ -1355,17 +1379,22 @@ void loop() {
   }
 
   // OK: held 400 ms is a voice note (until it's let go); a short press is the app's action.
+  // Fork (Settings > OK button): held, a question for the AI (Ask); pressed, sleep (okPress).
+  // A hold only counts once OK has been up since the start: the press that woke the board isn't one.
+  if (!ok) okSeenUp = true;
   if (ok && !okWas) { okDownAt = millis(); okHeld = false; }
-  if (ok && !okHeld && millis() - okDownAt > 400 && !setupMode) {
+  if (ok && !okHeld && okSeenUp && millis() - okDownAt > 400 && !setupMode) {
     okHeld = true;
     beep(2600, 40);
     if (screen == SCREEN_APP && app == APP_RECIPES && recipeMode == RM_LIST) recipeVoice(false);  // hold OK and say a dish
+    else if (screen == SCREEN_APP && app == APP_NOTES) voiceNote();  // in Notes, a note, as its hint says
+    else if (settings.okMode == OK_SLEEP_ASK || (screen == SCREEN_APP && app == APP_ASK)) askVoice(false);
     else voiceNote();
     okPresses = 0;
     ok = digitalRead(PIN_BTN_OK) == LOW;
   }
   if (!ok) {
-    if (okPresses && !okHeld) { beep(2600, 30); okPresses = 0; action(); }
+    if (okPresses && !okHeld) { beep(2600, 30); okPresses = 0; okPress(); }
     okPresses = 0;
     okHeld = false;
   }

@@ -20,6 +20,7 @@
 // a file that fails is treated as not there: the index is rebuilt from the
 // books, a book is converted again, a place starts at the beginning.
 #include "booklib.h"
+#include "bookformats.h"  // fork: epubCoverOnly
 
 #include <errno.h>
 #include <stdio.h>
@@ -1094,6 +1095,27 @@ int BookLibrary::count(LibStatus status) const {
   int n = 0;
   for (const LibEntry &e : entries_) n += statusOf(e) == status;
   return n;
+}
+
+std::string BookLibrary::listCover(int i, bool extract) {
+  LibBook b;
+  if (!book(i, b) || b.error) return "";
+  std::string cover = cacheDir_ + "/" + b.key + ".cover", tmp = cover + ".tmp";
+  uint32_t size = 0;
+  if (fileSize(cover, size) && size) return cover;
+  if (!extract || b.format != BF_EPUB || !ensureCacheDir()) return "";
+  std::string path = root_ + "/" + b.path;
+  char kind = 0;
+  if (!epubCoverOnly(path.c_str(), tmp.c_str(), kind)) {
+    remove(tmp.c_str());
+    return "";
+  }
+  remove(cover.c_str());  // FAT's rename doesn't replace
+  if (rename(tmp.c_str(), cover.c_str()) != 0) {
+    remove(tmp.c_str());
+    return "";
+  }
+  return cover;
 }
 
 bool BookLibrary::book(int i, LibBook &out) {

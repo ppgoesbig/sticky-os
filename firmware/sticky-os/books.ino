@@ -303,9 +303,77 @@ static void booksDrawEmpty(const char *title, const char *line) {
   }
 }
 
+// ---- fork: the books' own covers, small, in the list
+//
+// In black and white, as the book's page draws its cover. A book not opened
+// yet has its cover taken out of the EPUB (BookLibrary::listCover). Decoded
+// covers stay in PSRAM; the list asks for the ones it shows and draws a
+// letter meanwhile, and booksTick decodes one a pass, then draws the list
+// again once they're all done. PNG covers (rare) keep the letter.
+
+static const int BK_THUMBS = 24, BK_THUMB_MAX = 68 * 114;  // the largest box: the Continue card's
+static struct { char key[17]; int16_t w, h; uint8_t *px; bool none; } bkThumbs[BK_THUMBS];
+static int bkThumbNext;   // the slot used next (the oldest)
+static struct { int index; int16_t w, h; } bkThumbWant[12];
+static int bkThumbWants;  // asked for by the last drawing of the list
+static bool bkThumbNew;   // one decoded since the list was drawn
+
+static int bkThumbFind(const char *key, int w, int h) {
+  for (int i = 0; i < BK_THUMBS; i++)
+    if (bkThumbs[i].w == w && bkThumbs[i].h == h && !strcmp(bkThumbs[i].key, key)) return i;
+  return -1;
+}
+
+// Book i's cover in the box (w a multiple of 4), when it's been decoded. False: draw the letter.
+static bool booksThumb(int i, const char *key, int x, int y, int w, int h) {
+  int t = bkThumbFind(key, w, h);
+  if (t < 0) {
+    if (bkThumbWants < (int)(sizeof bkThumbWant / sizeof bkThumbWant[0])) bkThumbWant[bkThumbWants++] = {i, (int16_t)w, (int16_t)h};
+    return false;
+  }
+  if (bkThumbs[t].none) return false;
+  const uint8_t *px = bkThumbs[t].px;
+  canvas->fillRect(x, y, w, h, PAPER);
+  for (int yy = 0; yy < h; yy++)  // four greys to ink and paper, as booksDetailsCover
+    for (int xx = 0; xx < w; xx++) {
+      int level = px[yy * (w / 4) + xx / 4] >> ((3 - (xx & 3)) * 2) & 3;
+      bool odd = (xx ^ yy) & 1, ink = level == 0 || (level == 1 && !(odd && (yy & 1))) || (level == 2 && odd && (yy & 1));
+      if (ink) canvas->drawPixel(x + xx, y + yy, INK);
+    }
+  canvas->drawRect(x, y, w, h, INK);  // an edge, for pale covers
+  return true;
+}
+
+// booksTick, on the list: the next cover asked for, or the list again once they're done.
+static void booksThumbStep() {
+  if (!bkThumbWants) {
+    if (bkThumbNew) bkThumbNew = false, render(false);
+    return;
+  }
+  auto want = bkThumbWant[0];
+  memmove(bkThumbWant, bkThumbWant + 1, --bkThumbWants * sizeof bkThumbWant[0]);
+  LibBook b;
+  if (!bs->lib->book(want.index, b) || bkThumbFind(b.key, want.w, want.h) >= 0) return;
+  int slot = bkThumbNext;
+  bkThumbNext = (bkThumbNext + 1) % BK_THUMBS;
+  auto &t = bkThumbs[slot];
+  if (!t.px) t.px = (uint8_t *)psMalloc(BK_THUMB_MAX / 4);
+  strlcpy(t.key, b.key, sizeof t.key);
+  t.w = want.w, t.h = want.h, t.none = true;
+  uint32_t start = millis();
+  std::string path = bs->lib->listCover(want.index, true);
+  const char *why = "no cover";
+  if (t.px && path.size() && want.w * want.h <= BK_THUMB_MAX && jpegRender(path.c_str(), t.px, want.w, want.h, true, &why)) {
+    t.none = false;
+    bkThumbNew = true;
+  }
+  Serial.printf("books: small cover %s: %s in %lu ms\n", t.key, t.none ? why : "ok", (unsigned long)(millis() - start));
+}
+
 static void booksDrawLibrary() {
   BookLibrary &lib = *bs->lib;
   bs->hitN = 0;
+  bkThumbWants = 0;  // asked for again below, as the list is drawn
   bs->libGen = lib.generation();
   if (lib.state() == LS_NO_CARD) return booksDrawEmpty(T(S_BOOKS_NO_CARD), T(S_BOOKS_NO_CARD_1));
   if (lib.state() != LS_OK) return booksDrawEmpty(T(S_BOOKS_NONE), T(S_BOOKS_NONE_1));
@@ -331,8 +399,10 @@ static void booksDrawLibrary() {
       const BookFont *f = bookFont(bkPt(16), BOOK_BOLD);
       String c = booksInitial(b.title);
       canvas->fillRoundRect(cx, cy, cw, ch, 4, PAPER);
-      canvas->fillRect(cx + 6, cy, 3, ch, INK);
-      textCentre(cx + cw / 2 + 4, cy + ch / 2 + f->capHeight / 2, f->base, c.c_str());
+      if (!booksThumb(cont, b.key, cx + 1, cy, 68, ch)) {  // fork: its own cover, once decoded
+        canvas->fillRect(cx + 6, cy, 3, ch, INK);
+        textCentre(cx + cw / 2 + 4, cy + ch / 2 + f->capHeight / 2, f->base, c.c_str());
+      }
     }
     canvas->setTextColor(PAPER);
     int tx = m + 110, tw = W - m - 24 - tx;
@@ -366,7 +436,7 @@ static void booksDrawLibrary() {
       prev = b.status;
     }
     int rh = BK_LIB_ROW;
-    booksMiniCover(m, y + 8, 48, rh - 16, b.title, b.status == LB_READING);
+    if (!booksThumb(i, b.key, m, y + 8, 48, rh - 16)) booksMiniCover(m, y + 8, 48, rh - 16, b.title, b.status == LB_READING);  // fork: its own cover
     int tx = m + 66, right = W - m;
     // On the right: how far, or done.
     if (b.status == LB_READING) snprintf(line, sizeof line, T(S_BOOKS_PERCENT), b.permille / 10);
@@ -553,7 +623,7 @@ static void booksDrawHeader(bool marked) {
   char right[24] = "";
   if (timeKnown()) {
     time_t t = time(nullptr);
-    strftime(right, sizeof right, "%H:%M", localtime(&t));
+    tStrftime(right, sizeof right, "%H:%M", localtime(&t));
   }
   if (now.battery) snprintf(right + strlen(right), sizeof right - strlen(right), "%s%d%%", right[0] ? "   " : "", now.percent);
   int rw = textW(&FreeSans9pt7b, right);
@@ -1558,6 +1628,8 @@ void booksTick() {
         render(false);
       }
     }
+  } else if (bs->mode == BM_LIBRARY && bs->lib) {
+    booksThumbStep();  // fork: the list's small covers
   } else if (booksReading() && bs->pager && millis() - lastActivity > 1000) {
     // A page turned and nothing since for 3 s: the place onto the card (a
     // pulled cable or a crash then costs nothing).

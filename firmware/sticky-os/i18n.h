@@ -55,6 +55,9 @@ String TItem(StrId list, int index);    // one item of a '|' list: day and month
 // (as in a date: "13 noiembrie", Russian and Polish in the genitive), %b
 // short month, %e the day without padding; the rest as strftime.
 size_t tStrftime(char *out, size_t size, const char *format, const struct tm *tm);
+// Fork: with 12-hour time on, tStrftime writes every "%H:%M" as "2:30 PM".
+void i18nClock12(bool on);
+bool i18nIsClock12();
 String tDate(StrId format, const struct tm *tm);  // the same, from a format in the table
 void decimalFix(char *number);  // "21.5" -> "21,5" in a language with a decimal comma
 String upperText(const String &s);  // upper case, Turkish's i and ı included

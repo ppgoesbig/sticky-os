@@ -402,6 +402,60 @@ static int askJson(const char *name, const String &instructions, const String &s
   return code;
 }
 
+// Fork, Ask: the instructions, in English; the answer in the board's language.
+static String askInstructions() {
+  String lang = LANGS[i18nLang()].english;
+  return "You are a helpful assistant on a small black and white e-paper screen. The person speaks to you (it is "
+         "speech turned into text, so it may have small errors) or types. Answer in " + lang + ", with " + lang +
+         "'s proper letters, in plain sentences: no markdown, no headings, no bullet symbols, no tables, no emoji. "
+         "Be brief: two or three sentences, at most 80 words, unless the person asks for more detail; then at most "
+         "250 words. If you don't know something current (news, prices, scores), say so in a few words. "
+         "If the person asks you to remember something, add a task or a reminder, or put something on their list, "
+         "also write one line for each item, before your answer, starting exactly with TASK: (something to do) or "
+         "NOTE: (something to remember), then confirm it in your answer in a few words.";
+}
+
+// Fork, Ask: the AI's turn, on the job's task.
+static int askChat(const String &context, const String &heard, String &out, String &reply) {
+  out = "";
+  if (!notesAiConfigured() || !netUp()) return 0;
+  String model = cfg::str("notes.ai_model");
+  bool reasons = !model.startsWith("gpt-4") && !model.startsWith("gpt-3");
+  String body = "{\"model\":\"" + jsonEscape(model) + "\"," + (reasons ? "\"reasoning\":{\"effort\":\"low\"}," : "") +
+                "\"max_output_tokens\":2500,\"store\":false,\"instructions\":\"" + jsonEscape(askInstructions()) +
+                "\",\"input\":\"" + jsonEscape(context + "\nThe person says: " + heard) + "\"}";
+  uint32_t start = millis();
+  int code = post("/v1/responses", "application/json", (const uint8_t *)body.c_str(), body.length(), reply, 45000);
+  int at = reply.indexOf("\"output_text\"");
+  if (code == 200 && at >= 0) out = jsonString(reply, "text", at);
+  Serial.printf("ask: AI answered %d in %lu ms, %u characters\n", code, (unsigned long)(millis() - start), out.length());
+  return code;
+}
+
+// Fork, Ask: TASK: and NOTE: lines go on the list (on the loop); the rest is the answer.
+static String askApply(const String &out) {
+  String answer;
+  bool added = false;
+  int from = 0;
+  while (from <= (int)out.length()) {
+    int nl = out.indexOf('\n', from);
+    if (nl < 0) nl = out.length();
+    String line = out.substring(from, nl), trimmed = line;
+    from = nl + 1;
+    trimmed.trim();
+    if (trimmed.startsWith("TASK:") || trimmed.startsWith("NOTE:")) {
+      if (!added) notesClearMarks();
+      add(trimmed[0] == 'T', trimmed.substring(5));
+      added = true;
+      continue;
+    }
+    if (answer.length() || trimmed.length()) answer += (answer.length() ? "\n" : "") + line;
+  }
+  if (added) save();
+  answer.trim();
+  return answer;
+}
+
 // The AI's answer applied to the list, on the loop. `sameList`: the list
 // hasn't changed since the AI saw it, so its numbers are still right.
 static void applyAnswer(const String &heard, int code, const String &out, const String &reply, bool sameList, String &say) {
@@ -500,7 +554,7 @@ static void workerTask(void *) {
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     if (jobState != J_RUNNING) continue;
-    bool typed = job.kind == JOB_TYPED || job.kind == JOB_RECIPE_TYPED || job.kind == JOB_GAME;
+    bool typed = job.kind == JOB_TYPED || job.kind == JOB_RECIPE_TYPED || job.kind == JOB_GAME || job.kind == JOB_ASK_TYPED;
     job.heardOk = typed;
     if (!typed) job.heardOk = hear(job.pcm, job.samples, job.heard, job.error);
     free(job.pcm);
@@ -513,6 +567,14 @@ static void workerTask(void *) {
         else if (job.code != 200) job.error = failure(job.code, job.reply);
         else if (!job.out.length()) job.error = T(S_N_GAME_NOTHING);
         if (job.code != 200) Serial.printf("%s: %s\n", job.name, logSafe(job.reply, 160).c_str());
+      }
+    } else if (notesJobIsAsk(job.kind)) {  // fork
+      if (job.heardOk && !cancelled) {
+        job.code = askChat(job.list, job.heard, job.out, job.reply);
+        if (job.code == 0) job.error = T(!notesAiConfigured() ? S_N_GAME_NO_KEY : S_N_GAME_NO_WIFI);
+        else if (job.code != 200) job.error = failure(job.code, job.reply);
+        else if (!job.out.length()) job.error = T(S_N_GAME_NOTHING);
+        if (job.code != 200) Serial.printf("ask: %s\n", logSafe(job.reply, 160).c_str());
       }
     } else if (notesJobIsRecipe(job.kind)) {
       if (job.heardOk && !cancelled) {
@@ -580,6 +642,26 @@ bool notesStartGame(const char *name, const String &instructions, const String &
   return true;
 }
 
+bool notesStartAsk(int16_t *pcm, size_t samples, const String &typed, const String &context, String &why) {
+  if (!worker || jobState == J_RUNNING) {
+    free(pcm);
+    why = T(worker ? S_N_STILL_FINISHING : S_N_NO_MEMORY_RESTART);
+    return false;
+  }
+  job.kind = pcm ? JOB_ASK_VOICE : JOB_ASK_TYPED;
+  job.pcm = pcm;
+  job.samples = samples;
+  job.heard = pcm ? String() : typed;
+  job.list = context;
+  job.gen = listGen;
+  job.error = job.out = job.reply = "";
+  cancelled = false;
+  __sync_synchronize();
+  jobState = J_RUNNING;
+  xTaskNotifyGive(worker);
+  return true;
+}
+
 NotesJob notesKind() { return job.kind; }
 
 bool notesPending() { return jobState != J_IDLE && !cancelled; }
@@ -607,6 +689,11 @@ bool notesFinish(String &say, String &heard, NotesJob &kind, String *raw) {
   else if (notesJobIsRecipe(job.kind) || job.kind == JOB_GAME) {
     say = job.error;
     if (raw) *raw = job.out;
+  }
+  else if (notesJobIsAsk(job.kind)) {  // fork
+    say = job.error;
+    String answer = say.length() ? String() : askApply(job.out);
+    if (raw) *raw = answer;
   }
   else applyAnswer(job.heard, job.code, job.out, job.reply, job.gen == listGen, say);
   job.heard = job.list = job.out = job.reply = job.instructions = job.schema = "";

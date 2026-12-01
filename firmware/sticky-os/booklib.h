@@ -289,6 +289,11 @@ class BookLibrary {
   bool sync();
   void closeBook();  // sync() and forget the book
 
+  // Fork: book i's cover file for the list's small covers ("" when there's
+  // none). An EPUB not yet opened has its cover taken out of it now when
+  // `extract` (a zip read and a picture copied: do it a book at a time).
+  std::string listCover(int i, bool extract);
+
  private:
   const char *str(uint32_t at) const { return &pool_[at]; }
   uint32_t intern(const std::string &s);
