@@ -34,6 +34,9 @@ BookJob *textJob(const char *path, FlowWriter &out, BookFormat format, BookMeta 
 
 // The quick look for the library's list (bookProbe): title, author, language.
 bool epubProbe(const char *path, BookMeta &meta, BookErr &err);
+// Fork: an EPUB's cover alone, written to coverPath as it is in the book (no
+// conversion), for the list's small covers. False when it has none.
+bool epubCoverOnly(const char *path, const char *coverPath, char &kind);
 bool mobiProbe(const char *path, BookMeta &meta, BookErr &err);
 bool fb2Probe(const char *path, BookMeta &meta, BookErr &err);
 bool pdfProbe(const char *path, BookMeta &meta, BookErr &err);

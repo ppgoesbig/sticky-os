@@ -680,6 +680,45 @@ BookJob *epubJob(const char *path, FlowWriter &out, const char *coverPath, BookM
   return job;
 }
 
+bool epubCoverOnly(const char *path, const char *coverPath, char &kind) {
+  Package pk;
+  BookErr err = BE_OK;
+  bool notZip = false;
+  if (!pk.zip.open(path, &notZip) || encrypted(pk.zip) || !readPackage(pk, err, false) || pk.coverPath.empty()) return false;
+  // As EpubJob::startCover: a picture as it is, or the first picture of a cover page.
+  std::string cp = pk.coverPath;
+  int z = pk.zip.find(cp.c_str());
+  if (z < 0) return false;
+  if (containsNoCase(cp, ".htm") || containsNoCase(cp, ".xhtml")) {
+    PsVec<char> page;
+    if (!zipReadAll(pk.zip, z, page, COVER_PAGE_MAX)) return false;
+    const char *p = page.data(), *end = p + page.size() - 1;
+    XmlTag t;
+    std::string src;
+    while (xmlNext(p, end, t))
+      if (!t.close && ((is(t, "img") && attr(t, "src", src)) || (is(t, "image") && attr(t, "href", src)))) break;
+    if (src.empty()) return false;
+    z = pk.zip.find(resolve(folderOf(cp), src.substr(0, src.find('#'))).c_str());
+    if (z < 0) return false;
+  }
+  ZipReader reader;
+  if (!reader.open(pk.zip, z)) return false;
+  uint8_t *buf = (uint8_t *)psMalloc(READ_BUF);
+  if (!buf) return false;
+  long n = reader.read(buf, READ_BUF);
+  FILE *f = n > 0 && coverKind(buf, (size_t)n, kind) ? fopen(coverPath, "wb") : nullptr;
+  bool ok = f != nullptr;
+  while (ok && n > 0) {
+    ok = fwrite(buf, 1, (size_t)n, f) == (size_t)n;
+    n = reader.read(buf, READ_BUF);
+  }
+  free(buf);
+  if (f && fclose(f) != 0) ok = false;
+  ok = ok && n == 0;
+  if (f && !ok) remove(coverPath);
+  return ok;
+}
+
 bool epubProbe(const char *path, BookMeta &meta, BookErr &err) {
   Package pk;
   bool notZip = false;
