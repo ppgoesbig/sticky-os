@@ -34,15 +34,17 @@ static bool notesTyping;  // the keyboard is up for a typed note
 #define NOTE_ROWS ((H - NOTE_TOP - 52) / NOTE_ROW)  // 7 wide, 14 tall
 static int noteRowItem[16];  // which item each row on screen shows, -1: none
 
-// Open tasks first, then notes, then finished tasks: the order the list and
-// the full-screen view both step through.
+// Open tasks first, then notes, then feature requests (fork), then finished
+// tasks: the order the list and the full-screen view both step through.
 static std::vector<int> notesOrder() {
   std::vector<NoteItem> &items = notesItems();
   std::vector<int> order;
-  for (int kind = 0; kind < 3; kind++)
+  for (int kind = 0; kind < 4; kind++)
     for (int i = 0; i < (int)items.size(); i++) {
       const NoteItem &it = items[i];
-      if ((kind == 0 && it.task && !it.done) || (kind == 1 && !it.task) || (kind == 2 && it.task && it.done)) order.push_back(i);
+      if ((kind == 0 && it.task && !it.done) || (kind == 1 && !it.task && !it.feature) || (kind == 2 && it.feature) ||
+          (kind == 3 && it.task && it.done))
+        order.push_back(i);
     }
   return order;
 }
@@ -88,6 +90,14 @@ static void checkBox(int x, int y, bool done) {  // 28 x 28, top-left at x, y
     }
 }
 
+// Fork: a feature request's mark, a small light bulb, centred on cx, cy (about 16 x 24).
+static void featureMark(int cx, int cy) {
+  canvas->fillCircle(cx, cy - 4, 8, INK);
+  canvas->fillCircle(cx, cy - 4, 4, PAPER);
+  canvas->fillRect(cx - 4, cy + 4, 9, 3, INK);
+  canvas->fillRect(cx - 3, cy + 8, 7, 3, INK);
+}
+
 static void render(bool full);
 
 // What the last AI answer did to an item, as its pill says it; nullptr: nothing.
@@ -128,7 +138,7 @@ static const char *noteButtons[4];
 static void noteButtonsFor(const NoteItem &it) {
   noteButtons[0] = T(S_BACK);
   noteButtons[1] = T(it.task ? (it.done ? S_NOTE_NOT_DONE : S_NOTE_DONE) : S_NOTE_MAKE_TASK);
-  noteButtons[2] = it.task ? T(S_NOTE_MAKE_NOTE) : "";
+  noteButtons[2] = T(it.task || it.feature ? S_NOTE_MAKE_NOTE : S_NOTE_MAKE_FEATURE);  // fork: a note can be a feature request
   noteButtons[3] = T(noteDeleteArmed ? S_NOTE_TAP_DELETE : S_NOTE_DELETE);
 }
 
@@ -152,8 +162,9 @@ static void drawNoteOpen() {
   // What it is, when it was added, and where it sits in the list.
   int y = BODY_Y + 40;
   if (it.task) checkBox(30, y - 24, it.done);
+  else if (it.feature) featureMark(44, y - 8);
   else canvas->fillCircle(44, y - 10, 6, INK);
-  const char *kind = T(it.task ? (it.done ? S_NOTE_TASK_DONE : S_NOTE_TASK) : S_NOTE_NOTE);
+  const char *kind = T(it.task ? (it.done ? S_NOTE_TASK_DONE : S_NOTE_TASK) : it.feature ? S_NOTE_FEATURE : S_NOTE_NOTE);
   text(76, y, &FreeSansBold12pt7b, kind);
   if (const char *mark = noteMarkLabel(it)) {
     int markW = textW(&FreeSansBold9pt7b, mark) + 20;
@@ -230,7 +241,10 @@ static void noteOpenTap(int x, int y) {
       if (it.task) notesToggle(noteOpen);
       else notesSetTask(noteOpen, true);
       break;
-    case 2: notesSetTask(noteOpen, false); break;
+    case 2:
+      if (it.task || it.feature) notesSetTask(noteOpen, false);
+      else notesSetFeature(noteOpen);
+      break;
     case 3:
       if (!noteDeleteArmed) {
         noteDeleteArmed = true;
@@ -268,6 +282,7 @@ static void drawNotes(const char *busy = nullptr) {
     noteRowItem[row] = order[at];
     int y = NOTE_TOP + row * NOTE_ROW;
     if (it.task) checkBox(30, y + 8, it.done);
+    else if (it.feature) featureMark(44, y + 24);
     else canvas->fillCircle(44, y + 22, 5, INK);
     const GFXfont *font = it.task && !it.done ? &FreeSansBold12pt7b : &FreeSans12pt7b;
     const char *mark = noteMarkLabel(it);
@@ -301,7 +316,7 @@ static void drawNotes(const char *busy = nullptr) {
     textRightEdge -= textW(&FreeSans12pt7b, page) + 16;
   }
   const GFXfont *font = busy ? &FreeSansBold12pt7b : &FreeSans12pt7b;
-  String said = busy ? String(busy) : notesSay.length() ? notesSay : String(T(S_NOTES_HINT));
+  String said = busy ? String(busy) : notesSay.length() ? notesSay : voiceQueueCount() ? TP(S_VQ_WAITING, voiceQueueCount()) : String(T(S_NOTES_HINT));  // fork: the queue
   int width = textRightEdge - 30;
   if (textW(font, said.c_str()) <= width) return text(30, stripY + 34, font, said.c_str());
   // Too long for one line (portrait's strip is narrow): two smaller lines.

@@ -104,7 +104,7 @@ static bool appShown(int a);
 static std::vector<int> homeApps();
 static void openApp(int next);
 
-enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS, SI_ABOUT, SI_SETUP, SI_ADD, SI_UPDATE, SI_CHECK, SI_LANGUAGE, SI_CLEAN, SI_KEY_UP, SI_KEY_DOWN, SI_CLOCK12, SI_BATTERY, SI_OK_BUTTON };
+enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS, SI_ABOUT, SI_SETUP, SI_ADD, SI_UPDATE, SI_CHECK, SI_LANGUAGE, SI_CLEAN, SI_KEY_UP, SI_KEY_DOWN, SI_CLOCK12, SI_BATTERY, SI_OK_BUTTON, SI_FILES, SI_DISPLAY, SI_AI, SI_SEARCH };
 // A list row's icon: -1 none, 0.. a settings picture (SetIcon), 100 + n app
 // n's icon, ICON_SIGNAL + bars * 2 + locked: a network's signal (Settings -> WiFi).
 static const int ICON_SIGNAL = 200;
@@ -191,6 +191,25 @@ static void settingsIcon(int which, int cx, int cy) {  // about 32 x 32
       ring(cx, cy, 14, 2);
       canvas->fillCircle(cx, cy, 7, INK);
       break;
+    case SI_FILES:  // fork: a folder, an arrow up out of it
+      canvas->fillRoundRect(cx - 15, cy - 13, 13, 6, 2, INK);
+      canvas->drawRoundRect(cx - 15, cy - 9, 30, 22, 3, INK);
+      canvas->drawRoundRect(cx - 14, cy - 8, 28, 20, 2, INK);
+      canvas->fillRect(cx - 1, cy - 1, 3, 10, INK);
+      canvas->fillTriangle(cx - 6, cy, cx + 6, cy, cx, cy - 7, INK);
+      break;
+    case SI_DISPLAY:  // fork: a sun, for the screen's settings
+      ring(cx, cy, 7, 2);
+      for (int k = 0; k < 8; k++) {
+        float a = k * PI / 4;
+        thickLine(cx + cosf(a) * 11, cy + sinf(a) * 11, cx + cosf(a) * 15, cy + sinf(a) * 15, 2);
+      }
+      break;
+    case SI_AI: askIcon(cx, cy, 32); break;  // fork: sparkles
+    case SI_SEARCH:  // fork: a magnifying glass
+      ring(cx - 3, cy - 3, 9, 3);
+      thickLine(cx + 4, cy + 4, cx + 12, cy + 12, 4);
+      break;
     case SI_LANGUAGE:  // a globe: a circle, its equator and a meridian
       ring(cx, cy, 14, 2);
       canvas->drawFastHLine(cx - 13, cy, 27, INK);
@@ -250,6 +269,7 @@ static int listTextW(const ListRow &r) {
 
 static int listRowHeight(const ListRow &r) {
   if (r.kind == ROW_BRAND) return H - 34 - (BODY_Y + 6);  // the whole page (listPages())
+  if (r.kind == ROW_GRAPH) return TALL ? 290 : 230;  // fork
   if (r.kind == ROW_HEADER) return 44;
   if (r.kind == ROW_BACK) return 58;
   int lines = r.summary.length() ? wrapped(r.kind == ROW_INFO ? &FreeSansBold12pt7b : &FreeSans12pt7b, r.summary, listTextW(r)).size() : 0;
@@ -295,6 +315,8 @@ static void drawList(const std::vector<ListRow> &rows) {
       text(LIST_LEFT + 1, y + 34, &FreeSans9pt7b, r.title.c_str());
     } else if (r.kind == ROW_BRAND) {
       drawAboutHome(y, h);
+    } else if (r.kind == ROW_GRAPH) {  // fork
+      batteryGraph(y, h);
     } else if (r.kind == ROW_BACK) {
       thickLine(LIST_LEFT + 12, y + 20, LIST_LEFT + 2, y + 30, 3);
       thickLine(LIST_LEFT + 2, y + 30, LIST_LEFT + 12, y + 40, 3);
@@ -336,6 +358,152 @@ static void drawList(const std::vector<ListRow> &rows) {
   }
 }
 
+// ---- Fork: Settings as inset groups: the main page and its sections. The
+// rows between ROW_HEADERs are a group, drawn in a rounded box, one line a row
+// (title and summary); in landscape the groups go in two columns, a row of
+// groups at a time. A ROW_BACK first is the page's title. Long lists of
+// choices (languages, apps, networks) stay drawList's.
+
+struct InsetPos {
+  int x, y, w, h, page;
+};
+static int insetLayout(const std::vector<ListRow> &rows, std::vector<InsetPos> &pos);
+static const int INSET_ROW = 60, INSET_GAP = 14, INSET_M = 22;
+static std::vector<std::pair<int, int>> insetHitX;  // the shown rows' left and right on screen
+
+// Where each row goes; the number of pages.
+static int insetLayout(const std::vector<ListRow> &rows, std::vector<InsetPos> &pos) {
+  pos.assign(rows.size(), InsetPos{0, 0, 0, 0, -1});
+  int cols = TALL ? 1 : 2, colW = (W - 2 * INSET_M - (cols - 1) * INSET_GAP) / cols;
+  int top = BODY_Y + 10, bottom = H - (TALL ? 12 : 8), page = 0;
+  size_t i = 0;
+  if (!rows.empty() && rows[0].kind == ROW_BACK) {
+    pos[0] = {0, BODY_Y + 6, W, 58, 0};
+    top = BODY_Y + 6 + 58 + 8;
+    i = 1;
+  }
+  std::vector<std::pair<size_t, size_t>> groups;  // [first, end)
+  while (i < rows.size()) {
+    if (rows[i].kind == ROW_HEADER) {
+      i++;
+      continue;
+    }
+    size_t first = i;
+    while (i < rows.size() && rows[i].kind != ROW_HEADER) i++;
+    groups.push_back({first, i});
+  }
+  int y = top;
+  for (size_t g = 0; g < groups.size(); g += cols) {
+    int tallest = 0;
+    for (int c = 0; c < cols && g + c < groups.size(); c++)
+      tallest = max(tallest, (int)(groups[g + c].second - groups[g + c].first) * INSET_ROW);
+    if (y + tallest > bottom && y > top) {
+      page++;
+      y = top;
+    }
+    for (int c = 0; c < cols && g + c < groups.size(); c++) {
+      int x = INSET_M + c * (colW + INSET_GAP), ry = y;
+      for (size_t r = groups[g + c].first; r < groups[g + c].second; r++, ry += INSET_ROW) pos[r] = {x, ry, colW, INSET_ROW, page};
+    }
+    y += tallest + INSET_GAP;
+  }
+  return page + 1;
+}
+
+static void drawInset(const std::vector<ListRow> &rows) {
+  std::vector<InsetPos> pos;
+  int pages = insetLayout(rows, pos);
+  listPage = constrain(listPage, 0, pages - 1);
+  listShown.clear();
+  listHit.clear();
+  insetHitX.clear();
+  for (size_t i = 0; i < rows.size(); i++) {
+    const ListRow &r = rows[i];
+    const InsetPos &p = pos[i];
+    if (r.kind == ROW_HEADER || p.page < 0) continue;
+    if (r.kind == ROW_BACK) {  // the title, on every page
+      listShown.push_back(r);
+      listHit.push_back({p.y, p.y + p.h});
+      insetHitX.push_back({0, W});
+      thickLine(LIST_LEFT + 12, p.y + 20, LIST_LEFT + 2, p.y + 30, 3);
+      thickLine(LIST_LEFT + 2, p.y + 30, LIST_LEFT + 12, p.y + 40, 3);
+      text(LIST_LEFT + 30, p.y + 40, &FreeSansBold18pt7b, fitted(&FreeSansBold18pt7b, r.title, W - 90).c_str());
+      continue;
+    }
+    if (p.page != listPage) continue;
+    listShown.push_back(r);
+    listHit.push_back({p.y, p.y + p.h});
+    insetHitX.push_back({p.x, p.x + p.w});
+    bool first = i == 0 || rows[i - 1].kind == ROW_HEADER || rows[i - 1].kind == ROW_BACK;
+    bool last = i + 1 == rows.size() || rows[i + 1].kind == ROW_HEADER;
+    if (first) {  // the group's box
+      size_t end = i;
+      while (end < rows.size() && rows[end].kind != ROW_HEADER) end++;
+      int h = (end - i) * INSET_ROW;
+      canvas->drawRoundRect(p.x, p.y, p.w, h, 14, INK);
+      canvas->drawRoundRect(p.x + 1, p.y + 1, p.w - 2, h - 2, 13, INK);
+    }
+    if (!last) canvas->drawFastHLine(p.x + 2, p.y + p.h - 1, p.w - 4, INK);
+    int cy = p.y + p.h / 2, right = p.x + p.w - 14, ix = p.x + 30;
+    if (r.icon >= ICON_GAME) gameIcon(r.icon - ICON_GAME, ix, cy, 30);
+    else if (r.icon >= ICON_SIGNAL) signalIcon(ix, cy, (r.icon - ICON_SIGNAL) / 2, (r.icon - ICON_SIGNAL) & 1);
+    else if (r.icon >= 100) appIcon(r.icon - 100, ix, cy, 30);
+    else if (r.icon >= 0) settingsIcon(r.icon, ix, cy);
+    int tx = r.icon >= 0 ? p.x + 58 : p.x + 18;
+    int control = r.kind == ROW_SWITCH ? 56 : r.kind == ROW_RADIO ? 28 : r.kind == ROW_LINK ? 12 : 0;
+    int tw = right - control - 12 - tx;
+    if (r.kind == ROW_SWITCH) switchMark(right, cy, r.on);
+    else if (r.kind == ROW_RADIO) radioMark(right, cy, r.on);
+    else if (r.kind == ROW_LINK) chevron(right, cy);
+    if (r.summary.length()) {
+      text(tx, p.y + 27, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, r.title, tw).c_str());
+      text(tx, p.y + 49, &FreeSans9pt7b, fitted(&FreeSans9pt7b, r.summary, tw).c_str());
+    } else {
+      text(tx, cy + 8, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, r.title, tw).c_str());
+    }
+  }
+  if (pages > 1) {
+    char where[80];
+    snprintf(where, sizeof where, "%d / %d   %s", listPage + 1, pages, T(listPage + 1 < pages ? S_LIST_MORE : S_LIST_BACK));
+    textCentre(W / 2, H - 4, &FreeSans9pt7b, where);
+  }
+}
+
+static int insetRowAt(int x, int y) {  // which shown row is at x, y, -1: none
+  for (int i = 0; i < (int)listHit.size() && i < (int)insetHitX.size(); i++)
+    if (y >= listHit[i].first && y < listHit[i].second && x >= insetHitX[i].first && x < insetHitX[i].second) return i;
+  return -1;
+}
+
+static int insetPageCount(const std::vector<ListRow> &rows) {
+  std::vector<InsetPos> pos;
+  return insetLayout(rows, pos);
+}
+
+// The pages drawn as inset groups.
+static bool settingsInset() {
+  return settingsPage == SP_MAIN || settingsPage == SP_DISPLAY || settingsPage == SP_POWER || settingsPage == SP_BUTTONS || settingsPage == SP_AI;
+}
+
+// A page's way back: an option goes back to its section, a section to the main page.
+static int settingsParent(int page) {
+  switch (page) {
+    case SP_WIFI_SCAN:
+    case SP_WIFI_NET: return SP_WIFI;
+    case SP_LANGUAGE:
+    case SP_ROTATION:
+    case SP_TEMPERATURE:
+    case SP_CLEAN: return SP_DISPLAY;
+    case SP_SLEEP:
+    case SP_SLEEP_FACE:
+    case SP_AMBIENT: return SP_POWER;
+    case SP_OK_MODE:
+    case SP_KEY_UP:
+    case SP_KEY_DOWN: return SP_BUTTONS;
+    default: return SP_MAIN;
+  }
+}
+
 static int listRowAt(int y) {  // which shown row is at y, -1: none
   for (int i = 0; i < (int)listHit.size(); i++)
     if (y >= listHit[i].first && y < listHit[i].second) return i;
@@ -344,13 +512,15 @@ static int listRowAt(int y) {  // which shown row is at y, -1: none
 
 static std::vector<ListRow> settingsRows();
 static std::vector<ListRow> aboutRows();
+static std::vector<ListRow> askListRows();  // fork, ask.ino
 
 // The rows of the list app on screen.
-static std::vector<ListRow> listRows() { return app == APP_SETTINGS ? settingsRows() : aboutRows(); }
+static std::vector<ListRow> listRows() { return app == APP_SETTINGS ? settingsRows() : app == APP_ASK ? askListRows() : aboutRows(); }
 
 // A page on or back; `wrap`: past the last page comes the first (OK does that).
 static void listScroll(int by, bool wrap = false) {
-  int pages = listPages(listRows()).size(), before = listPage;
+  int pages = app == APP_SETTINGS && settingsInset() ? insetPageCount(settingsRows()) : (int)listPages(listRows()).size();  // fork
+  int before = listPage;
   listPage += by;
   if (wrap) listPage = (listPage % pages + pages) % pages;
   else listPage = constrain(listPage, 0, pages - 1);
@@ -361,6 +531,7 @@ static void listScroll(int by, bool wrap = false) {
 
 static void startSetupMode();
 static void wifiStartJoin(const String &ssid, const String &pass, bool saved);
+static void batteryRows(std::vector<ListRow> &rows);  // fork, fork_battery.ino
 
 static std::vector<ListRow> settingsRows() {
   std::vector<ListRow> rows;
@@ -430,6 +601,8 @@ static std::vector<ListRow> settingsRows() {
       add(ROW_HEADER, -1, -1, T(S_SET_GAMES_FOLDER), "");
       for (int g = 0; g < GAME_COUNT; g++)
         add(ROW_SWITCH, 1000 + g, ICON_GAME + g, gameName(g), T(gameShown(g) ? S_SHOWN : S_HIDDEN), gameShown(g));
+      add(ROW_HEADER, -1, -1, "", "");  // fork: from the old main page
+      add(ROW_SWITCH, 104, 100 + APP_QUOTE, T(S_QUOTES_ONLINE), T(cfg::flag("quotes.online") ? S_QUOTES_ON : S_QUOTES_OFF), cfg::flag("quotes.online"));
       return rows;
     case SP_WIFI: {
       // The saved networks, in the order they're tried, the one in use
@@ -501,6 +674,53 @@ static std::vector<ListRow> settingsRows() {
           T(wifiForgetArmed ? S_FORGET_KEEP : S_FORGET_HINT));
       return rows;
     }
+    case SP_DISPLAY:  // fork: the sections of the main page
+      add(ROW_BACK, -1, -1, T(S_SET_DISPLAY_PAGE), "");
+      add(ROW_LINK, SP_LANGUAGE, SI_LANGUAGE, T(S_SET_LANGUAGE), i18nInfo().name);
+      if (settings.turn == TURN_AUTO) snprintf(v, sizeof v, T(S_AUTO_NOW), T(rotation & 1 ? S_PORTRAIT_LOWER : S_LANDSCAPE_LOWER));
+      else utf8Copy(v, T(TURN_LABELS[settings.turn]), sizeof v);
+      add(ROW_LINK, SP_ROTATION, SI_ROTATION, T(S_SET_ROTATION), v);
+      add(ROW_LINK, SP_TEMPERATURE, SI_TEMPERATURE, T(S_SET_TEMPERATURE), T(settings.fahrenheit ? S_FAHRENHEIT : S_CELSIUS));
+      add(ROW_HEADER, -1, -1, "", "");
+      add(ROW_LINK, SP_CLEAN, SI_CLEAN, T(S_SET_CLEAN), T(CLEAN_LABELS[settings.cleanChoice]));
+      add(ROW_SWITCH, 106, SI_CLOCK12, T(S_SET_CLOCK12), T(settings.clock12 ? S_CLOCK12_ON : S_CLOCK12_OFF), settings.clock12);
+      add(ROW_SWITCH, 107, SI_BATTERY, T(S_SET_BATTERY_PCT), T(settings.batteryPct ? S_SHOWN : S_HIDDEN), settings.batteryPct);
+      return rows;
+    case SP_POWER:
+      add(ROW_BACK, -1, -1, T(S_SET_POWER), "");
+      if (SLEEP_MINUTES[settings.sleepChoice]) snprintf(v, sizeof v, T(S_SLEEP_AFTER), SLEEP_MINUTES[settings.sleepChoice]);
+      else utf8Copy(v, T(S_NEVER), sizeof v);
+      add(ROW_LINK, SP_SLEEP, SI_SLEEP, T(S_SET_SLEEP), v);
+      add(ROW_LINK, SP_SLEEP_FACE, SI_CLOCK12, T(S_SET_SLEEP_FACE), T(settings.sleepFace ? S_SLEEP_FACE_CLOCK : S_SLEEP_FACE_AS_IT_WAS));
+      if (settings.sleepFace) {
+        if (AMBIENT_MIN[settings.ambientChoice]) snprintf(v, sizeof v, T(S_AMBIENT_EVERY), AMBIENT_MIN[settings.ambientChoice]);
+        else utf8Copy(v, T(S_NEVER), sizeof v);
+        add(ROW_LINK, SP_AMBIENT, SI_CLEAN, T(S_SET_AMBIENT), v);
+      }
+      return rows;
+    case SP_BUTTONS:
+      add(ROW_BACK, -1, -1, T(S_SET_BUTTONS), "");
+      add(ROW_LINK, SP_OK_MODE, SI_OK_BUTTON, T(S_SET_OK_BUTTON), T(settings.okMode == OK_SLEEP_ASK ? S_OK_SLEEP_ASK : S_OK_UPSTREAM));
+      add(ROW_LINK, SP_KEY_UP, SI_KEY_UP, T(S_SET_KEY_UP), settings.upApp < 0 ? T(S_KEY_NOTHING) : appName(settings.upApp));
+      add(ROW_LINK, SP_KEY_DOWN, SI_KEY_DOWN, T(S_SET_KEY_DOWN), settings.downApp < 0 ? T(S_KEY_NOTHING) : appName(settings.downApp));
+      add(ROW_HEADER, -1, -1, "", "");
+      add(ROW_SWITCH, 100, SI_SOUND, T(S_BUTTON_SOUNDS), T(settings.sound ? S_SOUND_ON : S_SOUND_OFF), settings.sound);
+      return rows;
+    case SP_AI:
+      add(ROW_BACK, -1, -1, T(S_SET_AI), "");
+      add(ROW_LINK, 109, SI_AI, T(S_SET_ASK_MODEL), askModelSummary());
+      if (askRouter()) add(ROW_SWITCH, 108, SI_SEARCH, T(S_ASK_WEB), T(S_ASK_WEB_HINT), askWebSwitch());
+      add(ROW_HEADER, -1, -1, "", "");
+      add(ROW_SWITCH, 105, 100 + APP_GAMES, T(S_GAMES_AI), T(cfg::flag("games.ai") ? S_GAMES_AI_ON : S_GAMES_AI_OFF), cfg::flag("games.ai"));
+      return rows;
+    case SP_FILES:  // fork: drawFiles() draws the rest
+      add(ROW_BACK, -1, -1, T(S_SET_FILES), "");
+      return rows;
+    case SP_BATTERY:  // fork: the graph, then the numbers
+      add(ROW_BACK, -1, -1, T(S_SET_BATTERY), "");
+      add(ROW_GRAPH, -1, -1, "", "");
+      batteryRows(rows);
+      return rows;
     case SP_UPDATE: {
       // This version, what the last check said and when, the newest
       // release to install with its notes, Check now, and the auto switch.
@@ -528,47 +748,35 @@ static std::vector<ListRow> settingsRows() {
       return rows;
     }
   }
-  add(ROW_HEADER, -1, -1, T(S_SET_DISPLAY), "");
-  add(ROW_LINK, SP_LANGUAGE, SI_LANGUAGE, T(S_SET_LANGUAGE), i18nInfo().name);
-  if (settings.turn == TURN_AUTO) snprintf(v, sizeof v, T(S_AUTO_NOW), T(rotation & 1 ? S_PORTRAIT_LOWER : S_LANDSCAPE_LOWER));
-  else utf8Copy(v, T(TURN_LABELS[settings.turn]), sizeof v);
-  add(ROW_LINK, SP_ROTATION, SI_ROTATION, T(S_SET_ROTATION), v);
-  add(ROW_LINK, SP_TEMPERATURE, SI_TEMPERATURE, T(S_SET_TEMPERATURE), T(settings.fahrenheit ? S_FAHRENHEIT : S_CELSIUS));
-  add(ROW_LINK, SP_CLEAN, SI_CLEAN, T(S_SET_CLEAN), T(CLEAN_LABELS[settings.cleanChoice]));
-  add(ROW_SWITCH, 106, SI_CLOCK12, T(S_SET_CLOCK12), T(settings.clock12 ? S_CLOCK12_ON : S_CLOCK12_OFF), settings.clock12);  // fork
-  add(ROW_SWITCH, 107, SI_BATTERY, T(S_SET_BATTERY_PCT), T(settings.batteryPct ? S_SHOWN : S_HIDDEN), settings.batteryPct);  // fork
-  add(ROW_HEADER, -1, -1, T(S_SET_SOUND_POWER), "");
-  add(ROW_SWITCH, 100, SI_SOUND, T(S_BUTTON_SOUNDS), T(settings.sound ? S_SOUND_ON : S_SOUND_OFF), settings.sound);
-  if (SLEEP_MINUTES[settings.sleepChoice]) snprintf(v, sizeof v, T(S_SLEEP_AFTER), SLEEP_MINUTES[settings.sleepChoice]);
-  else utf8Copy(v, T(S_NEVER), sizeof v);
-  add(ROW_LINK, SP_SLEEP, SI_SLEEP, T(S_SET_SLEEP), v);
-  add(ROW_LINK, SP_SLEEP_FACE, SI_SLEEP, T(S_SET_SLEEP_FACE), T(settings.sleepFace ? S_SLEEP_FACE_CLOCK : S_SLEEP_FACE_AS_IT_WAS));
-  if (settings.sleepFace) {
-    if (AMBIENT_MIN[settings.ambientChoice]) snprintf(v, sizeof v, T(S_AMBIENT_EVERY), AMBIENT_MIN[settings.ambientChoice]);
-    else utf8Copy(v, T(S_NEVER), sizeof v);
-    add(ROW_LINK, SP_AMBIENT, SI_CLEAN, T(S_SET_AMBIENT), v);
-  }
-  add(ROW_LINK, SP_KEY_UP, SI_KEY_UP, T(S_SET_KEY_UP), settings.upApp < 0 ? T(S_KEY_NOTHING) : appName(settings.upApp));
-  add(ROW_LINK, SP_KEY_DOWN, SI_KEY_DOWN, T(S_SET_KEY_DOWN), settings.downApp < 0 ? T(S_KEY_NOTHING) : appName(settings.downApp));
-  add(ROW_LINK, SP_OK_MODE, SI_OK_BUTTON, T(S_SET_OK_BUTTON), T(settings.okMode == OK_SLEEP_ASK ? S_OK_SLEEP_ASK : S_OK_UPSTREAM));  // fork
-  add(ROW_HEADER, -1, -1, T(S_SET_CONNECTIONS), "");
-  if (netUp()) snprintf(v, sizeof v, "%s, %s, %d dBm", netName().c_str(), netAddress().c_str(), netSignal());
+  // Fork: the main page, four inset groups (drawInset): connections, apps and
+  // AI, the board itself, the system. Each opens a short page.
+  if (netUp()) snprintf(v, sizeof v, T(S_WIFI_ON_SUM), netName().c_str());
   else if (cfg::wifiNetworks().empty()) utf8Copy(v, T(S_NO_NETWORKS_TAP), sizeof v);
   else utf8Copy(v, T(S_NOT_CONNECTED), sizeof v);
   add(ROW_LINK, SP_WIFI, SI_WIFI, T(S_SET_WIFI), v);
-  add(ROW_HEADER, -1, -1, T(S_SET_APPS), "");
+  if (now.battery) snprintf(v, sizeof v, T(now.usb ? S_BATT_LINK_USB : S_BATT_LINK), now.percent);
+  else utf8Copy(v, T(S_BATT_NO_GAUGE), sizeof v);
+  add(ROW_LINK, SP_BATTERY, SI_BATTERY, T(S_SET_BATTERY), v);
+  add(ROW_LINK, SP_FILES, SI_FILES, T(S_SET_FILES), T(S_SET_FILES_HINT));
+  add(ROW_HEADER, -1, -1, "", "");
   snprintf(v, sizeof v, T(S_APPS_SHOWN), (int)homeApps().size(), APP_COUNT);
-  add(ROW_LINK, SP_APPS, SI_APPS, T(S_HOME_SCREEN), v);
-  add(ROW_SWITCH, 104, 100 + APP_QUOTE, T(S_QUOTES_ONLINE), T(cfg::flag("quotes.online") ? S_QUOTES_ON : S_QUOTES_OFF), cfg::flag("quotes.online"));
-  add(ROW_SWITCH, 105, 100 + APP_GAMES, T(S_GAMES_AI), T(cfg::flag("games.ai") ? S_GAMES_AI_ON : S_GAMES_AI_OFF), cfg::flag("games.ai"));
-  add(ROW_HEADER, -1, -1, T(S_SET_SYSTEM), "");
+  add(ROW_LINK, SP_APPS, SI_APPS, T(S_SET_APPS_PAGE), v);
+  add(ROW_LINK, SP_AI, SI_AI, T(S_SET_AI), askModelSummary());
+  add(ROW_HEADER, -1, -1, "", "");
+  String shown = String(T(settings.clock12 ? S_CLOCK12_ON : S_CLOCK12_OFF)) + ", " + T(settings.fahrenheit ? S_FAHRENHEIT : S_CELSIUS);
+  add(ROW_LINK, SP_DISPLAY, SI_DISPLAY, T(S_SET_DISPLAY_PAGE), shown);
+  if (SLEEP_MINUTES[settings.sleepChoice]) snprintf(v, sizeof v, T(S_SLEEP_AFTER_SHORT), SLEEP_MINUTES[settings.sleepChoice]);
+  else utf8Copy(v, T(S_SLEEP_NEVER_SHORT), sizeof v);
+  add(ROW_LINK, SP_POWER, SI_SLEEP, T(S_SET_POWER), v);
+  add(ROW_LINK, SP_BUTTONS, SI_OK_BUTTON, T(S_SET_BUTTONS), T(settings.okMode == OK_SLEEP_ASK ? S_BUTTONS_SLEEP_ASK : S_BUTTONS_APP));
+  add(ROW_HEADER, -1, -1, "", "");
   {
     UpdInfo u = updInfo();
     String status = updCheckAsk || u.state == UPD_CHECKING ? String(T(S_CHECKING)) : u.status;
     add(ROW_LINK, SP_UPDATE, SI_UPDATE, T(S_SET_UPDATE), String(updVersion()) + ". " + status);
   }
-  add(ROW_LINK, 103, SI_SETUP, T(S_CONNECT_SETUP), TF(S_CONNECT_SETUP_HINT, SETUP_URL_SHORT));
-  add(ROW_LINK, 102, SI_ABOUT, T(S_ABOUT_DEVICE), T(S_ABOUT_DEVICE_HINT));
+  add(ROW_LINK, 103, SI_SETUP, T(S_SET_SETUP_APP), T(S_SET_SETUP_APP_HINT));
+  add(ROW_LINK, 102, SI_ABOUT, T(S_SET_ABOUT), T(S_ABOUT_DEVICE_HINT));
   return rows;
 }
 
@@ -580,7 +788,9 @@ static void drawSettings() {
     textCentre(W / 2, H / 2 + 46, &FreeSans12pt7b, T(S_TAKES_15S));
     return;
   }
+  if (settingsInset()) return drawInset(settingsRows());  // fork
   drawList(settingsRows());
+  if (settingsPage == SP_FILES) drawFiles();  // fork
 }
 
 static void settingsOpenPage(int page) {
@@ -599,9 +809,7 @@ static void settingsOpenPage(int page) {
 }
 
 // Back one page: the WiFi pages go back to WiFi, the rest to the main list.
-static void settingsBack() {
-  settingsOpenPage(settingsPage == SP_WIFI_SCAN || settingsPage == SP_WIFI_NET ? SP_WIFI : SP_MAIN);
-}
+static void settingsBack() { settingsOpenPage(settingsParent(settingsPage)); }  // fork: a section's options go back to it
 
 static void wifiScanStart() {
   xSemaphoreTake(dataLock, portMAX_DELAY);
@@ -684,18 +892,21 @@ static void languageChoose(int lang) {
   Serial.printf("settings: language %s%s%s\n", LANGS[lang].code, ok ? "" : ": ", err.c_str());
 }
 
-static void settingsTap(int y) {
-  int i = listRowAt(y);
+static void settingsTap(int x, int y) {
+  int i = settingsInset() ? insetRowAt(x, y) : listRowAt(y);  // fork: inset groups sit side by side
   if (i < 0) return;
   ListRow r = listShown[i];
   bool changed = true;
   switch (r.kind) {
     case ROW_BACK: return settingsBack();
     case ROW_HEADER: return;
+    case ROW_GRAPH:  // fork: the battery's day, or its week
+      batteryRange = batteryRange == 24 ? 168 : 24;
+      break;
     case ROW_RADIO:
       if (settingsPage == SP_LANGUAGE) {
         languageChoose(r.id);
-        settingsPage = SP_MAIN;
+        settingsPage = SP_DISPLAY;  // fork: back to its section
         listPage = 0;
         render(true);
         return;
@@ -713,12 +924,12 @@ static void settingsTap(int y) {
       setRotation(wantedRotation());
       Serial.printf("settings: rotation %s, fahrenheit %d, sleep %d min\n", TURN_NAMES[settings.turn], settings.fahrenheit,
                     SLEEP_MINUTES[settings.sleepChoice]);
-      settingsPage = SP_MAIN;  // Android closes a choice once it's made
+      settingsPage = settingsParent(settingsPage);  // Android closes a choice once it's made (fork: to its section)
       listPage = 0;
       render(true);
       return;
     case ROW_SWITCH:
-      if (settingsPage == SP_APPS) {
+      if (settingsPage == SP_APPS && r.id != 104) {  // fork: 104, Quotes online, is on the apps page too
         if (r.id == APP_SETTINGS) return;
         if (r.id >= 1000 && r.id < 1000 + GAME_COUNT) {
           settings.gamesHidden ^= 1u << (r.id - 1000);
@@ -727,7 +938,7 @@ static void settingsTap(int y) {
           settings.hidden ^= 1u << r.id;
           Serial.printf("settings: %s %s\n", APP_NAMES[r.id], appShown(r.id) ? "shown" : "hidden");
         }
-      } else if (settingsPage == SP_MAIN && (r.id == 104 || r.id == 105)) {  // quotes.online, games.ai: settings the setup app also sets
+      } else if (r.id == 104 || r.id == 105) {  // quotes.online, games.ai: settings the setup app also sets
         const char *key = r.id == 104 ? "quotes.online" : "games.ai";
         String err;
         const char *text = r.on ? "false" : "true";
@@ -742,6 +953,9 @@ static void settingsTap(int y) {
         pj::Val val;
         bool ok = pj::parse(text, strlen(text), val) && cfg::setInPlace("update.auto", val, err);
         Serial.printf("settings: update.auto %s%s%s\n", text, ok ? "" : ": ", err.c_str());
+        break;
+      } else if (r.id == 108) {  // fork: Ask's web search
+        askWebToggle();
         break;
       } else if (r.id == 106) {  // fork
         settings.clock12 = !settings.clock12;
@@ -805,6 +1019,9 @@ static void settingsTap(int y) {
           }
           return wifiForget(wifiNetOpen);
         case 102: return openApp(APP_ABOUT);
+        case 109:  // fork: Ask's model page
+          openApp(APP_ASK);
+          return askOpenList(ASK_MODELS);
         case 103: return startSetupMode();
         case 600:  // install the release the page shows
           if (!now.usb && now.battery && now.percent < 20) {

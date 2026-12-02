@@ -49,7 +49,79 @@ S(S_TIMER_ENDS, "> %H:%M")  // Timer, under the bar: when it rings, "> 2:30 PM"
 S(S_APP_ASK, "Ask")  // the AI chat app's name: under its icon (12pt, ~180 px), the status bar
 S(S_ASK_EMPTY, "Ask anything")  // Ask with no chat yet, bold 24pt
 S(S_ASK_EMPTY_HINT, "Hold OK and speak, or tap the keyboard")
-S(S_ASK_HINT, "Hold OK to ask a follow-up")  // the strip under an answer
 S(S_ASK_TYPE, "Ask")  // the keyboard's label
 S(S_ASK_TYPE_HINT, "Ask anything")  // the empty field
+S(S_ASK_MODEL, "AI model")  // Ask: the page that picks the model, bold 18pt
+S(S_ASK_M_HAIKU, "Quick and cheap")  // under a model's name
+S(S_ASK_M_GPT, "OpenAI's small model")
+S(S_ASK_M_GEMINI, "Google's quick model")
+S(S_ASK_M_SONNET, "The smartest; slower, and costs more")
+S(S_ASK_MODEL_NOTES, "Same as Notes")  // a choice: the model the notes use, its name under it
+S(S_ASK_MODEL_FIXED, "Ask uses the model Notes uses. With OpenRouter as the AI service (in setup), you can pick one here.")
+S(S_ASK_WEB, "Web search")  // a switch on the model page
+S(S_ASK_WEB_HINT, "For news, prices, scores and opening hours")
+S(S_ASK_CHATS, "Chats")  // Ask: the saved chats, bold 18pt
+S(S_ASK_NEW_CHAT, "New chat")
+S(S_ASK_NO_CHATS, "No chats yet. Each chat is saved here after its first answer.")
+S(S_ASK_N_QUESTIONS, "%ld question|%ld questions")  // plural forms: a chat's size
+S(S_ASK_CLEAR, "Delete all chats")
+S(S_ASK_CLEAR_SURE, "Tap again to delete all chats")
+S(S_ASK_CANT_OPEN, "Couldn't open that chat.")
+S(S_ASK_TURN_N, "%d of %d")  // Ask: which question of the chat is on screen, 12pt
+S(S_NOTE_FEATURE, "Feature request")  // Notes: what the open item is, bold 12pt
+S(S_NOTE_MAKE_FEATURE, "Feature")  // Notes: a button (a quarter of the width): the note becomes a feature request
+S(S_N_NOTES_SAVED_FEATURE, " Saved it as a feature request.")  // follows S_N_NOTES_NO_KEY and the like (mind the space in front)
+S(S_SET_BATTERY, "Battery")  // Settings, Sound and power: the battery's page, its graph and numbers
+S(S_BATT_LINK, "%d%%, its history")  // under Battery on the main page
+S(S_BATT_LINK_USB, "%d%%, on USB power")
+S(S_BATT_NO_GAUGE, "The battery gauge doesn't answer")
+S(S_BATT_LAST_DAY, "Last 24 hours")  // the graph's title, bold 12pt
+S(S_BATT_LAST_WEEK, "Last 7 days")
+S(S_BATT_TAP_WEEK, "tap for 7 days")  // right of the title, 9pt
+S(S_BATT_TAP_DAY, "tap for 24 hours")
+S(S_BATT_H_AGO, "%d h ago")  // under the graph's left end, 9pt
+S(S_BATT_D_AGO, "%d days ago")
+S(S_BATT_NOW_X, "now")  // under the graph's right end
+S(S_BATT_USB, "on USB power")  // beside a black bar: the graph's key
+S(S_BATT_NONE, "No readings yet: one every 10 minutes")
+S(S_BATT_NOW, "Now")
+S(S_BATT_NOW_OUT, "%d%%, %s V, %d mA going out")
+S(S_BATT_NOW_IN, "%d%%, charging at %d mA")
+S(S_BATT_NOW_FULL, "%d%%, on USB power")
+S(S_BATT_LEFT, "Time left")
+S(S_BATT_LEFT_V, "About %d h %02d min, the battery's own guess")
+S(S_BATT_AWAKE, "Awake, on battery")  // over the graph's time: percent an hour while the board is on
+S(S_BATT_ASLEEP, "Asleep")
+S(S_BATT_RATE_MA, "%s%% an hour, %d mA on average")
+S(S_BATT_RATE, "%s%% an hour")
+S(S_BATT_NOT_ENOUGH, "Not enough readings yet")
+S(S_BATT_HEALTH, "Battery health")
+S(S_BATT_HEALTH_V, "%d%%, %d charge cycles, holds %d mAh")
+S(S_SET_FILES, "Files over WiFi")  // Settings, Connections: a web page on the board, for books in and notes out
+S(S_SET_FILES_HINT, "Books in, notes and readings out")
+S(S_FILES_OPEN, "On a computer or phone on the same WiFi, open this address, or scan the code:")
+S(S_FILES_PIN, "PIN")  // before the 4 digits the web page asks for
+S(S_FILES_ON, "It stays on while this page is open.")
+S(S_FILES_STARTING, "Starting...")
+S(S_FILES_NO_WIFI, "Connect to WiFi first: Settings, WiFi.")
+S(S_FILES_GOT, "Got %s. It's in Books.")  // a book that arrived
+S(S_FILES_SENT, "Sent %s.")  // a file the browser downloaded
+S(S_SET_DISPLAY_PAGE, "Display")  // Settings: a section's name, bold 12pt in a box ~260 px wide, and its page's title
+S(S_SET_POWER, "Sleep and power")
+S(S_SET_BUTTONS, "Buttons")
+S(S_SET_AI, "AI")
+S(S_SET_APPS_PAGE, "Apps")
+S(S_SET_SETUP_APP, "Setup app")
+S(S_SET_SETUP_APP_HINT, "Over USB or Bluetooth")
+S(S_SET_ABOUT, "About")
+S(S_SET_ASK_MODEL, "Ask's model")  // Settings > AI: opens Ask's model page
+S(S_WIFI_ON_SUM, "%s, connected")  // under WiFi: the network's name
+S(S_SLEEP_AFTER_SHORT, "Sleeps after %d min")  // under Sleep and power, 9pt, ~260 px
+S(S_SLEEP_NEVER_SHORT, "Never sleeps by itself")
+S(S_BUTTONS_SLEEP_ASK, "OK: sleep, hold to ask")  // under Buttons, 9pt, ~260 px
+S(S_BUTTONS_APP, "OK: the app, hold for a note")
+S(S_VQ_SAVED, "No WiFi: saved. It goes into Notes once the board is online.")  // Notes' strip, after a voice note said offline
+S(S_VQ_QUEUED, "Saved: it goes in after the note on its way now.")
+S(S_VQ_FULL, "No WiFi, and no room to keep the recording.")
+S(S_VQ_WAITING, "%ld voice note waits for WiFi|%ld voice notes wait for WiFi")  // plural forms: Notes' strip
 S(S_ABOUT_LAST_CRASH, "Last crash")  // About: the task and addresses of the last crash, from the core dump

@@ -101,6 +101,7 @@ static void ambientWake() {
   Serial.println("power: woke by the timer, redrawing the clock");
   sleepingNow = true;
   readSensors();
+  batteryLog('t');  // Settings > Battery
   render(true);
   sleepHardware();
 }

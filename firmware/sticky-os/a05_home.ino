@@ -309,6 +309,7 @@ static void goHome() {
   wifiTyping = false;
   calMode = CM_VIEW;
   settingsPage = SP_MAIN, listPage = 0;
+  askMode = ASK_CHAT;  // fork
   hourlyDate = 0;
   if (recipeMode == RM_TYPING) recipeMode = RM_LIST;
   gamesLeave();

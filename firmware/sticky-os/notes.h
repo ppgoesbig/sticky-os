@@ -9,6 +9,7 @@ struct NoteItem {
   String text;
   uint32_t added;  // unix seconds; 0 for items saved before this was kept
   uint8_t mark = 0;  // NOTE_NEW / NOTE_CHANGED: the last AI answer did this (RAM only, never saved)
+  bool feature = false;  // fork: a feature request, a note kept on its own part of the list
 };
 enum : uint8_t { NOTE_NEW = 1, NOTE_CHANGED = 2 };
 
@@ -17,6 +18,7 @@ std::vector<NoteItem> &notesItems();
 void notesDemo(bool on);  // screenshots: show made-up items (never saved) instead of the real ones  // tasks and notes in the order they were added
 void notesToggle(int index);          // tick or untick a task; saved at once
 void notesSetTask(int index, bool task);  // a note becomes a task, or the other way; saved
+void notesSetFeature(int index);          // fork: an item becomes a feature request; saved
 void notesDelete(int index);          // saved at once
 
 // What the last answer added (NOTE_NEW) or ticked (NOTE_CHANGED) stays
@@ -66,12 +68,14 @@ bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed
 // at most. It comes back as a recipe does: `say` is why it failed ("" when
 // it worked), `raw` the AI's text, for the game's own parser on the loop.
 bool notesStartGame(const char *name, const String &instructions, const String &schema, const String &input, uint32_t waitMs, String &why);
-// Fork, Ask: a question (`pcm` spoken, or `typed`) to the AI, with `context`
-// (the date, the town, the chat so far) built on the loop. It comes back as a
-// recipe does: `say` is why it failed ("" when it worked), `heard` the
-// question, `raw` the answer. TASK: and NOTE: lines in the answer are added
-// to the notes list (and taken out of `raw`).
-bool notesStartAsk(int16_t *pcm, size_t samples, const String &typed, const String &context, String &why);
+// Fork, Ask: a question (`pcm` spoken, or `typed`) to `model` over chat
+// completions, with `about` (the date, the town) and `history` (the chat so
+// far, as JSON messages) built on the loop; `web`: OpenRouter's web search.
+// It comes back as a recipe does: `say` is why it failed ("" when it worked),
+// `heard` the question, `raw` the answer. TASK: and NOTE: lines in the answer
+// are added to the notes list (and taken out of `raw`).
+bool notesStartAsk(int16_t *pcm, size_t samples, const String &typed, const String &about, const String &history, const String &model,
+                   bool web, String &why);
 NotesJob notesKind();  // the kind of the job on now (or the last one)
 bool notesPending();  // a job is on and not cancelled: the screen says "Thinking..."
 bool notesBusy();     // the network part is still running (perhaps a cancelled one)

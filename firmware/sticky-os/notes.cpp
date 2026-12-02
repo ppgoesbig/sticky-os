@@ -60,7 +60,7 @@ void notesDemo(bool on) {
 }
 
 // One item a line: "T0 @1794500000 text" (task, not done, added then), "T1 ..." (done),
-// "N0 ..." (note). Older lines have no "@time".
+// "N0 ..." (note), "F0 ..." (fork: a feature request; read as a note before). Older lines have no "@time".
 static void save() {
   listGen++;
   if (!storage || demoActive) return;  // demo: the owner's saved list stays as it was
@@ -70,7 +70,7 @@ static void save() {
   if (!f) return;
   bool ok = true;
   for (const NoteItem &i : items)
-    ok = ok && f.printf("%c%c @%lu %s\n", i.task ? 'T' : 'N', i.done ? '1' : '0', (unsigned long)i.added, i.text.c_str()) > 0;
+    ok = ok && f.printf("%c%c @%lu %s\n", i.feature ? 'F' : i.task ? 'T' : 'N', i.done ? '1' : '0', (unsigned long)i.added, i.text.c_str()) > 0;
   f.close();
   // (LittleFS renames over an existing file; if it ever refused, the old one goes first.)
   if (ok && !LittleFS.rename(TMP, FILE_PATH)) ok = LittleFS.remove(FILE_PATH) && LittleFS.rename(TMP, FILE_PATH);
@@ -91,6 +91,7 @@ void notesBegin() {
     String line = f.readStringUntil('\n');
     if (line.length() < 4) continue;
     NoteItem it = {line[0] == 'T', line[1] == '1', line.substring(3), 0};
+    it.feature = line[0] == 'F';
     if (it.text.startsWith("@")) {
       int space = it.text.indexOf(' ');
       it.added = strtoul(it.text.c_str() + 1, nullptr, 10);
@@ -112,6 +113,14 @@ void notesSetTask(int index, bool task) {
   if (index < 0 || index >= (int)items.size()) return;
   items[index].task = task;
   items[index].done = false;
+  items[index].feature = false;
+  save();
+}
+
+void notesSetFeature(int index) {
+  if (index < 0 || index >= (int)items.size()) return;
+  items[index].task = items[index].done = false;
+  items[index].feature = true;
   save();
 }
 
@@ -133,7 +142,7 @@ void notesClearMarks() {
   for (NoteItem &i : items) i.mark = 0;
 }
 
-static void add(bool task, String text) {
+static void add(bool task, String text, bool feature = false) {
   text = textFold(text);  // as the fonts can draw it: emoji and the like folded or dropped, new lines to spaces
   text.trim();
   if (!text.length()) return;
@@ -144,7 +153,7 @@ static void add(bool task, String text) {
     items.erase(items.begin() + drop);
   }
   time_t now = time(nullptr);
-  items.push_back({task, false, text, now > 1700000000 ? (uint32_t)now : 0, NOTE_NEW});
+  items.push_back({task && !feature, false, text, now > 1700000000 ? (uint32_t)now : 0, NOTE_NEW, feature});
   markedAt = millis();
 }
 
@@ -233,7 +242,8 @@ static bool otherAi() { return !viaRelay() && cfg::str("ai.base_url").startsWith
 static volatile bool cancelled;
 const char *cfgRelaySttHeader(bool local, const char **value);  // config_seed.cpp
 
-static int post(const char *path, const String &type, const uint8_t *body, size_t len, String &reply, uint32_t waitMs = 25000) {
+static int post(const char *path, const String &type, const uint8_t *body, size_t len, String &reply, uint32_t waitMs = 25000,
+                size_t maxBody = 65536) {
   reply = "";
   if (cancelled) return -1;
   NetTls use;
@@ -262,7 +272,7 @@ static int post(const char *path, const String &type, const uint8_t *body, size_
   int code = http.POST((uint8_t *)body, len);
   // A TLS handshake that ran out of time comes back as "connection refused": say it didn't answer.
   if (code == HTTPC_ERROR_CONNECTION_REFUSED && millis() - start >= NET_HANDSHAKE_S * 1000UL - 500) code = HTTPC_ERROR_READ_TIMEOUT;
-  if (code > 0 && !netReadBody(http, reply, 65536)) {
+  if (code > 0 && !netReadBody(http, reply, maxBody)) {
     reply = "";
     code = NET_ERR_BAD_BODY;  // without its whole body a reply is no answer
   }
@@ -342,13 +352,16 @@ static String instructions() {
          "Reply with lines only, each starting with one of these words, written exactly like this, in English:\n"
          "TASK: a new task, short\n"
          "NOTE: a new note\n"
+         "FEATURE: a new feature request\n"
          "DONE: the number of a task that is now finished\n"
          "UNDONE: the number of a task to open again\n"
          "REMOVE: the number of an item to delete\n"
          "SAY: one short sentence for the person, 150 characters at most\n"
-         "Write the text after TASK:, NOTE: and SAY: in " + lang + ", with " + lang + "'s proper letters and "
+         "Write the text after TASK:, NOTE:, FEATURE: and SAY: in " + lang + ", with " + lang + "'s proper letters and "
          "diacritics, and no emoji. "
          "Several things to do become several TASK lines. Something to remember that isn't an action is a NOTE. "
+         "When the person says something is a feature request (or for the feature requests list), it is a FEATURE, "
+         "without the words feature request. "
          "If the person asks a question about the list or wants it analysed (what is most urgent, what to do "
          "first, a summary), answer in SAY and change nothing. Always end with exactly one SAY line.";
 }
@@ -357,7 +370,8 @@ static String instructions() {
 static String listText() {
   String list;
   for (size_t i = 0; i < items.size(); i++)
-    list += String(i + 1) + ". " + (items[i].task ? (items[i].done ? "[done] " : "[to do] ") : "[note] ") + items[i].text + "\n";
+    list += String(i + 1) + ". " + (items[i].task ? (items[i].done ? "[done] " : "[to do] ") : items[i].feature ? "[feature request] " : "[note] ") +
+            items[i].text + "\n";
   return list;
 }
 
@@ -403,32 +417,50 @@ static int askJson(const char *name, const String &instructions, const String &s
 }
 
 // Fork, Ask: the instructions, in English; the answer in the board's language.
-static String askInstructions() {
+static String askInstructions(bool web) {
   String lang = LANGS[i18nLang()].english;
-  return "You are a helpful assistant on a small black and white e-paper screen. The person speaks to you (it is "
-         "speech turned into text, so it may have small errors) or types. Answer in " + lang + ", with " + lang +
-         "'s proper letters, in plain sentences: no markdown, no headings, no bullet symbols, no tables, no emoji. "
-         "Be brief: two or three sentences, at most 80 words, unless the person asks for more detail; then at most "
-         "250 words. If you don't know something current (news, prices, scores), say so in a few words. "
+  return "You are a knowledgeable, friendly assistant on a small black and white e-paper screen. The person speaks to "
+         "you (speech turned into text, so it may have small errors) or types. Answer in " + lang + ", with " + lang +
+         "'s proper letters, in plain text: no markdown, no headings, no bullet symbols, no tables, no links, no emoji. "
+         "Answer the question directly first, then add only what helps. Keep it short, usually under 100 words; when "
+         "the person asks for detail or steps, up to 350 words, in short paragraphs. " +
+         String(web ? "For anything current (news, prices, scores, weather, opening hours, recent events), search the web "
+                      "first and answer from what you find, without citations or links. "
+                    : "If you don't know something current (news, prices, scores), say so in a few words. ") +
          "If the person asks you to remember something, add a task or a reminder, or put something on their list, "
-         "also write one line for each item, before your answer, starting exactly with TASK: (something to do) or "
-         "NOTE: (something to remember), then confirm it in your answer in a few words.";
+         "also write one line for each item, before your answer, starting exactly with TASK: (something to do), "
+         "NOTE: (something to remember) or FEATURE: (a feature request, when the person calls it one), then confirm "
+         "it in your answer in a few words.";
 }
 
-// Fork, Ask: the AI's turn, on the job's task.
-static int askChat(const String &context, const String &heard, String &out, String &reply) {
+// Fork, Ask: the AI's turn, on the job's task, over chat completions (OpenAI's
+// and OpenRouter's alike). `about`: the time and the town; `history`: the chat
+// so far as JSON messages ("" for none); `model`: OpenRouter's "author/name",
+// or the service's own name; `web`: OpenRouter's web search tool (it searches
+// only when the question needs it; its sources make the reply long).
+static int askChat(const String &about, const String &history, const String &model, bool web, const String &heard, String &out,
+                   String &reply) {
   out = "";
   if (!notesAiConfigured() || !netUp()) return 0;
-  String model = cfg::str("notes.ai_model");
-  bool reasons = !model.startsWith("gpt-4") && !model.startsWith("gpt-3");
-  String body = "{\"model\":\"" + jsonEscape(model) + "\"," + (reasons ? "\"reasoning\":{\"effort\":\"low\"}," : "") +
-                "\"max_output_tokens\":2500,\"store\":false,\"instructions\":\"" + jsonEscape(askInstructions()) +
-                "\",\"input\":\"" + jsonEscape(context + "\nThe person says: " + heard) + "\"}";
+  bool router = otherAi() && cfg::str("ai.base_url").indexOf("openrouter.ai") >= 0;
+  web = web && router;
+  String body = "{\"model\":\"" + jsonEscape(model) + "\"," + (router ? "\"max_tokens\":1500," : "\"max_completion_tokens\":3000,") +
+                "\"messages\":[{\"role\":\"system\",\"content\":\"" + jsonEscape(askInstructions(web) + "\n" + about) + "\"}," +
+                history + (history.length() ? "," : "") + "{\"role\":\"user\",\"content\":\"" + jsonEscape(heard) + "\"}]";
+  // Thinking makes the first word slow: as little as each family allows (Claude doesn't, unless asked).
+  if (router && (model.startsWith("openai/") || model.startsWith("google/"))) body += ",\"reasoning\":{\"effort\":\"low\"}";
+  else if (!router && model.startsWith("gpt-5")) body += ",\"reasoning_effort\":\"low\"";
+  if (web) body += ",\"tools\":[{\"type\":\"openrouter:web_search\"}]";
+  body += "}";
   uint32_t start = millis();
-  int code = post("/v1/responses", "application/json", (const uint8_t *)body.c_str(), body.length(), reply, 45000);
-  int at = reply.indexOf("\"output_text\"");
-  if (code == 200 && at >= 0) out = jsonString(reply, "text", at);
-  Serial.printf("ask: AI answered %d in %lu ms, %u characters\n", code, (unsigned long)(millis() - start), out.length());
+  int code = post("/v1/chat/completions", "application/json", (const uint8_t *)body.c_str(), body.length(), reply, 60000, 200000);
+  int at = reply.indexOf("\"choices\"");
+  if (code == 200 && at >= 0) {
+    int msg = reply.indexOf("\"message\"", at);
+    out = jsonString(reply, "content", msg >= 0 ? msg : at);
+  }
+  Serial.printf("ask: %s answered %d in %lu ms, %u characters%s\n", model.c_str(), code, (unsigned long)(millis() - start),
+                out.length(), web ? ", web search on" : "");
   return code;
 }
 
@@ -443,9 +475,10 @@ static String askApply(const String &out) {
     String line = out.substring(from, nl), trimmed = line;
     from = nl + 1;
     trimmed.trim();
-    if (trimmed.startsWith("TASK:") || trimmed.startsWith("NOTE:")) {
+    if (trimmed.startsWith("TASK:") || trimmed.startsWith("NOTE:") || trimmed.startsWith("FEATURE:")) {
       if (!added) notesClearMarks();
-      add(trimmed[0] == 'T', trimmed.substring(5));
+      bool feature = trimmed[0] == 'F';
+      add(trimmed[0] == 'T', trimmed.substring(feature ? 8 : 5), feature);
       added = true;
       continue;
     }
@@ -468,21 +501,27 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
                                           "remind me to ", "i need to ", "i have to ", "don't forget to "};
     String lower = heard;
     lower.toLowerCase();
-    String task;
+    String task, feature;
     for (const char *start : STARTS)
       if (lower.startsWith(start)) {
         task = heard.substring(strlen(start));
         break;
       }
+    if (lower.startsWith("feature request")) {  // fork: "Feature request: a dark mode"
+      feature = heard.substring(15);
+      while (feature.length() && strchr(":-, ", feature[0])) feature.remove(0, 1);
+    }
     while (task.endsWith(".") || task.endsWith("!")) task.remove(task.length() - 1);
     if (task.length()) task.setCharAt(0, toupper(task[0]));
-    add(task.length() > 0, task.length() ? task : heard);
+    if (feature.length()) feature.setCharAt(0, toupper(feature[0]));
+    if (feature.length()) add(false, feature, true);
+    else add(task.length() > 0, task.length() ? task : heard);
     save();
     String why = !notesAiConfigured() ? String(T(S_N_NOTES_NO_KEY))
                  : code == 0          ? String(T(S_N_NOTES_NO_WIFI))
                  : code == 200        ? String(T(S_N_NOTES_NO_ANSWER))
                                       : failure(code, reply);
-    say = why + T(task.length() ? S_N_NOTES_ADDED_TASK : S_N_NOTES_SAVED_NOTE);
+    say = why + T(feature.length() ? S_N_NOTES_SAVED_FEATURE : task.length() ? S_N_NOTES_ADDED_TASK : S_N_NOTES_SAVED_NOTE);
     Serial.printf("notes: %s\n", logSafe(reply, 160).c_str());
     return;
   }
@@ -491,7 +530,7 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
   // highest number first); the new items after, so a full list dropping its
   // oldest item can't shift a number the AI meant.
   std::vector<int> remove;
-  std::vector<std::pair<bool, String>> adds;
+  std::vector<std::pair<int, String>> adds;  // 0 a note, 1 a task, 2 a feature request
   bool skipped = false;
   say = "";
   int from = 0;
@@ -509,8 +548,9 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
     bool valid = sameList && number >= 0 && number < (int)items.size();
     bool numbered = word == "DONE" || word == "UNDONE" || word == "REMOVE";
     if (numbered && !sameList) skipped = true;
-    if (word == "TASK") adds.push_back({true, rest});
-    else if (word == "NOTE") adds.push_back({false, rest});
+    if (word == "TASK") adds.push_back({1, rest});
+    else if (word == "NOTE") adds.push_back({0, rest});
+    else if (word == "FEATURE") adds.push_back({2, rest});
     else if ((word == "DONE" || word == "UNDONE") && valid) {
       items[number].done = word == "DONE";
       items[number].mark = NOTE_CHANGED;
@@ -523,7 +563,7 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
   remove.erase(std::unique(remove.begin(), remove.end()), remove.end());
   for (int i = remove.size() - 1; i >= 0; i--)
     if (remove[i] < (int)items.size()) items.erase(items.begin() + remove[i]);
-  for (auto &a : adds) add(a.first, a.second);
+  for (auto &a : adds) add(a.first == 1, a.second, a.first == 2);
   save();
   say.trim();
   if (!say.length()) say = T(S_N_NOTES_DONE);
@@ -540,6 +580,8 @@ static struct {
   size_t samples;
   String heard, list, error, out, reply;  // in: the typed words and the list; out: the rest
   String instructions, schema;            // a game's request (JOB_GAME)
+  String model;                           // fork, Ask: the model to ask
+  bool web;                               // fork, Ask: OpenRouter's web search
   const char *name;
   uint32_t waitMs;
   uint32_t gen;
@@ -570,7 +612,7 @@ static void workerTask(void *) {
       }
     } else if (notesJobIsAsk(job.kind)) {  // fork
       if (job.heardOk && !cancelled) {
-        job.code = askChat(job.list, job.heard, job.out, job.reply);
+        job.code = askChat(job.instructions, job.list, job.model, job.web, job.heard, job.out, job.reply);
         if (job.code == 0) job.error = T(!notesAiConfigured() ? S_N_GAME_NO_KEY : S_N_GAME_NO_WIFI);
         else if (job.code != 200) job.error = failure(job.code, job.reply);
         else if (!job.out.length()) job.error = T(S_N_GAME_NOTHING);
@@ -642,7 +684,8 @@ bool notesStartGame(const char *name, const String &instructions, const String &
   return true;
 }
 
-bool notesStartAsk(int16_t *pcm, size_t samples, const String &typed, const String &context, String &why) {
+bool notesStartAsk(int16_t *pcm, size_t samples, const String &typed, const String &about, const String &history, const String &model,
+                   bool web, String &why) {
   if (!worker || jobState == J_RUNNING) {
     free(pcm);
     why = T(worker ? S_N_STILL_FINISHING : S_N_NO_MEMORY_RESTART);
@@ -652,7 +695,10 @@ bool notesStartAsk(int16_t *pcm, size_t samples, const String &typed, const Stri
   job.pcm = pcm;
   job.samples = samples;
   job.heard = pcm ? String() : typed;
-  job.list = context;
+  job.instructions = about;
+  job.list = history;
+  job.model = model;
+  job.web = web;
   job.gen = listGen;
   job.error = job.out = job.reply = "";
   cancelled = false;
@@ -696,7 +742,7 @@ bool notesFinish(String &say, String &heard, NotesJob &kind, String *raw) {
     if (raw) *raw = answer;
   }
   else applyAnswer(job.heard, job.code, job.out, job.reply, job.gen == listGen, say);
-  job.heard = job.list = job.out = job.reply = job.instructions = job.schema = "";
+  job.heard = job.list = job.out = job.reply = job.instructions = job.schema = job.model = "";
   jobState = J_IDLE;
   return true;
 }

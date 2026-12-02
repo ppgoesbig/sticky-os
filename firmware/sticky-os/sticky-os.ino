@@ -282,11 +282,12 @@ enum Screen { SCREEN_HOME, SCREEN_APP, SCREEN_QUICK, SCREEN_WELCOME };
 
 // Settings, like Android's: a main list and a page for each choice. WiFi
 // has three: the saved networks, a scan to add one, and one saved network.
-enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE, SP_CLEAN, SP_KEY_UP, SP_KEY_DOWN, SP_SLEEP_FACE, SP_AMBIENT, SP_OK_MODE };
+enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE, SP_CLEAN, SP_KEY_UP, SP_KEY_DOWN, SP_SLEEP_FACE, SP_AMBIENT, SP_OK_MODE, SP_BATTERY, SP_FILES,
+                   SP_DISPLAY, SP_POWER, SP_BUTTONS, SP_AI };  // fork: from SP_BATTERY on
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
 // ROW_BRAND: About's first page, a page of its own (drawAboutHome()).
-enum RowKind { ROW_HEADER, ROW_LINK, ROW_SWITCH, ROW_RADIO, ROW_INFO, ROW_BACK, ROW_BRAND };
+enum RowKind { ROW_HEADER, ROW_LINK, ROW_SWITCH, ROW_RADIO, ROW_INFO, ROW_BACK, ROW_BRAND, ROW_GRAPH };  // fork: ROW_GRAPH, the battery's (fork_battery.ino)
 struct ListRow {
   int kind, id, icon;  // icon: -1 none, 0.. a settings picture, 100 + n app n's icon
   String title, summary;
@@ -403,6 +404,9 @@ static int busLastPage = -1;      // Bus: the last page there is, as last drawn;
 static bool habitsTyping;         // fork, Habits: the keyboard is up for a new habit's name (habits.ino)
 static int habitDeleteArmed = -1; // fork, Habits: the habit whose name was tapped once
 static bool askTyping;            // fork, Ask (ask.ino): the keyboard is up for a question
+enum AskMode { ASK_CHAT, ASK_MODELS, ASK_CHATS };
+static int batteryRange = 24;     // fork, Settings > Battery: the hours its graph shows, 24 or 168 (fork_battery.ino)
+static int askMode;               // fork, Ask: the chat, or one of its lists (the model, the saved chats)
 static String crashLine;          // fork, About: "net @ 0x4201abcd < 0x42...", the last crash (fork_crash.ino); "" with none
 static void askVoice(bool byTouch);  // fork, Ask: listen (OK held, or the microphone tapped), then ask
 static void askArrived(const String &say, const String &heard, const String &answer);
@@ -1168,7 +1172,9 @@ static void drawBar() {
   // Fork: no house (upstream draws one in an app); a tap on the bar still goes home.
   int x = 16;
   bool inApp = screen == SCREEN_APP || (screen == SCREEN_QUICK && quickFrom == SCREEN_APP);
-  if (!(inApp && app == APP_PHOTOS) && timeKnown()) {  // photos stay up for minutes: a clock there would be wrong
+  // Fork: no clock in the bar over a big one (home, the Clock app): one clock on screen.
+  bool bigClock = screen == SCREEN_HOME || (screen == SCREEN_APP && app == APP_CLOCK);
+  if (!(inApp && app == APP_PHOTOS) && !bigClock && timeKnown()) {  // photos stay up for minutes: a clock there would be wrong
     time_t t = time(nullptr);
     tStrftime(line, sizeof line, "%H:%M", localtime(&t));
     text(x, 29, &FreeSansBold12pt7b, line);
