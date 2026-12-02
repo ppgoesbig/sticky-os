@@ -63,6 +63,7 @@ static std::vector<std::pair<String, String>> aboutLines() {
   uint32_t up = millis() / 1000;
   snprintf(v, sizeof v, T(S_ABOUT_RUNNING_V), (unsigned long)(up / 3600), (unsigned long)(up / 60 % 60), (int)esp_reset_reason());
   add(S_ABOUT_RUNNING, v);
+  if (crashLine.length()) add(S_ABOUT_LAST_CRASH, crashLine.c_str());  // fork (fork_crash.ino)
   return out;
 }
 

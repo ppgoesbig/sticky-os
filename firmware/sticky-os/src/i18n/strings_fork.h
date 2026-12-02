@@ -52,3 +52,4 @@ S(S_ASK_EMPTY_HINT, "Hold OK and speak, or tap the keyboard")
 S(S_ASK_HINT, "Hold OK to ask a follow-up")  // the strip under an answer
 S(S_ASK_TYPE, "Ask")  // the keyboard's label
 S(S_ASK_TYPE_HINT, "Ask anything")  // the empty field
+S(S_ABOUT_LAST_CRASH, "Last crash")  // About: the task and addresses of the last crash, from the core dump

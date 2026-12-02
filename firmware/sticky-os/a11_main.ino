@@ -1152,6 +1152,8 @@ void setup() {
                 gpio_get_level((gpio_num_t)PIN_BAT_CHG_EN));
   updBegin();  // which slot, and whether this firmware is new and on trial
   Serial.printf("sticky: Sticky OS %s, %s, source https://%s\n", updVersion(), SITE_URL, SOURCE_URL_SHORT);
+  Serial.printf("sticky: reset reason %d\n", (int)esp_reset_reason());  // fork: 9 a brownout, 4-7 a crash (crashReport)
+  crashReport();  // fork: the last crash's place, from the core dump (fork_crash.ino)
   cfg::begin();
   cfgSeedFromBuild();  // the author's board: its values, once, from an optional git-ignored header
   netApplyTimezone();
@@ -1438,9 +1440,16 @@ void loop() {
   if (redrawDue && !wasTouching && millis() - redrawAskedAt > REDRAW_AFTER_MS) render(false);
 
   // The timer: ring when it's done, and count down on its own screen.
+  // Fork: each second (upstream: every 10 s, every 2 in the last minute), as a
+  // cheap tick for the ghosting budget; not while a finger is down or just after
+  // a touch (a refresh takes half a second, and a tap during one could be lost).
   if (timerRunning) {
     if ((long)(timerRingsAt - millis()) <= 0) timerRing();
-    else if (screen == SCREEN_APP && app == APP_TIMER && millis() - timerDrawnAt > (timerSecondsLeft() <= 60 ? 2000 : 10000)) render(false);
+    else if (screen == SCREEN_APP && app == APP_TIMER && !wasTouching && !redrawDue && millis() - lastActivity > 1000 &&
+             timerSecondsLeft() != timerDrawnLeft) {
+      showTick = true;
+      render(false);
+    }
   }
 
   // The board's photos changed (the setup app sent or deleted one): show the

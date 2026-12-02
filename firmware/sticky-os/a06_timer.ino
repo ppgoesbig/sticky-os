@@ -8,6 +8,7 @@
 // 25 min of focus, a 5 min break, and after the fourth focus a 15 min one; Stop ends it.
 static const int TIMER_PRESETS[] = {1, 3, 5, 10, 25, 0};
 static uint32_t timerDrawnAt;
+static int timerDrawnLeft = -1;  // fork: the seconds left as last drawn: the screen ticks each second
 static bool pomoOn;      // the Focus cycle is running
 static int pomoRound;    // 1..4: which focus this is (or the break after it)
 static bool pomoBreak;   // in a break
@@ -41,6 +42,7 @@ static void timerButton(int i, int &x, int &y, int &w, int &h) {
 static void drawTimer() {
   timerDrawnAt = millis();
   int left = timerRunning ? timerSecondsLeft() : timerMinutes * 60;
+  timerDrawnLeft = left;
   int mm = left / 60, ss = left % 60;
   if (mm >= 100) mm = 99;  // as upstream: 99:ss past 99 minutes
   char line[64];
