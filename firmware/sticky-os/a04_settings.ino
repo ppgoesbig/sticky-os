@@ -506,6 +506,9 @@ static std::vector<ListRow> settingsRows() {
           T(wifiForgetArmed ? S_FORGET_KEEP : S_FORGET_HINT));
       return rows;
     }
+    case SP_FILES:  // fork: drawFiles() draws the rest
+      add(ROW_BACK, -1, -1, T(S_SET_FILES), "");
+      return rows;
     case SP_BATTERY:  // fork: the graph, then the numbers
       add(ROW_BACK, -1, -1, T(S_SET_BATTERY), "");
       add(ROW_GRAPH, -1, -1, "", "");
@@ -569,6 +572,7 @@ static std::vector<ListRow> settingsRows() {
   else if (cfg::wifiNetworks().empty()) utf8Copy(v, T(S_NO_NETWORKS_TAP), sizeof v);
   else utf8Copy(v, T(S_NOT_CONNECTED), sizeof v);
   add(ROW_LINK, SP_WIFI, SI_WIFI, T(S_SET_WIFI), v);
+  add(ROW_LINK, SP_FILES, SI_SETUP, T(S_SET_FILES), T(S_SET_FILES_HINT));  // fork
   add(ROW_HEADER, -1, -1, T(S_SET_APPS), "");
   snprintf(v, sizeof v, T(S_APPS_SHOWN), (int)homeApps().size(), APP_COUNT);
   add(ROW_LINK, SP_APPS, SI_APPS, T(S_HOME_SCREEN), v);
@@ -594,6 +598,7 @@ static void drawSettings() {
     return;
   }
   drawList(settingsRows());
+  if (settingsPage == SP_FILES) drawFiles();  // fork
 }
 
 static void settingsOpenPage(int page) {

@@ -1440,6 +1440,7 @@ void loop() {
 
   // Typed: draw it once the taps pause, so none is missed while the panel refreshes.
   if (redrawDue && !wasTouching && millis() - redrawAskedAt > REDRAW_AFTER_MS) render(false);
+  filesTick();  // fork: Settings > Files over WiFi's web server, while its page is open
 
   // The timer: ring when it's done, and count down on its own screen.
   // Fork: each second (upstream: every 10 s, every 2 in the last minute), as a

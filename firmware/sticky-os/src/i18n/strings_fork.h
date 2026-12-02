@@ -97,4 +97,13 @@ S(S_BATT_RATE, "%s%% an hour")
 S(S_BATT_NOT_ENOUGH, "Not enough readings yet")
 S(S_BATT_HEALTH, "Battery health")
 S(S_BATT_HEALTH_V, "%d%%, %d charge cycles, holds %d mAh")
+S(S_SET_FILES, "Files over WiFi")  // Settings, Connections: a web page on the board, for books in and notes out
+S(S_SET_FILES_HINT, "Send books, get notes and readings, from a browser")
+S(S_FILES_OPEN, "On a computer or phone on the same WiFi, open this address, or scan the code:")
+S(S_FILES_PIN, "PIN")  // before the 4 digits the web page asks for
+S(S_FILES_ON, "It stays on while this page is open.")
+S(S_FILES_STARTING, "Starting...")
+S(S_FILES_NO_WIFI, "Connect to WiFi first: Settings, WiFi.")
+S(S_FILES_GOT, "Got %s. It's in Books.")  // a book that arrived
+S(S_FILES_SENT, "Sent %s.")  // a file the browser downloaded
 S(S_ABOUT_LAST_CRASH, "Last crash")  // About: the task and addresses of the last crash, from the core dump
