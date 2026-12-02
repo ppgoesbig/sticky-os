@@ -98,7 +98,7 @@ S(S_BATT_NOT_ENOUGH, "Not enough readings yet")
 S(S_BATT_HEALTH, "Battery health")
 S(S_BATT_HEALTH_V, "%d%%, %d charge cycles, holds %d mAh")
 S(S_SET_FILES, "Files over WiFi")  // Settings, Connections: a web page on the board, for books in and notes out
-S(S_SET_FILES_HINT, "Send books, get notes and readings, from a browser")
+S(S_SET_FILES_HINT, "Books in, notes and readings out")
 S(S_FILES_OPEN, "On a computer or phone on the same WiFi, open this address, or scan the code:")
 S(S_FILES_PIN, "PIN")  // before the 4 digits the web page asks for
 S(S_FILES_ON, "It stays on while this page is open.")
@@ -106,4 +106,22 @@ S(S_FILES_STARTING, "Starting...")
 S(S_FILES_NO_WIFI, "Connect to WiFi first: Settings, WiFi.")
 S(S_FILES_GOT, "Got %s. It's in Books.")  // a book that arrived
 S(S_FILES_SENT, "Sent %s.")  // a file the browser downloaded
+S(S_SET_DISPLAY_PAGE, "Display")  // Settings: a section's name, bold 12pt in a box ~260 px wide, and its page's title
+S(S_SET_POWER, "Sleep and power")
+S(S_SET_BUTTONS, "Buttons")
+S(S_SET_AI, "AI")
+S(S_SET_APPS_PAGE, "Apps")
+S(S_SET_SETUP_APP, "Setup app")
+S(S_SET_SETUP_APP_HINT, "Over USB or Bluetooth")
+S(S_SET_ABOUT, "About")
+S(S_SET_ASK_MODEL, "Ask's model")  // Settings > AI: opens Ask's model page
+S(S_WIFI_ON_SUM, "%s, connected")  // under WiFi: the network's name
+S(S_SLEEP_AFTER_SHORT, "Sleeps after %d min")  // under Sleep and power, 9pt, ~260 px
+S(S_SLEEP_NEVER_SHORT, "Never sleeps by itself")
+S(S_BUTTONS_SLEEP_ASK, "OK: sleep, hold to ask")  // under Buttons, 9pt, ~260 px
+S(S_BUTTONS_APP, "OK: the app, hold for a note")
+S(S_VQ_SAVED, "No WiFi: saved. It goes into Notes once the board is online.")  // Notes' strip, after a voice note said offline
+S(S_VQ_QUEUED, "Saved: it goes in after the note on its way now.")
+S(S_VQ_FULL, "No WiFi, and no room to keep the recording.")
+S(S_VQ_WAITING, "%ld voice note waits for WiFi|%ld voice notes wait for WiFi")  // plural forms: Notes' strip
 S(S_ABOUT_LAST_CRASH, "Last crash")  // About: the task and addresses of the last crash, from the core dump

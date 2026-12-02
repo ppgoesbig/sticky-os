@@ -316,7 +316,7 @@ static void drawNotes(const char *busy = nullptr) {
     textRightEdge -= textW(&FreeSans12pt7b, page) + 16;
   }
   const GFXfont *font = busy ? &FreeSansBold12pt7b : &FreeSans12pt7b;
-  String said = busy ? String(busy) : notesSay.length() ? notesSay : String(T(S_NOTES_HINT));
+  String said = busy ? String(busy) : notesSay.length() ? notesSay : voiceQueueCount() ? TP(S_VQ_WAITING, voiceQueueCount()) : String(T(S_NOTES_HINT));  // fork: the queue
   int width = textRightEdge - 30;
   if (textW(font, said.c_str()) <= width) return text(30, stripY + 34, font, said.c_str());
   // Too long for one line (portrait's strip is narrow): two smaller lines.

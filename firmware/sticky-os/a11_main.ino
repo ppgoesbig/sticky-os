@@ -380,8 +380,10 @@ static void voiceNote(bool byTouch = false) {
     return;
   }
   String why;  // speech to text and the AI run on their own task; the loop finishes it (notesFinish)
-  if (!netUp()) free(pcm), notesSay = T(S_NO_WIFI_SPEECH);
-  else if (!notesStart(JOB_NOTE, pcm, samples, "", why)) notesSay = why;
+  if (!netUp() || vqSending()) {  // fork: kept, and sent once the board is online (fork_voiceq.ino)
+    notesSay = T(!voiceQueueSave(pcm, samples) ? S_VQ_FULL : netUp() ? S_VQ_QUEUED : S_VQ_SAVED);
+    free(pcm);
+  } else if (!notesStart(JOB_NOTE, pcm, samples, "", why)) notesSay = why;
   voiceBusy = notesBusy();
   notesPage = 0;
   render(false);
@@ -393,6 +395,7 @@ static void notesPoll() {
   String say, heard, raw;
   NotesJob kind;
   if (!notesFinish(say, heard, kind, &raw)) return;
+  if (kind == JOB_NOTE) voiceQueueResult(heard.length() > 0);  // fork: a waiting note's file goes once its words came
   if (notesJobIsRecipe(kind)) return recipeArrived(say, heard, raw);
   if (kind == JOB_GAME) return gamesAiArrived(say, raw);
   if (notesJobIsAsk(kind)) return askArrived(say, heard, raw);  // fork
@@ -658,7 +661,7 @@ static void tap(int x, int y) {
   if (app == APP_TIMER) return timerTap(x, y);
   if (app == APP_SETTINGS && wifiTyping) return wifiTypeResult(keyboardTap(wifiKb, x, y));
   if (app == APP_SETTINGS && wifiJoining) return;
-  if (app == APP_SETTINGS) return settingsTap(y);
+  if (app == APP_SETTINGS) return settingsTap(x, y);
   if (app == APP_ABOUT) return;  // nothing to tap: swipe or OK turns the pages
   if (app == APP_CALENDAR) return calendarTap(x, y);
   if (app == APP_WEATHER && hourlyDate) return hourlyTap(x, y);
@@ -1441,6 +1444,7 @@ void loop() {
   // Typed: draw it once the taps pause, so none is missed while the panel refreshes.
   if (redrawDue && !wasTouching && millis() - redrawAskedAt > REDRAW_AFTER_MS) render(false);
   filesTick();  // fork: Settings > Files over WiFi's web server, while its page is open
+  voiceQueueTick();  // fork: voice notes said offline, out once online
 
   // The timer: ring when it's done, and count down on its own screen.
   // Fork: each second (upstream: every 10 s, every 2 in the last minute), as a

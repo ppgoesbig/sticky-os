@@ -51,7 +51,8 @@ static const int ASK_ROW_NEW = -2, ASK_ROW_CLEAR = -3;  // the Chats page's own 
 static String askPick;      // prefs "askmodel": one of ASK_MODEL_IDS, "=" the notes' model, "" the first
 static bool askWeb = true;  // prefs "askweb": OpenRouter's web search
 static bool askClearArmed;  // Chats: "Delete all chats" was tapped once
-static bool askStarted;     // the settings are read, and the last chat opened again if it was recent
+static bool askStarted;     // the last chat opened again if it was recent
+static bool askPrefsRead;   // askPick and askWeb are read
 
 static int askMicX() { return W - MIC_R - 24; }
 static int askTypeX() { return W - 3 * MIC_R - 44; }
@@ -76,6 +77,22 @@ static String askModelName(const String &id) {
 }
 
 static bool askWebOn() { return askRouter() && askWeb; }
+
+// For Settings > AI: the model's name, the web search switch.
+static String askModelSummary() {
+  askPrefsLoad();
+  return askModelName(askModelId());
+}
+static bool askWebSwitch() {
+  askPrefsLoad();
+  return askWeb;
+}
+static void askWebToggle() {
+  askPrefsLoad();
+  askWeb = !askWeb;
+  prefs.putBool("askweb", askWeb);
+  Serial.printf("ask: web search %s\n", askWeb ? "on" : "off");
+}
 
 // ---- saved chats
 
@@ -193,11 +210,17 @@ static bool askLoad(int id) {
 
 // Once, when Ask first shows: the settings, and the last chat again when it
 // was saved in the last two hours (a sleep restarts the board).
+static void askPrefsLoad() {
+  if (askPrefsRead) return;
+  askPrefsRead = true;
+  if (prefs.isKey("askmodel")) askPick = prefs.getString("askmodel", "");
+  if (prefs.isKey("askweb")) askWeb = prefs.getBool("askweb", true);
+}
+
 static void askStart() {
   if (askStarted) return;
   askStarted = true;
-  if (prefs.isKey("askmodel")) askPick = prefs.getString("askmodel", "");
-  if (prefs.isKey("askweb")) askWeb = prefs.getBool("askweb", true);
+  askPrefsLoad();
   if (!askTurns.empty() || !prefs.isKey("askopen") || !timeKnown()) return;
   int id = prefs.getInt("askopen", 0);
   File f = LittleFS.open(askPath(id), "r");
