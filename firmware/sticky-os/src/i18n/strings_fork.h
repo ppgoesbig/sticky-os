@@ -71,4 +71,30 @@ S(S_ASK_TURN_N, "%d of %d")  // Ask: which question of the chat is on screen, 12
 S(S_NOTE_FEATURE, "Feature request")  // Notes: what the open item is, bold 12pt
 S(S_NOTE_MAKE_FEATURE, "Feature")  // Notes: a button (a quarter of the width): the note becomes a feature request
 S(S_N_NOTES_SAVED_FEATURE, " Saved it as a feature request.")  // follows S_N_NOTES_NO_KEY and the like (mind the space in front)
+S(S_SET_BATTERY, "Battery")  // Settings, Sound and power: the battery's page, its graph and numbers
+S(S_BATT_LINK, "%d%%, its history")  // under Battery on the main page
+S(S_BATT_LINK_USB, "%d%%, on USB power")
+S(S_BATT_NO_GAUGE, "The battery gauge doesn't answer")
+S(S_BATT_LAST_DAY, "Last 24 hours")  // the graph's title, bold 12pt
+S(S_BATT_LAST_WEEK, "Last 7 days")
+S(S_BATT_TAP_WEEK, "tap for 7 days")  // right of the title, 9pt
+S(S_BATT_TAP_DAY, "tap for 24 hours")
+S(S_BATT_H_AGO, "%d h ago")  // under the graph's left end, 9pt
+S(S_BATT_D_AGO, "%d days ago")
+S(S_BATT_NOW_X, "now")  // under the graph's right end
+S(S_BATT_USB, "on USB power")  // beside a black bar: the graph's key
+S(S_BATT_NONE, "No readings yet: one every 10 minutes")
+S(S_BATT_NOW, "Now")
+S(S_BATT_NOW_OUT, "%d%%, %s V, %d mA going out")
+S(S_BATT_NOW_IN, "%d%%, charging at %d mA")
+S(S_BATT_NOW_FULL, "%d%%, on USB power")
+S(S_BATT_LEFT, "Time left")
+S(S_BATT_LEFT_V, "About %d h %02d min, the battery's own guess")
+S(S_BATT_AWAKE, "Awake, on battery")  // over the graph's time: percent an hour while the board is on
+S(S_BATT_ASLEEP, "Asleep")
+S(S_BATT_RATE_MA, "%s%% an hour, %d mA on average")
+S(S_BATT_RATE, "%s%% an hour")
+S(S_BATT_NOT_ENOUGH, "Not enough readings yet")
+S(S_BATT_HEALTH, "Battery health")
+S(S_BATT_HEALTH_V, "%d%%, %d charge cycles, holds %d mAh")
 S(S_ABOUT_LAST_CRASH, "Last crash")  // About: the task and addresses of the last crash, from the core dump

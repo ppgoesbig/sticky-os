@@ -279,6 +279,8 @@ static void deepSleep() {
   sleepingNow = true;
   sleepFaceSwap();  // fork: the clock as the sleep screen
   render(true);
+  readSensors();  // fork: the battery as it goes to sleep, for Settings > Battery
+  batteryLog('s');
   sleepHardware();
 }
 

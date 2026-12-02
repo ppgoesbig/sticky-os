@@ -250,6 +250,7 @@ static int listTextW(const ListRow &r) {
 
 static int listRowHeight(const ListRow &r) {
   if (r.kind == ROW_BRAND) return H - 34 - (BODY_Y + 6);  // the whole page (listPages())
+  if (r.kind == ROW_GRAPH) return TALL ? 290 : 230;  // fork
   if (r.kind == ROW_HEADER) return 44;
   if (r.kind == ROW_BACK) return 58;
   int lines = r.summary.length() ? wrapped(r.kind == ROW_INFO ? &FreeSansBold12pt7b : &FreeSans12pt7b, r.summary, listTextW(r)).size() : 0;
@@ -295,6 +296,8 @@ static void drawList(const std::vector<ListRow> &rows) {
       text(LIST_LEFT + 1, y + 34, &FreeSans9pt7b, r.title.c_str());
     } else if (r.kind == ROW_BRAND) {
       drawAboutHome(y, h);
+    } else if (r.kind == ROW_GRAPH) {  // fork
+      batteryGraph(y, h);
     } else if (r.kind == ROW_BACK) {
       thickLine(LIST_LEFT + 12, y + 20, LIST_LEFT + 2, y + 30, 3);
       thickLine(LIST_LEFT + 2, y + 30, LIST_LEFT + 12, y + 40, 3);
@@ -362,6 +365,7 @@ static void listScroll(int by, bool wrap = false) {
 
 static void startSetupMode();
 static void wifiStartJoin(const String &ssid, const String &pass, bool saved);
+static void batteryRows(std::vector<ListRow> &rows);  // fork, fork_battery.ino
 
 static std::vector<ListRow> settingsRows() {
   std::vector<ListRow> rows;
@@ -502,6 +506,11 @@ static std::vector<ListRow> settingsRows() {
           T(wifiForgetArmed ? S_FORGET_KEEP : S_FORGET_HINT));
       return rows;
     }
+    case SP_BATTERY:  // fork: the graph, then the numbers
+      add(ROW_BACK, -1, -1, T(S_SET_BATTERY), "");
+      add(ROW_GRAPH, -1, -1, "", "");
+      batteryRows(rows);
+      return rows;
     case SP_UPDATE: {
       // This version, what the last check said and when, the newest
       // release to install with its notes, Check now, and the auto switch.
@@ -539,6 +548,9 @@ static std::vector<ListRow> settingsRows() {
   add(ROW_SWITCH, 106, SI_CLOCK12, T(S_SET_CLOCK12), T(settings.clock12 ? S_CLOCK12_ON : S_CLOCK12_OFF), settings.clock12);  // fork
   add(ROW_SWITCH, 107, SI_BATTERY, T(S_SET_BATTERY_PCT), T(settings.batteryPct ? S_SHOWN : S_HIDDEN), settings.batteryPct);  // fork
   add(ROW_HEADER, -1, -1, T(S_SET_SOUND_POWER), "");
+  if (now.battery) snprintf(v, sizeof v, T(now.usb ? S_BATT_LINK_USB : S_BATT_LINK), now.percent);  // fork
+  else utf8Copy(v, T(S_BATT_NO_GAUGE), sizeof v);
+  add(ROW_LINK, SP_BATTERY, SI_BATTERY, T(S_SET_BATTERY), v);
   add(ROW_SWITCH, 100, SI_SOUND, T(S_BUTTON_SOUNDS), T(settings.sound ? S_SOUND_ON : S_SOUND_OFF), settings.sound);
   if (SLEEP_MINUTES[settings.sleepChoice]) snprintf(v, sizeof v, T(S_SLEEP_AFTER), SLEEP_MINUTES[settings.sleepChoice]);
   else utf8Copy(v, T(S_NEVER), sizeof v);
@@ -693,6 +705,9 @@ static void settingsTap(int y) {
   switch (r.kind) {
     case ROW_BACK: return settingsBack();
     case ROW_HEADER: return;
+    case ROW_GRAPH:  // fork: the battery's day, or its week
+      batteryRange = batteryRange == 24 ? 168 : 24;
+      break;
     case ROW_RADIO:
       if (settingsPage == SP_LANGUAGE) {
         languageChoose(r.id);

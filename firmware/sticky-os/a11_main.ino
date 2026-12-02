@@ -1202,6 +1202,7 @@ void setup() {
   hassBoard = (HassBoard *)heap_caps_calloc(1, sizeof(HassBoard), MALLOC_CAP_SPIRAM);  // fork: Smart home
   photoStoreBegin(NW, NH - BAR_H, NH, NW - BAR_H, NW, NH);  // the Photos app's area, landscape and portrait; full screen
   if (ambient && !setupMode) ambientWake();  // fork: the clock redrawn, and back to sleep (doesn't return)
+  batteryLog('b');  // fork: Settings > Battery
   netBegin();  // before the network task: what both tasks read is loaded once, here
   if (cfg::reverted()) prefs.putBool("revnote", true);  // shown until it's dismissed, across restarts
   revertNotice = prefs.getBool("revnote", false) && !setupMode;
@@ -1500,6 +1501,7 @@ void loop() {
     rtcChipTick();   // fork: NTP's time into the clock chip
     if (!first) {
       readSensors();
+      if (minute % 10 == 0) batteryLog('w');  // fork: Settings > Battery
       if (screen == SCREEN_APP && app == APP_PHOTOS) {
         if (photoTotal() > 1 && millis() - photoAt > PHOTO_EVERY_MIN * 60000UL) {
           photoIndex++;
