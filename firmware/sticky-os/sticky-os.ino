@@ -1171,7 +1171,9 @@ static void drawBar() {
   // Fork: no house (upstream draws one in an app); a tap on the bar still goes home.
   int x = 16;
   bool inApp = screen == SCREEN_APP || (screen == SCREEN_QUICK && quickFrom == SCREEN_APP);
-  if (!(inApp && app == APP_PHOTOS) && timeKnown()) {  // photos stay up for minutes: a clock there would be wrong
+  // Fork: no clock in the bar over a big one (home, the Clock app): one clock on screen.
+  bool bigClock = screen == SCREEN_HOME || (screen == SCREEN_APP && app == APP_CLOCK);
+  if (!(inApp && app == APP_PHOTOS) && !bigClock && timeKnown()) {  // photos stay up for minutes: a clock there would be wrong
     time_t t = time(nullptr);
     tStrftime(line, sizeof line, "%H:%M", localtime(&t));
     text(x, 29, &FreeSansBold12pt7b, line);
