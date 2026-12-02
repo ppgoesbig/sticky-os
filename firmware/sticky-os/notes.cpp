@@ -60,7 +60,7 @@ void notesDemo(bool on) {
 }
 
 // One item a line: "T0 @1794500000 text" (task, not done, added then), "T1 ..." (done),
-// "N0 ..." (note). Older lines have no "@time".
+// "N0 ..." (note), "F0 ..." (fork: a feature request; read as a note before). Older lines have no "@time".
 static void save() {
   listGen++;
   if (!storage || demoActive) return;  // demo: the owner's saved list stays as it was
@@ -70,7 +70,7 @@ static void save() {
   if (!f) return;
   bool ok = true;
   for (const NoteItem &i : items)
-    ok = ok && f.printf("%c%c @%lu %s\n", i.task ? 'T' : 'N', i.done ? '1' : '0', (unsigned long)i.added, i.text.c_str()) > 0;
+    ok = ok && f.printf("%c%c @%lu %s\n", i.feature ? 'F' : i.task ? 'T' : 'N', i.done ? '1' : '0', (unsigned long)i.added, i.text.c_str()) > 0;
   f.close();
   // (LittleFS renames over an existing file; if it ever refused, the old one goes first.)
   if (ok && !LittleFS.rename(TMP, FILE_PATH)) ok = LittleFS.remove(FILE_PATH) && LittleFS.rename(TMP, FILE_PATH);
@@ -91,6 +91,7 @@ void notesBegin() {
     String line = f.readStringUntil('\n');
     if (line.length() < 4) continue;
     NoteItem it = {line[0] == 'T', line[1] == '1', line.substring(3), 0};
+    it.feature = line[0] == 'F';
     if (it.text.startsWith("@")) {
       int space = it.text.indexOf(' ');
       it.added = strtoul(it.text.c_str() + 1, nullptr, 10);
@@ -112,6 +113,14 @@ void notesSetTask(int index, bool task) {
   if (index < 0 || index >= (int)items.size()) return;
   items[index].task = task;
   items[index].done = false;
+  items[index].feature = false;
+  save();
+}
+
+void notesSetFeature(int index) {
+  if (index < 0 || index >= (int)items.size()) return;
+  items[index].task = items[index].done = false;
+  items[index].feature = true;
   save();
 }
 
@@ -133,7 +142,7 @@ void notesClearMarks() {
   for (NoteItem &i : items) i.mark = 0;
 }
 
-static void add(bool task, String text) {
+static void add(bool task, String text, bool feature = false) {
   text = textFold(text);  // as the fonts can draw it: emoji and the like folded or dropped, new lines to spaces
   text.trim();
   if (!text.length()) return;
@@ -144,7 +153,7 @@ static void add(bool task, String text) {
     items.erase(items.begin() + drop);
   }
   time_t now = time(nullptr);
-  items.push_back({task, false, text, now > 1700000000 ? (uint32_t)now : 0, NOTE_NEW});
+  items.push_back({task && !feature, false, text, now > 1700000000 ? (uint32_t)now : 0, NOTE_NEW, feature});
   markedAt = millis();
 }
 
@@ -343,13 +352,16 @@ static String instructions() {
          "Reply with lines only, each starting with one of these words, written exactly like this, in English:\n"
          "TASK: a new task, short\n"
          "NOTE: a new note\n"
+         "FEATURE: a new feature request\n"
          "DONE: the number of a task that is now finished\n"
          "UNDONE: the number of a task to open again\n"
          "REMOVE: the number of an item to delete\n"
          "SAY: one short sentence for the person, 150 characters at most\n"
-         "Write the text after TASK:, NOTE: and SAY: in " + lang + ", with " + lang + "'s proper letters and "
+         "Write the text after TASK:, NOTE:, FEATURE: and SAY: in " + lang + ", with " + lang + "'s proper letters and "
          "diacritics, and no emoji. "
          "Several things to do become several TASK lines. Something to remember that isn't an action is a NOTE. "
+         "When the person says something is a feature request (or for the feature requests list), it is a FEATURE, "
+         "without the words feature request. "
          "If the person asks a question about the list or wants it analysed (what is most urgent, what to do "
          "first, a summary), answer in SAY and change nothing. Always end with exactly one SAY line.";
 }
@@ -358,7 +370,8 @@ static String instructions() {
 static String listText() {
   String list;
   for (size_t i = 0; i < items.size(); i++)
-    list += String(i + 1) + ". " + (items[i].task ? (items[i].done ? "[done] " : "[to do] ") : "[note] ") + items[i].text + "\n";
+    list += String(i + 1) + ". " + (items[i].task ? (items[i].done ? "[done] " : "[to do] ") : items[i].feature ? "[feature request] " : "[note] ") +
+            items[i].text + "\n";
   return list;
 }
 
@@ -415,8 +428,9 @@ static String askInstructions(bool web) {
                       "first and answer from what you find, without citations or links. "
                     : "If you don't know something current (news, prices, scores), say so in a few words. ") +
          "If the person asks you to remember something, add a task or a reminder, or put something on their list, "
-         "also write one line for each item, before your answer, starting exactly with TASK: (something to do) or "
-         "NOTE: (something to remember), then confirm it in your answer in a few words.";
+         "also write one line for each item, before your answer, starting exactly with TASK: (something to do), "
+         "NOTE: (something to remember) or FEATURE: (a feature request, when the person calls it one), then confirm "
+         "it in your answer in a few words.";
 }
 
 // Fork, Ask: the AI's turn, on the job's task, over chat completions (OpenAI's
@@ -461,9 +475,10 @@ static String askApply(const String &out) {
     String line = out.substring(from, nl), trimmed = line;
     from = nl + 1;
     trimmed.trim();
-    if (trimmed.startsWith("TASK:") || trimmed.startsWith("NOTE:")) {
+    if (trimmed.startsWith("TASK:") || trimmed.startsWith("NOTE:") || trimmed.startsWith("FEATURE:")) {
       if (!added) notesClearMarks();
-      add(trimmed[0] == 'T', trimmed.substring(5));
+      bool feature = trimmed[0] == 'F';
+      add(trimmed[0] == 'T', trimmed.substring(feature ? 8 : 5), feature);
       added = true;
       continue;
     }
@@ -486,21 +501,27 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
                                           "remind me to ", "i need to ", "i have to ", "don't forget to "};
     String lower = heard;
     lower.toLowerCase();
-    String task;
+    String task, feature;
     for (const char *start : STARTS)
       if (lower.startsWith(start)) {
         task = heard.substring(strlen(start));
         break;
       }
+    if (lower.startsWith("feature request")) {  // fork: "Feature request: a dark mode"
+      feature = heard.substring(15);
+      while (feature.length() && strchr(":-, ", feature[0])) feature.remove(0, 1);
+    }
     while (task.endsWith(".") || task.endsWith("!")) task.remove(task.length() - 1);
     if (task.length()) task.setCharAt(0, toupper(task[0]));
-    add(task.length() > 0, task.length() ? task : heard);
+    if (feature.length()) feature.setCharAt(0, toupper(feature[0]));
+    if (feature.length()) add(false, feature, true);
+    else add(task.length() > 0, task.length() ? task : heard);
     save();
     String why = !notesAiConfigured() ? String(T(S_N_NOTES_NO_KEY))
                  : code == 0          ? String(T(S_N_NOTES_NO_WIFI))
                  : code == 200        ? String(T(S_N_NOTES_NO_ANSWER))
                                       : failure(code, reply);
-    say = why + T(task.length() ? S_N_NOTES_ADDED_TASK : S_N_NOTES_SAVED_NOTE);
+    say = why + T(feature.length() ? S_N_NOTES_SAVED_FEATURE : task.length() ? S_N_NOTES_ADDED_TASK : S_N_NOTES_SAVED_NOTE);
     Serial.printf("notes: %s\n", logSafe(reply, 160).c_str());
     return;
   }
@@ -509,7 +530,7 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
   // highest number first); the new items after, so a full list dropping its
   // oldest item can't shift a number the AI meant.
   std::vector<int> remove;
-  std::vector<std::pair<bool, String>> adds;
+  std::vector<std::pair<int, String>> adds;  // 0 a note, 1 a task, 2 a feature request
   bool skipped = false;
   say = "";
   int from = 0;
@@ -527,8 +548,9 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
     bool valid = sameList && number >= 0 && number < (int)items.size();
     bool numbered = word == "DONE" || word == "UNDONE" || word == "REMOVE";
     if (numbered && !sameList) skipped = true;
-    if (word == "TASK") adds.push_back({true, rest});
-    else if (word == "NOTE") adds.push_back({false, rest});
+    if (word == "TASK") adds.push_back({1, rest});
+    else if (word == "NOTE") adds.push_back({0, rest});
+    else if (word == "FEATURE") adds.push_back({2, rest});
     else if ((word == "DONE" || word == "UNDONE") && valid) {
       items[number].done = word == "DONE";
       items[number].mark = NOTE_CHANGED;
@@ -541,7 +563,7 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
   remove.erase(std::unique(remove.begin(), remove.end()), remove.end());
   for (int i = remove.size() - 1; i >= 0; i--)
     if (remove[i] < (int)items.size()) items.erase(items.begin() + remove[i]);
-  for (auto &a : adds) add(a.first, a.second);
+  for (auto &a : adds) add(a.first == 1, a.second, a.first == 2);
   save();
   say.trim();
   if (!say.length()) say = T(S_N_NOTES_DONE);
