@@ -66,12 +66,14 @@ bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed
 // at most. It comes back as a recipe does: `say` is why it failed ("" when
 // it worked), `raw` the AI's text, for the game's own parser on the loop.
 bool notesStartGame(const char *name, const String &instructions, const String &schema, const String &input, uint32_t waitMs, String &why);
-// Fork, Ask: a question (`pcm` spoken, or `typed`) to the AI, with `context`
-// (the date, the town, the chat so far) built on the loop. It comes back as a
-// recipe does: `say` is why it failed ("" when it worked), `heard` the
-// question, `raw` the answer. TASK: and NOTE: lines in the answer are added
-// to the notes list (and taken out of `raw`).
-bool notesStartAsk(int16_t *pcm, size_t samples, const String &typed, const String &context, String &why);
+// Fork, Ask: a question (`pcm` spoken, or `typed`) to `model` over chat
+// completions, with `about` (the date, the town) and `history` (the chat so
+// far, as JSON messages) built on the loop; `web`: OpenRouter's web search.
+// It comes back as a recipe does: `say` is why it failed ("" when it worked),
+// `heard` the question, `raw` the answer. TASK: and NOTE: lines in the answer
+// are added to the notes list (and taken out of `raw`).
+bool notesStartAsk(int16_t *pcm, size_t samples, const String &typed, const String &about, const String &history, const String &model,
+                   bool web, String &why);
 NotesJob notesKind();  // the kind of the job on now (or the last one)
 bool notesPending();  // a job is on and not cancelled: the screen says "Thinking..."
 bool notesBusy();     // the network part is still running (perhaps a cancelled one)

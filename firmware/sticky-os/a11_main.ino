@@ -507,6 +507,7 @@ static void swipe(int x0, int y0, int dx, int dy) {
     render(false);
     return;
   }
+  if (app == APP_ASK && askSwipe(dx, dy)) return;  // fork: its lists, and the chat's earlier questions
   if ((app == APP_SETTINGS || app == APP_ABOUT) && vertical) return listScroll(dy < 0 ? 1 : -1);
   if (app == APP_NOTES && vertical) {  // the list: up and down turn the page
     notesPage = max(0, notesPage + (dy < 0 ? 1 : -1));

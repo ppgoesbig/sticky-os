@@ -49,7 +49,23 @@ S(S_TIMER_ENDS, "> %H:%M")  // Timer, under the bar: when it rings, "> 2:30 PM"
 S(S_APP_ASK, "Ask")  // the AI chat app's name: under its icon (12pt, ~180 px), the status bar
 S(S_ASK_EMPTY, "Ask anything")  // Ask with no chat yet, bold 24pt
 S(S_ASK_EMPTY_HINT, "Hold OK and speak, or tap the keyboard")
-S(S_ASK_HINT, "Hold OK to ask a follow-up")  // the strip under an answer
 S(S_ASK_TYPE, "Ask")  // the keyboard's label
 S(S_ASK_TYPE_HINT, "Ask anything")  // the empty field
+S(S_ASK_MODEL, "AI model")  // Ask: the page that picks the model, bold 18pt
+S(S_ASK_M_HAIKU, "Quick and cheap")  // under a model's name
+S(S_ASK_M_GPT, "OpenAI's small model")
+S(S_ASK_M_GEMINI, "Google's quick model")
+S(S_ASK_M_SONNET, "The smartest; slower, and costs more")
+S(S_ASK_MODEL_NOTES, "Same as Notes")  // a choice: the model the notes use, its name under it
+S(S_ASK_MODEL_FIXED, "Ask uses the model Notes uses. With OpenRouter as the AI service (in setup), you can pick one here.")
+S(S_ASK_WEB, "Web search")  // a switch on the model page
+S(S_ASK_WEB_HINT, "For news, prices, scores and opening hours")
+S(S_ASK_CHATS, "Chats")  // Ask: the saved chats, bold 18pt
+S(S_ASK_NEW_CHAT, "New chat")
+S(S_ASK_NO_CHATS, "No chats yet. Each chat is saved here after its first answer.")
+S(S_ASK_N_QUESTIONS, "%ld question|%ld questions")  // plural forms: a chat's size
+S(S_ASK_CLEAR, "Delete all chats")
+S(S_ASK_CLEAR_SURE, "Tap again to delete all chats")
+S(S_ASK_CANT_OPEN, "Couldn't open that chat.")
+S(S_ASK_TURN_N, "%d of %d")  // Ask: which question of the chat is on screen, 12pt
 S(S_ABOUT_LAST_CRASH, "Last crash")  // About: the task and addresses of the last crash, from the core dump

@@ -344,9 +344,10 @@ static int listRowAt(int y) {  // which shown row is at y, -1: none
 
 static std::vector<ListRow> settingsRows();
 static std::vector<ListRow> aboutRows();
+static std::vector<ListRow> askListRows();  // fork, ask.ino
 
 // The rows of the list app on screen.
-static std::vector<ListRow> listRows() { return app == APP_SETTINGS ? settingsRows() : aboutRows(); }
+static std::vector<ListRow> listRows() { return app == APP_SETTINGS ? settingsRows() : app == APP_ASK ? askListRows() : aboutRows(); }
 
 // A page on or back; `wrap`: past the last page comes the first (OK does that).
 static void listScroll(int by, bool wrap = false) {
