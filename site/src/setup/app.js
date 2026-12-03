@@ -552,6 +552,8 @@ export const GROUPS = [
     blurb: 'The Quote app shows a new quote each day from ZenQuotes (zenquotes.io, free, no key). Off: only the board’s own list of public-domain quotes, and the board never asks ZenQuotes.' },
   { id: 'games', title: 'Games', prefixes: ['games'], optional: true,
     blurb: 'Quiz and Adventure can ask your AI model (the OpenAI key above) for a quiz on any theme and a new story each time. Off: they play the board’s own questions and story, and send nothing.' },
+  { id: 'articles', title: 'Articles', prefixes: ['articles'], optional: true,
+    blurb: 'Optional. The Articles app fetches the files of a GitHub folder (Markdown, text, HTML, EPUB, PDF) when you tap Get new articles, and keeps them on the microSD card.' },
   { id: 'update', title: 'Software updates', prefixes: ['update'], optional: true,
     blurb: 'New versions come from the project’s GitHub releases. The board checks once a day and shows when there is one; it installs them by itself only if you turn that on.' },
 ];
@@ -590,6 +592,8 @@ export const KEY_INFO = {
   'telemetry.enabled': { label: 'Send readings to my broker' },
   'quotes.online':     { label: 'Quotes from ZenQuotes', help: 'Once a day, and when you tap New quote, the board asks zenquotes.io for a quote. Without WiFi, or when ZenQuotes asks for a pause, the board’s own list stands in.' },
   'games.ai':          { label: 'AI in Quiz and Adventure', help: 'With an OpenAI key, Quiz asks the AI for eight questions on the theme you pick, and Adventure for each scene of your story. Off, or without a key or WiFi: the board’s own questions and story.' },
+  'articles.source':   { label: 'GitHub folder', placeholder: 'e.g. https://github.com/you/reading/tree/main/articles', help: 'The folder’s address on github.com. Its top: the repository’s address.' },
+  'articles.token':    { label: 'GitHub token', help: 'Only for a private repository: a fine-grained token with Contents read-only on that one repository. Kept on the board, never sent back; sent only to GitHub.' },
   'update.auto':       { label: 'Install updates automatically', help: 'Off at first. On: only when the board is idle, on USB power or above half its battery, and never while a timer runs. Off: Settings → Software update shows when there is one, and Install puts it on.' },
   'update.url':        { label: 'Release feed URL', advanced: true, placeholder: 'empty: GitHub', help: 'For a fork: the address of a releases/latest JSON like GitHub’s. Leave it empty for the official releases.' },
 };

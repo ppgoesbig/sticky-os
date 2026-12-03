@@ -25,6 +25,8 @@
 // sticky-os.ino are at hand here; every function below takes plain types only
 // (Arduino writes its prototypes above everything).
 
+#include <sys/stat.h>
+
 enum BooksMode { BM_NONE, BM_LIBRARY, BM_OPENING, BM_ERROR, BM_READING, BM_MENU, BM_TEXT, BM_TOC, BM_MARKS, BM_DETAILS, BM_STATS };
 
 static const int BK_TOP = 54;        // the reader: the text starts under the header line
@@ -37,7 +39,9 @@ static const int BK_MAX_PAGES = 64;  // the library's pages remembered
 
 struct BooksState {
   int mode = BM_NONE;
-  BookLibrary *lib = nullptr;
+  BookLibrary *lib = nullptr;   // the shelf's library: libs[shelf]
+  int shelf = 0;                // fork: 0 Books (the card's books folder), 1 Articles (/sd/articles, fork_articles.ino)
+  BookLibrary *libs[2] = {nullptr, nullptr};
   BookPager *pager = nullptr;
   int size = BOOK_SIZE_DEFAULT;
   bool justify = true;
@@ -170,12 +174,30 @@ static void booksFitLayout() {
 // ---- the library
 
 static bool booksLibReady() {
-  if (!bs->lib) {
+  if (!bs->libs[bs->shelf]) {
     void *mem = psMalloc(sizeof(BookLibrary));
     if (!mem) return false;
-    bs->lib = new (mem) BookLibrary(CARD_ROOT);
+    bs->libs[bs->shelf] = bs->shelf ? new (mem) BookLibrary(ARTICLES_DIR, true) : new (mem) BookLibrary(CARD_ROOT);
   }
+  bs->lib = bs->libs[bs->shelf];
   return true;
+}
+
+// Fork: the pref that remembers the open book, one a shelf.
+static const char *booksOpenPref() { return bs->shelf ? "aopen" : "bopen"; }
+
+// Fork: Books and Articles share this reader, one shelf at a time. Another
+// shelf: the book open on this one is put away (its place saved) first.
+static void booksSetShelf(int shelf) {
+  if (!bs || bs->shelf == shelf) return;
+  booksSync();
+  if (bs->lib && bs->lib->isOpen()) bs->lib->closeBook();
+  if (bs->pager) bs->pager->close();
+  bs->mode = BM_NONE;
+  bs->shelf = shelf;
+  bs->lib = bs->libs[shelf];
+  bs->libPage = 0;
+  bs->focus = -2;
 }
 
 static void booksScan() {
@@ -185,6 +207,7 @@ static void booksScan() {
     return;
   }
   bs->cardGen = cardGeneration();
+  if (bs->shelf) mkdir(ARTICLES_DIR, 0777);  // fork: Articles' folder, there from the first look
   uint32_t t = millis();
   bs->lib->scanBegin();
   Serial.printf("books: %d on the card (listed in %lu ms)\n", bs->lib->count(), (unsigned long)(millis() - t));
@@ -376,12 +399,15 @@ static void booksDrawLibrary() {
   bkThumbWants = 0;  // asked for again below, as the list is drawn
   bs->libGen = lib.generation();
   if (lib.state() == LS_NO_CARD) return booksDrawEmpty(T(S_BOOKS_NO_CARD), T(S_BOOKS_NO_CARD_1));
-  if (lib.state() != LS_OK) return booksDrawEmpty(T(S_BOOKS_NONE), T(S_BOOKS_NONE_1));
+  if (lib.state() != LS_OK) return bs->shelf ? articlesDrawEmpty() : booksDrawEmpty(T(S_BOOKS_NONE), T(S_BOOKS_NONE_1));
   booksPaginate();
   int m = TALL ? 24 : 40, top = BODY_Y + 10, y = top;
   LibBook b;
   int cont = lib.lastRead();
-  if (bs->libPage == 0) {  // the statistics, one line: tap it for all of them
+  if (bs->libPage == 0 && bs->shelf) {  // fork, Articles: "Get new articles" in its place
+    articlesGetRow(m, y);
+    y += 46;
+  } else if (bs->libPage == 0) {  // the statistics, one line: tap it for all of them
     LibStats st = lib.libraryStats(booksLocalDay());
     String line = st.totalSecs ? TF(S_BOOKS_STATS_READ, booksDuration(st.totalSecs).c_str()) : String(T(S_BOOKS_STATS_NONE));
     if (st.currentStreakDays) line += "  \xC2\xB7  " + TP(S_BOOKS_DAYS_ROW, st.currentStreakDays);
@@ -524,7 +550,7 @@ static void booksStartReading() {
     bs->pager->gotoToc(bs->toOpenToc);
     bs->toOpenToc = -1;
   }
-  prefs.putString("bopen", lib.openKey());  // a restart or a wake opens it again
+  prefs.putString(booksOpenPref(), lib.openKey());  // a restart or a wake opens it again
   Serial.printf("books: reading \"%s\" at %lu of %lu (page in %lu ms, %d contents entries)\n", lib.openTitle(),
                 (unsigned long)lib.position(), (unsigned long)lib.flowSize(), (unsigned long)(millis() - t), bs->pager->tocCount());
 }
@@ -533,7 +559,7 @@ static void booksToLibrary() {
   booksSync();
   if (bs->lib && bs->lib->isOpen()) bs->lib->closeBook();
   if (bs->pager) bs->pager->close();
-  prefs.remove("bopen");
+  prefs.remove(booksOpenPref());
   bs->mode = BM_LIBRARY;
   bs->focus = -2;
   bs->libPage = 0;
@@ -1305,6 +1331,7 @@ bool booksDraw(bool fs) {
 // left (a restart or a wake too), else the library.
 void booksOpenApp() {
   if (!bs) return;
+  booksSetShelf(app == APP_ARTICLES ? 1 : 0);  // fork: the same reader, Articles' own library
   if (booksReading() && bs->pager && bs->pager->status() == BP_OK && bs->lib && bs->lib->isOpen() && cardIn()) {
     bs->mode = BM_READING;
     return;
@@ -1312,7 +1339,7 @@ void booksOpenApp() {
   bs->mode = BM_LIBRARY;
   bs->focus = -2;
   booksScan();
-  String key = prefs.getString("bopen", "");
+  String key = prefs.getString(booksOpenPref(), "");
   if (key.length() == 16 && bs->lib && bs->lib->state() == LS_OK) {
     int i = bs->lib->find(key.c_str());
     if (i >= 0) booksOpen(i);
@@ -1492,7 +1519,9 @@ void booksTap(int x, int y) {
         if (y >= bs->hits[k].y0 && y < bs->hits[k].y1) {
           int b = bs->hits[k].book;
           if (b == -3) return booksShowStats(BM_LIBRARY);
+          if (b == -4) return articlesGet();  // fork, Articles: Get new articles
           if (b < 0) booksOpen(bs->lib->lastRead());  // the Continue card: straight into the book
+          else if (bs->shelf) booksOpen(b);           // fork: an article opens at once (no details page)
           else return booksShowDetails(b);            // a book: its page
           return render(false);
         }
@@ -1594,7 +1623,7 @@ void booksOk() {
 // chapter's pages when nobody's touching; the place written on leaving.
 void booksTick() {
   if (!bs) return;
-  bool here = screen == SCREEN_APP && app == APP_BOOKS;
+  bool here = screen == SCREEN_APP && READER_APP(app);
   static bool wasHere;
   if (wasHere && !here) booksSync();
   wasHere = here;

@@ -30,7 +30,8 @@
 // Markdown (.md, .markdown): # and underlined headings (in the contents;
 // a page break before each level-one heading), *, _, ** and __ emphasis,
 // lists, > quotes, --- rules, code as plain lines, links as their text,
-// pictures as their alt text.
+// pictures as their alt text. Fork: "Title: ..." / "Author: ..." lines at the
+// top are the meta only, kept off the pages.
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -650,6 +651,14 @@ class TextJob : public BookJob {
   // ---- Markdown ----
 
   void markdownLine(const char *p, size_t n, size_t indent, bool hard) {
+    // Fork: "Title: ...", "Author: ..." lines at the file's top are its meta
+    // (gutenbergMeta reads them), not text: an article's header stays off its pages.
+    if (mdHead_) {
+      static const char *const KEYS[] = {"Title: ", "Author: ", "Language: ", "Date: ", "Source: "};
+      for (const char *k : KEYS)
+        if (startsWith(p, n, k)) return;
+      mdHead_ = false;
+    }
     bool fenceMark = (startsWith(p, n, "```") || startsWith(p, n, "~~~")) && indent < 4;
     if (fence_) {
       if (fenceMark) {
@@ -791,6 +800,7 @@ class TextJob : public BookJob {
   // Markdown.
   uint8_t mdKind_ = BK_PARA;
   bool fence_ = false, inBlock_ = false, lastHard_ = false;
+  bool mdHead_ = true;  // fork: still in the file's meta lines (Title: ...)
   size_t linkEnd_ = (size_t)-1, linkSkip_ = 0;
 };
 

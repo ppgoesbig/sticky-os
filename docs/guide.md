@@ -492,6 +492,29 @@ delete it; the books are got ready again when opened (your places and
 bookmarks go with it). When the card fills, the board makes room by
 removing the ready copies of finished books first.
 
+## Articles
+
+*(This fork.)* Articles is the Books reader with its own shelf: the
+microSD card's `articles` folder. Fill it from a folder on GitHub:
+
+1. Make a folder in a GitHub repository (a private one works too) and put
+   articles in it: Markdown, text, HTML, EPUB or PDF. Markdown reads best:
+   `Title: ...` and `Author: ...` lines at the top name the article and
+   stay off its pages.
+2. In the setup app, under *Articles*, paste the folder's address
+   (`https://github.com/you/repo/tree/main/articles`). For a private
+   repository, also paste a GitHub token that can only read it (a
+   fine-grained token with *Contents: Read-only* on that one repository).
+3. On the board, open Articles and tap **Get new articles**. It fetches the
+   files it hasn't got yet, one at a time, and lists them. A file changed on
+   GitHub comes again; one deleted from the card comes again on the next tap.
+
+Tap an article to read it: the pages, the menu, bookmarks and your place
+work as in Books. Files can also go straight into the card's `articles`
+folder (a computer, or Settings → Files over WiFi into `books`, which
+Books shows). GitHub answers 60 requests an hour without a token: one for
+the list, one for each new file.
+
 ## Photos
 
 The setup app's **Photos** page (over the cable, or Bluetooth in setup
