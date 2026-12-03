@@ -1,11 +1,71 @@
-# Sticky OS: open-source firmware for the Seeed reTerminal Sticky
+# Sticky OS, extended: a fork for the Seeed reTerminal Sticky
 
-[![Latest release](https://img.shields.io/github/v/release/Sticky-OS/sticky-os)](https://github.com/Sticky-OS/sticky-os/releases/latest)
-[![Build](https://github.com/Sticky-OS/sticky-os/actions/workflows/build.yml/badge.svg)](https://github.com/Sticky-OS/sticky-os/actions/workflows/build.yml)
-[![MIT licence](https://img.shields.io/github/license/Sticky-OS/sticky-os)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/ppgoesbig/sticky-os)](https://github.com/ppgoesbig/sticky-os/releases/latest)
+[![Build](https://github.com/ppgoesbig/sticky-os/actions/workflows/build.yml/badge.svg)](https://github.com/ppgoesbig/sticky-os/actions/workflows/build.yml)
+[![MIT licence](https://img.shields.io/github/license/ppgoesbig/sticky-os)](LICENSE)
+[![Fork of Sticky-OS/sticky-os](https://img.shields.io/badge/fork%20of-Sticky--OS%2Fsticky--os-blue)](https://github.com/Sticky-OS/sticky-os)
 
-Sticky OS is a free, open-source ESP32-S3 e-ink firmware for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/sticky/), the 3.97" magnetic
-touch e-paper board. It turns the board into a small app device: a home
+This is a personal fork of **[Sticky OS](https://github.com/Sticky-OS/sticky-os)**,
+the free, open-source firmware for the
+[Seeed reTerminal Sticky](https://www.seeedstudio.com/sticky/) (ESP32-S3,
+3.97" e-paper). It keeps everything Sticky OS does and adds a few apps and
+changes, listed below. All the credit for the original firmware, its apps,
+its setup app and its website goes to the
+[Sticky OS contributors](https://github.com/Sticky-OS/sticky-os/graphs/contributors).
+
+> Not made by or affiliated with Seeed Studio, and not an official Sticky OS
+> release. For the original, go to
+> **[Sticky-OS/sticky-os](https://github.com/Sticky-OS/sticky-os)**.
+
+## What this fork adds
+
+**New apps**
+
+- **Ask**: a small AI chat. Pick the model, keep past chats, and optionally let it search the web. Hold the OK button anywhere to ask.
+- **Smart home**: Home Assistant tiles (`ha.url`, `ha.token`, `ha.entities`).
+- **Habits**: daily habits to tick off, with what's left today on the home screen.
+- **Focus**: a Pomodoro timer.
+- **Files over WiFi**: a web page on the board, behind a PIN, to download notes, Ask chats and battery readings, and to upload books.
+
+**Changes to existing apps**
+
+- **Any OpenAI-compatible AI service** (`ai.base_url`), such as OpenRouter, for notes, voice, recipes and Ask; the model for each is a setting.
+- **Notes**: feature requests kept together (mark a note, or start it with `FEATURE:`); voice notes said offline wait on the board and go out once it's back online.
+- **Clock and Timer**: bold Inter Display digits, 12-hour time, a bigger timer that counts every second with a progress bar, and a clock sleep screen that keeps updating.
+- **Books**: each book's own cover in the list.
+- **Settings**: grouped into inset pages; a **Battery** page with a graph over a day or a week and how fast it drains awake and asleep; more sleep choices; a screen cleaning setting; a battery % switch.
+- **Buttons**: shortcuts; a short press on OK puts the board to sleep.
+- **Look**: the screens use the [Inter](https://github.com/rsms/inter) typeface instead of FreeSans; a quieter status bar, and one clock on the home screen instead of two.
+- **About**: the last crash and the reset reason, to help with bug reports.
+- Recipes and Tutor are hidden at first (turn them on in Settings → Apps).
+
+Each release's notes list what changed: [releases](https://github.com/ppgoesbig/sticky-os/releases).
+
+## This fork and Sticky OS
+
+- **Based on** Sticky OS as of 26 November 2026 (upstream commit
+  [`5439857`](https://github.com/Sticky-OS/sticky-os/commit/5439857)).
+  Upstream changes are brought in by hand from time to time.
+- **Updates come from this fork.** A board running this firmware checks
+  [this repository's releases](https://github.com/ppgoesbig/sticky-os/releases),
+  not upstream's. To go back to plain Sticky OS, flash an
+  [upstream release](https://github.com/Sticky-OS/sticky-os/releases) over USB.
+- **Setup app:** the upstream setup app at
+  <https://sticky-os.space.fast/setup/> works with this fork. It reads the
+  list of settings from the board, so the fork's settings show up there too.
+- **Bugs:** if it also happens on upstream Sticky OS, please report it
+  [upstream](https://github.com/Sticky-OS/sticky-os/issues). Anything in the
+  fork's own features belongs here, not upstream.
+- **Licence:** MIT, the same as upstream. The [LICENSE](LICENSE) and every
+  credit below are kept as they are.
+
+## Everything from Sticky OS
+
+The rest of this page comes from the Sticky OS README, with the download
+links pointed at this fork. Screenshots and videos show upstream Sticky OS,
+so the fork's screens look a little different.
+
+Sticky OS turns the board into a small app device: a home
 screen of app icons, a status bar, quick settings, and thirteen apps (clock,
 weather, calendar, notes with voice, timer, photos, quote of the day,
 recipes, an e-reader for the books on a
@@ -14,12 +74,9 @@ across the room. Settings live on the board and are made from a setup app
 in your browser, over USB or Bluetooth; nothing personal is built into the
 firmware.
 
-> An independent, open-source firmware for the Seeed reTerminal Sticky. Not
-> made by or affiliated with Seeed Studio.
-
 - **Weather station**: now, five days and each day's hours (Open-Meteo, no key)
 - **E-ink calendar**: Google, iCloud or Outlook through an iCal link; day and week views
-- **Notes and voice notes**: typed or spoken, sorted by AI (your own OpenAI key)
+- **Notes and voice notes**: typed or spoken, sorted by AI (your own key)
 - **E-reader**: EPUB, MOBI, AZW3 (without DRM), FB2, PDF (as text) and plain text from a microSD card
 - **E-paper photo frame**: photos in four greys, sent from the browser or read from microSD
 - **Clock, timer, quote of the day, recipes, and games**: 2048, Solitaire, Mines, Chess and more, and a daily Sudoku, the same puzzle on every board
@@ -28,8 +85,8 @@ firmware.
 It runs on the reTerminal Sticky (3.97", 800 x 480, ESP32-S3) only, not on
 Seeed's 7.5" reTerminal E1001 or E1002.
 
-Website and setup app: **<https://sticky-os.space.fast/>**
-Download: **[latest release](https://github.com/Sticky-OS/sticky-os/releases/latest)**, then see [Install](#install)
+Sticky OS website and setup app: **<https://sticky-os.space.fast/>**
+Download this fork: **[latest release](https://github.com/ppgoesbig/sticky-os/releases/latest)**, then see [Install](#install)
 The board itself: **<https://www.seeedstudio.com/sticky/>** (Seeed Studio)
 
 <a href="https://www.youtube.com/watch?v=J3zIYAmNVTM"><img src="docs/video-tour.jpg" width="640" alt="Watch the Sticky OS tour on YouTube (1 min 23 s)"></a>
@@ -54,13 +111,13 @@ The board itself: **<https://www.seeedstudio.com/sticky/>** (Seeed Studio)
 | Clock | Large time and date, indoor temperature and humidity |
 | Weather | Now and five days, and any day's hours (Open-Meteo, no key needed) |
 | Calendar | What's on now and next, the week, the agenda (your Google, iCloud or Outlook calendar's iCal link; or your InfluxDB) |
-| Notes | Tasks and notes, typed or spoken; the AI sorts them (needs an OpenAI key) |
+| Notes | Tasks and notes, typed or spoken; the AI sorts them (needs an AI key: OpenAI or any compatible service) |
 | Timer | A countdown that rings even with sounds off |
 | Photos | Photos sent from the setup app, and JPEGs from a microSD card; double-tap for full screen |
 | Quote | Quote of the Day from ZenQuotes, or the board's own list offline; double-tap for full screen |
 | Books | An e-reader for the books on a microSD card: EPUB, MOBI and AZW3 without DRM, FB2, PDF (as text), plain text and HTML; a library with each book's page (cover, description, chapters, progress), justified serif pages in seven sizes, contents, bookmarks and reading statistics |
 | Bus | The next buses at one or two stops in Great Britain, counting down, and the timetable for the rest of today and tomorrow (swipe up): London's live from TfL (no key), elsewhere from NextBuses (a free TransportAPI key). Hidden until a stop is set |
-| Recipes | Say or type a dish; the AI writes the recipe (needs an OpenAI key) |
+| Recipes | Say or type a dish; the AI writes the recipe (needs an AI key: OpenAI or any compatible service) |
 | Games | 2048, Memory, Maths Quest, Daily (Daily maths, a Sudoku of the day at three levels and a Nonogram of the day at two sizes), Quiz, Adventure, X and O, Tutor (7th grade geometry lessons, units 4 to 7 of the textbook, in Romanian and English), Solitaire (Klondike, draw 1 or 3), Mines (three sizes), Four in a Row and Chess (both against the board, at three levels) |
 | Claude | Your weekly Claude Code usage, from your own MQTT broker |
 | Settings | Language, rotation, sound, sleep, WiFi, which apps show, software update |
@@ -99,7 +156,7 @@ Flashing replaces the firmware the board shipped with; Seeed's
 [going back](docs/development.md#going-back-to-seeeds-firmware)).
 
 1. Download `sticky-os-full.bin` (and `sticky-os-full.bin.sha256`) from the
-   [latest release](https://github.com/Sticky-OS/sticky-os/releases/latest).
+   [latest release](https://github.com/ppgoesbig/sticky-os/releases/latest) of this fork.
 2. Install [esptool](https://docs.espressif.com/projects/esptool/) (needs
    Python 3):
 
@@ -189,10 +246,11 @@ board. In it:
 
   The link is a password to that calendar: the board keeps it and never
   sends it back. If one leaks, reset it in the calendar service.
-- **OpenAI key** (optional): voice notes, dictation, sorting notes,
+- **AI key** (optional): voice notes, dictation, sorting notes, Ask,
   recipes, and AI quizzes and stories. Everything else works without it.
-  The requests go from the board straight to OpenAI (or a relay of your
-  own), on your OpenAI account.
+  The requests go from the board straight to OpenAI, or to any
+  OpenAI-compatible service set in `ai.base_url` (this fork), on your own
+  account.
 - **For power users** (optional): an MQTT broker (Claude usage, telemetry),
   InfluxDB (calendar events you write there yourself; merged with the
   links), your own CA, a relay on your network.
@@ -203,7 +261,7 @@ listed in the [guide](docs/guide.md#the-settings).
 
 ## Updates
 
-Settings → **Software update** on the board checks the project's GitHub
+Settings → **Software update** on the board checks this fork's GitHub
 releases (once a day, and on *Check now*) and shows when a new version is
 out; **Install** puts it on, checks it, and restarts. If a new version
 doesn't start properly, the board goes back to the one before.
@@ -232,7 +290,7 @@ parser's tests run on your computer with `firmware/test/ics/run.sh`, and
 the rules of Solitaire, Mines, Four in a Row, Chess and the daily Sudoku and Nonogram with
 `firmware/test/games/run.sh`.
 
-## Contributing, security, licence
+## Contributing, security, licence, credits
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): bugs, ideas, pull requests, the serial
   test commands.
