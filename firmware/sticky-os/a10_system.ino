@@ -69,6 +69,7 @@ static void render(bool full) {
     case APP_RECIPES: drawRecipes(); break;
     case APP_GAMES: drawGames(); break;
     case APP_BOOKS:
+    case APP_ARTICLES:  // fork: the same reader, Articles' library
       if (booksDraw(fs)) return;  // the cover went up in greys by itself
       break;
     case APP_CLAUDE: xSemaphoreTake(dataLock, portMAX_DELAY); drawClaude(); xSemaphoreGive(dataLock); break;
