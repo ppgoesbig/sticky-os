@@ -654,7 +654,8 @@ class TextJob : public BookJob {
     // Fork: "Title: ...", "Author: ..." lines at the file's top are its meta
     // (gutenbergMeta reads them), not text: an article's header stays off its pages.
     if (mdHead_) {
-      static const char *const KEYS[] = {"Title: ", "Author: ", "Language: ", "Date: ", "Source: "};
+      static const char *const KEYS[] = {"Title: ", "Author: ", "Language: ", "Date: ", "Source: ",
+                                         "URL Source: ", "Published Time: ", "Markdown Content:", "Warning: "};  // and Jina Reader's (articles.h)
       for (const char *k : KEYS)
         if (startsWith(p, n, k)) return;
       mdHead_ = false;

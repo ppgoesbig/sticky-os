@@ -398,14 +398,15 @@ static void booksDrawLibrary() {
   bs->hitN = 0;
   bkThumbWants = 0;  // asked for again below, as the list is drawn
   bs->libGen = lib.generation();
+  if (bs->shelf && articlesAddShown()) return articlesDrawAdd();  // fork: Add from your phone
   if (lib.state() == LS_NO_CARD) return booksDrawEmpty(T(S_BOOKS_NO_CARD), T(S_BOOKS_NO_CARD_1));
   if (lib.state() != LS_OK) return bs->shelf ? articlesDrawEmpty() : booksDrawEmpty(T(S_BOOKS_NONE), T(S_BOOKS_NONE_1));
   booksPaginate();
   int m = TALL ? 24 : 40, top = BODY_Y + 10, y = top;
   LibBook b;
   int cont = lib.lastRead();
-  if (bs->libPage == 0 && bs->shelf) {  // fork, Articles: "Get new articles" in its place
-    articlesGetRow(m, y);
+  if (bs->libPage == 0 && bs->shelf) {  // fork, Articles: "Add from your phone" in its place
+    articlesAddRow(m, y);
     y += 46;
   } else if (bs->libPage == 0) {  // the statistics, one line: tap it for all of them
     LibStats st = lib.libraryStats(booksLocalDay());
@@ -1519,7 +1520,8 @@ void booksTap(int x, int y) {
         if (y >= bs->hits[k].y0 && y < bs->hits[k].y1) {
           int b = bs->hits[k].book;
           if (b == -3) return booksShowStats(BM_LIBRARY);
-          if (b == -4) return articlesGet();  // fork, Articles: Get new articles
+          if (b == -4) return articlesOpenAdd(true);   // fork, Articles: Add from your phone
+          if (b == -5) return articlesOpenAdd(false);  // ... and back
           if (b < 0) booksOpen(bs->lib->lastRead());  // the Continue card: straight into the book
           else if (bs->shelf) booksOpen(b);           // fork: an article opens at once (no details page)
           else return booksShowDetails(b);            // a book: its page
@@ -1609,6 +1611,7 @@ void booksOk() {
     case BM_MARKS: bs->mode = BM_READING; break;
     case BM_ERROR: booksToLibrary(); break;
     case BM_LIBRARY:
+      if (bs->shelf && articlesAddShown()) return articlesOpenAdd(false);  // fork
       if (bs->focus == -1 || (bs->focus == -2 && bs->lib && bs->lib->lastRead() >= 0)) booksOpen(bs->lib->lastRead());
       else if (bs->focus >= 0) return booksShowDetails(bs->focus);
       break;

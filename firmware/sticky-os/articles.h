@@ -1,57 +1,43 @@
-// Fork: Articles, fetched from a GitHub folder (fork_articles.ino draws and
-// stores them; Books' reader shows them).
+// Fork: Articles, sent from a phone (fork_articles.ino draws and stores
+// them; Books' reader shows them).
 //
-// Settings (setup app, its "articles" group):
-//   articles.source   the folder: https://github.com/<owner>/<repo>/tree/<branch>/<folder>,
-//                     or https://github.com/<owner>/<repo> (its top, default branch),
-//                     or <owner>/<repo>/<folder> (default branch)
-//   articles.token    a GitHub token that can read that repository's contents
-//                     (a fine-grained one, read-only); empty for a public one
-//
-// Get new articles lists the folder (GitHub's contents API: one request),
-// then fetches each readable file it hasn't got yet (one request each, the
-// file's own bytes), one at a time into PSRAM, never more than
-// ARTICLE_MAX_BYTES. GitHub answers 60 requests an hour without a token.
+// The Articles app shows a QR code. It opens the board's own page (the
+// Files over WiFi server, fork_files.ino, behind its PIN): paste a link, or
+// pick a file. A link is fetched on the network task through Jina Reader
+// (https://r.jina.ai/<link>, free, no key), which answers with the page's
+// article as Markdown: "Title: ...", "URL Source: ...", then the text. When
+// Jina can't, the page itself is kept as HTML (Books reads that too). Either
+// way it goes into PSRAM, ARTICLE_MAX_BYTES at most, and the loop writes it
+// to the card's articles folder.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
 #include <string>
-#include <vector>
 
-static const uint32_t ARTICLE_MAX_BYTES = 3u << 20;  // a file bigger than this is skipped
-static const int ARTICLE_MAX_FILES = 60;              // listed from the folder at most
-static const size_t ARTICLE_LIST_MAX = 96 * 1024;     // the folder's listing, bytes
+static const uint32_t ARTICLE_MAX_BYTES = 2u << 20;  // a page bigger than this is refused
+static const int ARTICLE_QUEUE_MAX = 8;              // links waiting at once
 
-struct ArticleSource {
-  std::string owner, repo, ref, path;  // ref "": the default branch; path "": the top
-};
+// A link worth fetching: http(s)://, a host, no spaces or control
+// characters, 1000 bytes at most. Surrounding spaces are trimmed into `out`.
+bool articlesLinkOk(const char *link, std::string &out);
 
-struct ArticleRemote {
-  std::string name;  // "wellbeing-and-ai-use.md": the file's name in the folder
-  std::string sha;   // GitHub's blob sha: a changed file has a new one
-  uint32_t size = 0;
-};
+// Jina Reader's address for a link.
+std::string articlesReaderUrl(const std::string &link);
 
-// The articles.source setting; false when it isn't one of the shapes above.
-bool articlesSourceParse(const char *setting, ArticleSource &out);
+// The title in Jina's reply ("Title: ..." in its first lines), or "".
+std::string articlesReplyTitle(const char *text, size_t n);
 
-// GitHub's listing of a folder (a JSON array of entries) into `out`: its
-// files that Books can read (ebook.h's formats), with a name safe on the
-// card, ARTICLE_MAX_FILES at most. False when it isn't a listing.
-bool articlesParseListing(const char *json, size_t n, std::vector<ArticleRemote> &out);
+// A file name for an article: its title made safe for the card (no
+// \ / : * ? " < > |, no leading dot, 80 bytes at most, cut on a character),
+// else the link's host and path; then `ext` (".md", ".html").
+std::string articlesFileName(const std::string &title, const std::string &link, const char *ext);
 
-// A file name the card can take as it is: no slashes, no leading dot, no
-// control characters, none of FAT's  \ : * ? " < > |, 120 bytes at most.
+// A file name the card can take as it is.
 bool articlesSafeName(const char *name);
-
-// The API's addresses: the folder, and one file in it.
-std::string articlesListUrl(const ArticleSource &s);
-std::string articlesFileUrl(const ArticleSource &s, const std::string &name);
 
 #ifdef ARDUINO
 #include <Arduino.h>
-// On the network task. The listing; false with a short reason for the screen.
-bool articlesList(const ArticleSource &s, std::vector<ArticleRemote> &out, String &why);
-// One file into a new PSRAM buffer (*buf, *len; free() it); false with a reason.
-bool articlesDownload(const ArticleSource &s, const ArticleRemote &f, uint8_t **buf, size_t *len, String &why);
+// On the network task: the link's article into a new PSRAM buffer (*buf,
+// *len: free() it), and the name to save it under. False with a short reason.
+bool articlesFetchLink(const std::string &link, uint8_t **buf, size_t *len, std::string &name, String &why);
 #endif

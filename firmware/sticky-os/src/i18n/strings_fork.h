@@ -126,13 +126,10 @@ S(S_VQ_FULL, "No WiFi, and no room to keep the recording.")
 S(S_VQ_WAITING, "%ld voice note waits for WiFi|%ld voice notes wait for WiFi")  // plural forms: Notes' strip
 S(S_ABOUT_LAST_CRASH, "Last crash")  // About: the task and addresses of the last crash, from the core dump
 S(S_APP_ARTICLES, "Articles")  // the app's name: under its icon (12pt, ~180 px), the status bar
-S(S_ART_GET, "Get new articles")  // Articles: the button on top of the list (bold 12pt)
-S(S_ART_LOOKING, "Looking...")  // Articles: listing the GitHub folder
-S(S_ART_GETTING, "Getting %d of %d")  // Articles: fetching the new files
-S(S_ART_GOT, "%d new")  // Articles: how many came
-S(S_ART_NOTHING_NEW, "Nothing new")
+S(S_ART_ADD, "Add from your phone")  // Articles: the button on top of the list (bold 12pt)
+S(S_ART_SCAN, "Scan with your phone's camera, then paste a link or pick a file. Keep this screen open while it sends.")
+S(S_ART_GETTING, "Getting %d...")  // Articles: links being fetched
+S(S_ART_ADDED, "Added: %s")  // Articles: a new article's file name
+S(S_ART_FAILED, "Couldn't get it: %s")
 S(S_ART_NONE, "No articles yet")  // Articles, empty: the title (bold 18pt)
-S(S_ART_NONE_1, "Put files in your GitHub folder (Markdown, text, HTML, EPUB or PDF), then get them here.")
-S(S_ART_NO_SOURCE, "Set your GitHub folder first: the setup app, Articles.")
-S(S_ART_BAD_SOURCE, "The GitHub folder isn't an address like github.com/you/repo/tree/main/articles")
-S(S_ART_TOO_BIG, "too big (over 3 MB)")
+S(S_ART_NONE_1, "Send a link or a file from your phone: tap below and scan the code.")

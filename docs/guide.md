@@ -495,25 +495,21 @@ removing the ready copies of finished books first.
 ## Articles
 
 *(This fork.)* Articles is the Books reader with its own shelf: the
-microSD card's `articles` folder. Fill it from a folder on GitHub:
+microSD card's `articles` folder. Send it articles from your phone:
 
-1. Make a folder in a GitHub repository (a private one works too) and put
-   articles in it: Markdown, text, HTML, EPUB or PDF. Markdown reads best:
-   `Title: ...` and `Author: ...` lines at the top name the article and
-   stay off its pages.
-2. In the setup app, under *Articles*, paste the folder's address
-   (`https://github.com/you/repo/tree/main/articles`). For a private
-   repository, also paste a GitHub token that can only read it (a
-   fine-grained token with *Contents: Read-only* on that one repository).
-3. On the board, open Articles and tap **Get new articles**. It fetches the
-   files it hasn't got yet, one at a time, and lists them. A file changed on
-   GitHub comes again; one deleted from the card comes again on the next tap.
+1. Open Articles and tap **Add from your phone**. A QR code shows, with the
+   board's address and a PIN.
+2. Scan it with your phone's camera (same WiFi). A page opens.
+3. Paste a link and tap *Send*, or pick a file (Markdown, text, HTML, EPUB
+   or PDF). A link is turned into clean text through Jina Reader
+   (r.jina.ai), which reads the page for the board; when it can't, the page
+   itself is kept. The article shows up in the list a few seconds later.
 
 Tap an article to read it: the pages, the menu, bookmarks and your place
-work as in Books. Files can also go straight into the card's `articles`
-folder (a computer, or Settings → Files over WiFi into `books`, which
-Books shows). GitHub answers 60 requests an hour without a token: one for
-the list, one for each new file.
+work as in Books. The board only goes online for a link you sent, one at a
+time, and waits while Ask or Notes is using the network. Markdown files can
+start with `Title: ...` and `Author: ...` lines: they name the article and
+stay off its pages.
 
 ## Photos
 
