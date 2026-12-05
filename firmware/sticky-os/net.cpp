@@ -165,6 +165,7 @@ class CapSink : public Stream {
   size_t write(uint8_t b) override { return write(&b, 1); }
   size_t write(const uint8_t *b, size_t n) override {
     if (out.length() + n > max) return over = true, 0;
+    netBreathe();
     out.concat((const char *)b, n);
     return n;
   }
@@ -175,6 +176,14 @@ class CapSink : public Stream {
   size_t max;
   bool over = false;
 };
+
+void netBreathe() {
+  static uint32_t lastRest;
+  uint32_t now = millis();
+  if (now - lastRest < 100) return;
+  vTaskDelay(1);  // a tick for the idle task (and the task watchdog it feeds)
+  lastRest = millis();
+}
 
 bool netReadBody(HTTPClient &http, String &out, size_t max) {
   out = "";

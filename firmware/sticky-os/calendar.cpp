@@ -95,6 +95,7 @@ class FeedSink : public Stream {
   size_t write(const uint8_t *b, size_t n) override {
     if (got + n > ICS_MAX_BYTES) return tooBig = true, 0;
     if (millis() - t0 > ICS_MAX_MS) return tooSlow = true, 0;
+    netBreathe();  // fork: a big feed parsed as it comes kept core 0 busy past the watchdog
     p.feed((const char *)b, n);
     got += n;
     return n;

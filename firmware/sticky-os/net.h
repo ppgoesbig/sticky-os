@@ -105,6 +105,13 @@ static const int NET_ERR_BAD_BODY = -200;  // for netFailText: the reply came br
 class HTTPClient;
 bool netReadBody(HTTPClient &http, String &out, size_t max);
 
+// Fork: call from a stream's write() while HTTPClient's writeToStream() runs.
+// Its loop only yields with delay(0), which never lets core 0's idle task in;
+// a big, fast reply (a calendar feed, an update) kept the network task busy
+// past the task watchdog's 5 s and the board restarted, over and over. This
+// sleeps one tick once 100 ms have gone by without one.
+void netBreathe();
+
 // TLS sessions open now, for telemetry: each costs 40-50 KB of internal
 // RAM. Hold a NetTls while one is open.
 struct NetTls {
