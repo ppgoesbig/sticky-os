@@ -13,3 +13,4 @@ firmware/sticky-os/private_seed.h
 
 .DS_Store
 __pycache__/
+firmware/test/mock/build/
