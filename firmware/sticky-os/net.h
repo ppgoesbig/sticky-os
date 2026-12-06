@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "subway.h"
+#include "bus.h"
 
 struct Weather {
   bool ok;
@@ -77,6 +78,22 @@ bool fetchHourly(long date, HourlyDay &out, String &error);
 // Fork (v1.16): a subway station's arrivals (subway.h), from each MTA
 // GTFS-realtime feed its lines are in. b.station says which; b is filled in.
 bool fetchSubway(SubwayBoard &b, String &error);
+
+// Fork (v1.17): where the board is, for the Transit app's "near you". First
+// from the WiFi networks it sees (beaconDB, a free open database: a street or
+// two), else weather.lat / weather.lon when they're set, else the internet
+// address (a part of town at best). how: "wifi", "set", "address".
+struct NetPlace {
+  double lat, lon;
+  int metres;       // how sure, about
+  const char *how;
+};
+bool netLocate(NetPlace &p, String &error);
+bool busConfigured();  // bus.key
+// MTA Bus Time (bus.h): the stops near a place, nearest first (n in, how many out).
+bool fetchBusStops(double lat, double lon, BusStop *out, int &n, String &error);
+// The buses due at the stop b.code.
+bool fetchBus(BusBoard &b, String &error);
 
 // Every network wait is bounded: TLS handshakes 8 s, connects 5 s.
 static const int NET_HANDSHAKE_S = 8;

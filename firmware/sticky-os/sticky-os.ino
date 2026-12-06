@@ -401,7 +401,7 @@ static int recipeMode = RM_LIST;  // Recipes: the saved list, one open, or the k
 static long hourlyDate;           // Weather: the day whose hours are open (20261114); 0: the app's own screen
 static struct { int16_t x, y, w, h; long date; } weatherDayHit[6];  // where Weather drew each day, for taps
 static int weatherDayHits;
-enum SubwayMode { SUB_VIEW, SUB_TYPING, SUB_RESULTS };
+enum SubwayMode { SUB_VIEW, SUB_TYPING, SUB_RESULTS, SUB_NEARBY };  // v1.17: Near you
 static int subwayMode = SUB_VIEW;  // fork (v1.16), Subway: the trains, the keyboard to find a station, or what it found
 static bool habitsTyping;         // fork, Habits: the keyboard is up for a new habit's name (habits.ino)
 static int habitDeleteArmed = -1; // fork, Habits: the habit whose name was tapped once

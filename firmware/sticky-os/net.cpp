@@ -704,6 +704,148 @@ bool fetchSubway(SubwayBoard &b, String &error) {
   return true;
 }
 
+// ---------------------------------------------------------------- where the board is, and buses (fork, v1.17)
+
+bool busConfigured() { return cfg::str("bus.key").length() > 0; }
+
+// The networks in range, as beaconDB (Mozilla Location Service's API) takes
+// them. Networks that ask not to be mapped (SSID ending _nomap) are left out.
+static String wifiSeenJson(int &count) {
+  count = 0;
+  String json = "{\"considerIp\":false,\"wifiAccessPoints\":[";
+  if (!netLockWifi(5000)) return "";
+  int n = -2;
+  for (int attempt = 0; attempt < 2 && n < 0; attempt++) {
+    if (attempt) delay(700);
+    WiFi.scanDelete();
+    n = WiFi.scanNetworks(false, true);
+  }
+  for (int i = 0; i < n && count < 20; i++) {
+    if (WiFi.SSID(i).endsWith("_nomap")) continue;
+    json += String(count ? "," : "") + "{\"macAddress\":\"" + WiFi.BSSIDstr(i) + "\",\"signalStrength\":" + String((int)WiFi.RSSI(i)) +
+            ",\"channel\":" + String((int)WiFi.channel(i)) + "}";
+    count++;
+  }
+  WiFi.scanDelete();
+  netUnlockWifi();
+  Serial.printf("locate: %d networks seen, %d sent\n", n, count);
+  return json + "]}";
+}
+
+static bool locateByWifi(NetPlace &p, String &error) {
+  int count;
+  String body = wifiSeenJson(count);
+  if (count < 2) return error = "too few WiFi networks around", false;  // one can't place it (and beaconDB won't)
+  NetTls use;
+  WiFiClientSecure tls;
+  netTrust(tls, false);
+  tls.setTimeout(10000);
+  HTTPClient http;
+  http.setTimeout(10000);
+  http.setConnectTimeout(NET_CONNECT_MS);
+  http.setUserAgent(String("sticky-os/") + updVersion() + " (+https://github.com/ppgoesbig/sticky-os)");  // beaconDB asks apps to say who they are
+  if (!http.begin(tls, "https://api.beacondb.net/v1/geolocate")) return error = netFailText("beaconDB", HTTPC_ERROR_CONNECTION_REFUSED, nullptr), false;
+  http.addHeader("Content-Type", "application/json");
+  int status = http.POST(body);
+  String reply;
+  if (status == 200 && !netReadBody(http, reply, 2048)) status = NET_ERR_BAD_BODY;
+  http.end();
+  float lat = numberAfter(reply, "lat", 0), lon = numberAfter(reply, "lng", 0), acc = numberAfter(reply, "accuracy", 0);
+  Serial.printf("locate: beaconDB %d, %s\n", status, reply.substring(0, 120).c_str());
+  if (status == 404) return error = "the WiFi networks here aren't in beaconDB yet", false;
+  if (status != 200 || isnan(lat) || isnan(lon) || fabsf(lat) > 90 || fabsf(lon) > 180) return error = netFailText("beaconDB", status, nullptr), false;
+  p = {lat, lon, isnan(acc) ? 0 : (int)acc, "wifi"};
+  return true;
+}
+
+bool netLocate(NetPlace &p, String &error) {
+  error = "";
+  if (!netUp()) return error = T(S_N_NO_WIFI), false;
+  String why;
+  if (locateByWifi(p, why)) return true;
+  if (cfg::isSet("weather.lat") && cfg::isSet("weather.lon")) {
+    p = {cfg::real("weather.lat"), cfg::real("weather.lon"), 0, "set"};
+    return true;
+  }
+  HTTPClient http;  // the internet address: a part of town
+  http.setTimeout(6000);
+  http.setConnectTimeout(NET_CONNECT_MS);
+  if (http.begin("http://ip-api.com/json/?fields=status,lat,lon")) {
+    int status = http.GET();
+    String body;
+    if (status == 200 && !netReadBody(http, body, 1024)) status = NET_ERR_BAD_BODY;
+    http.end();
+    float lat = numberAfter(body, "lat", 0), lon = numberAfter(body, "lon", 0);
+    if (status == 200 && !isnan(lat) && !isnan(lon) && fabsf(lat) <= 90 && fabsf(lon) <= 180) {
+      p = {lat, lon, 3000, "address"};
+      return true;
+    }
+  }
+  error = why;
+  return false;
+}
+
+// A Bus Time reply (JSON) into PSRAM. The documented host first; the old one when that's not there.
+static int busGet(const String &path, PsramSink &sink) {
+  static const char *HOSTS[] = {"https://bustime-classic.mta.info", "https://bustime.mta.info"};
+  int status = HTTPC_ERROR_CONNECTION_REFUSED;
+  for (const char *host : HOSTS) {
+    NetTls use;
+    WiFiClientSecure tls;
+    netTrust(tls, false);
+    tls.setTimeout(12000);
+    HTTPClient http;
+    http.setTimeout(12000);
+    http.setConnectTimeout(NET_CONNECT_MS);
+    http.setUserAgent(String("sticky-os/") + updVersion());
+    String url = String(host) + path + "&key=" + cfg::str("bus.key");
+    if (!http.begin(tls, url)) continue;
+    status = http.GET();
+    sink.len = 0, sink.over = false;
+    if (status == 200 && (http.writeToStream(&sink) < 0 || sink.over)) status = NET_ERR_BAD_BODY;
+    http.end();
+    Serial.printf("bus: %s%s, %d, %u bytes\n", host, path.substring(0, path.indexOf('?')).c_str(), status, (unsigned)sink.len);
+    if (status == 200 || status == 401 || status == 403 || status == NET_ERR_BAD_BODY) break;  // an answer: the other host won't differ
+  }
+  return status;
+}
+
+bool fetchBusStops(double lat, double lon, BusStop *out, int &n, String &error) {
+  error = "";
+  int max = n;
+  n = 0;
+  if (!netUp()) return error = T(S_N_NO_WIFI), false;
+  if (!busConfigured()) return error = "no MTA Bus Time key", false;
+  char path[160];  // about 900 m by 840 m around the place
+  snprintf(path, sizeof path, "/api/where/stops-for-location.json?lat=%.5f&lon=%.5f&latSpan=0.008&lonSpan=0.010", lat, lon);
+  PsramSink sink(512 * 1024);
+  int status = busGet(path, sink);
+  if (status != 200) return error = netFailText("MTA Bus Time", status), false;
+  char why[80];
+  int k = busParseStops((const char *)sink.buf, sink.len, lat, lon, out, max, why, sizeof why);
+  if (k < 0) return error = why[0] ? String("MTA Bus Time: ") + why : capFirst(TF(S_N_FAIL_UNREADABLE, "MTA Bus Time")), false;
+  n = k;
+  return true;
+}
+
+bool fetchBus(BusBoard &b, String &error) {
+  error = "";
+  b.n = 0;
+  if (!netUp()) return error = T(S_N_NO_WIFI), false;
+  if (!busConfigured()) return error = "no MTA Bus Time key", false;
+  String path = String("/api/siri/stop-monitoring.json?version=2&OperatorRef=MTA&MaximumStopVisits=12&MonitoringRef=") + b.code;
+  PsramSink sink(256 * 1024);
+  int status = busGet(path, sink);
+  if (status != 200) return error = netFailText("MTA Bus Time", status), false;
+  char why[80];
+  if (!busParseArrivals((const char *)sink.buf, sink.len, b, why, sizeof why))
+    return error = why[0] ? String("MTA Bus Time: ") + why : capFirst(TF(S_N_FAIL_UNREADABLE, "MTA Bus Time")), false;
+  b.at = time(nullptr);
+  b.ok = true;
+  Serial.printf("bus: stop %s, %d buses\n", b.code, b.n);
+  return true;
+}
+
 // Up to `max` numbers of the array after `"key":[` at or after `from`; a
 // null (a value the model doesn't give that far out) is NAN.
 static int valuesAfter(const String &json, const char *key, int from, float *out, int max) {

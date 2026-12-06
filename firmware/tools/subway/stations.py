@@ -22,6 +22,7 @@ def main():
     rd = lambda n: list(csv.DictReader(open(os.path.join(d, n), encoding='utf-8-sig')))
     stops = rd('stops.txt')
     parents = {s['stop_id']: s['stop_name'] for s in stops if s['location_type'] == '1'}
+    where = {s['stop_id']: (float(s['stop_lat']), float(s['stop_lon'])) for s in stops if s['location_type'] == '1'}
     # Which routes stop at each station.
     trip_route = {t['trip_id']: t['route_id'] for t in rd('trips.txt')}
     routes = defaultdict(set)
@@ -62,15 +63,19 @@ def main():
     print('// Fork (v1.16): NYC subway stations, from MTA\'s static GTFS (firmware/tools/subway/stations.py).')
     print('// Written by that script: don\'t edit. %d stations, %d complexes.' % (len(parents), len(complexes)))
     print('#pragma once')
+    print('#include <stdint.h>')
     print('struct SubwayStop { const char *id, *name; };  // every station, by id: a train\'s last stop')
     print('static const SubwayStop SUBWAY_STOPS[] = {')
     for i in sorted(parents):
         print('  {"%s", "%s"},' % (i, parents[i].replace('"', '\\"')))
     print('};')
-    print('struct SubwayStation { const char *name, *ids, *routes; };  // as riders pick them: ids and routes space-separated')
+    print('// as riders pick them: ids and routes space-separated; where (v1.17), the middle of its stations, in 1e-5 degrees')
+    print('struct SubwayStation { const char *name, *ids, *routes; int32_t lat, lon; };')
     print('static const SubwayStation SUBWAY_STATIONS[] = {')
     for name, ids, rs in complexes:
-        print('  {"%s", "%s", "%s"},' % (name.replace('"', '\\"'), ' '.join(ids), ' '.join(rs)))
+        lat = sum(where[i][0] for i in ids) / len(ids)
+        lon = sum(where[i][1] for i in ids) / len(ids)
+        print('  {"%s", "%s", "%s", %d, %d},' % (name.replace('"', '\\"'), ' '.join(ids), ' '.join(rs), round(lat * 1e5), round(lon * 1e5)))
     print('};')
 
 
