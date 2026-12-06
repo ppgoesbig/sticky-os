@@ -58,8 +58,51 @@ static void subwayShots() {
     tile(c, 315, 46, "Smart home"); smartHome(c, 315, 46 + 46, 54, 3);
     save(c, "icons.pbm"); }
 }
+static NearbyView demoNear() {
+  NearbyView v = {};
+  v.title = "Near you"; v.where = "From the WiFi around you, within about 40 m. Tap one to add it";
+  v.subHead = "Subway"; v.busHead = "Bus"; v.typeBtn = "Type a name"; v.againBtn = "Locate again";
+  struct { const char *n; const char *r[12]; int k; const char *w; } S[] = {
+    {"Times Sq-42 St", {"1", "2", "3", "7", "A", "C", "E", "N", "Q", "R", "W", "S"}, 12, "2 min"},
+    {"42 St-Bryant Pk", {"B", "D", "F", "M", "7"}, 5, "6 min"},
+    {"49 St", {"N", "Q", "R", "W"}, 4, "7 min"},
+    {"50 St", {"1"}, 1, "8 min"}};
+  for (int i = 0; i < 4; i++) { strcpy(v.sub[i].name, S[i].n); for (int k = 0; k < S[i].k; k++) v.sub[i].routes[k] = S[i].r[k]; v.sub[i].routeCount = S[i].k; strcpy(v.sub[i].walk, S[i].w); }
+  v.nSub = 4;
+  struct { const char *n, *sub, *w; } B[] = {{"W 42 St/7 Av", "Eastbound  \xb7  M42", "1 min"}, {"7 Av/W 44 St", "Southbound  \xb7  M7 M20 M104", "2 min"},
+    {"8 Av/W 42 St", "Northbound  \xb7  M20 M104", "4 min"}, {"W 42 St/8 Av", "Westbound  \xb7  M42 M50", "4 min"}};
+  for (int i = 0; i < 4; i++) { strcpy(v.bus[i].name, B[i].n); strcpy(v.bus[i].sub, B[i].sub); strcpy(v.bus[i].walk, B[i].w); }
+  v.nBus = 4;
+  return v;
+}
+static BusView demoBus() {
+  BusView v = {};
+  v.stop = "7 Av/W 44 St"; v.sub = "Southbound  \xb7  M7 M20 M104"; v.updated = "Updated 9:41"; v.none = "No buses due";
+  v.foot = "Swipe for your other stops  \xb7  tap the name to change";
+  struct { const char *r, *d, *w; } R[] = {{"M20", "South Ferry", "Now"}, {"M7", "Chelsea 14 St via 6 Av", "3 min"}, {"M104", "E 42 St via Broadway", "5 min"},
+    {"M7", "Chelsea 14 St via 6 Av", "11 min"}, {"M20", "South Ferry", "14 min"}, {"M104", "E 42 St via Broadway", "At terminal"}};
+  for (int i = 0; i < 6; i++) { strcpy(v.rows[i].route, R[i].r); strcpy(v.rows[i].dest, R[i].d); strcpy(v.rows[i].when, R[i].w); }
+  v.n = 6;
+  return v;
+}
+static void transitShots() {
+  NearbyView n = demoNear(); BusView b = demoBus();
+  { GFXcanvas1 c(800, 480); c.fillScreen(PAPER); bar(c, 800, "Transit", true);
+    nearbyScreen(c, 800, 480, 44, n, &FreeSansBold18pt7b, &FreeSansBold12pt7b, &FreeSansBold12pt7b, &FreeSans9pt7b, &FreeSansBold9pt7b, &FreeSansBold12pt7b);
+    save(c, "near_land.pbm"); }
+  { GFXcanvas1 c(480, 800); c.fillScreen(PAPER); bar(c, 480, "Transit", true);
+    nearbyScreen(c, 480, 800, 44, n, &FreeSansBold18pt7b, &FreeSansBold12pt7b, &FreeSansBold12pt7b, &FreeSans9pt7b, &FreeSansBold9pt7b, &FreeSansBold12pt7b);
+    save(c, "near_port.pbm"); }
+  { GFXcanvas1 c(800, 480); c.fillScreen(PAPER); bar(c, 800, "Transit", true);
+    busScreen(c, 800, 480, 44, b, &FreeSansBold18pt7b, &FreeSansBold12pt7b, &FreeSans12pt7b, &FreeSansBold12pt7b, &FreeSans9pt7b, &FreeSansBold12pt7b);
+    save(c, "bus_land.pbm"); }
+  { GFXcanvas1 c(480, 800); c.fillScreen(PAPER); bar(c, 480, "Transit", true);
+    busScreen(c, 480, 800, 44, b, &FreeSansBold18pt7b, &FreeSansBold12pt7b, &FreeSans12pt7b, &FreeSansBold12pt7b, &FreeSans9pt7b, &FreeSansBold12pt7b);
+    save(c, "bus_port.pbm"); }
+}
 int main() {
   subwayShots();
+  transitShots();
   { // status bar: before / after
     GFXcanvas1 c(800, 330); c.fillScreen(PAPER);
     textAt(c, 20, 30, &FreeSansBold12pt7b, "Before"); textAt(c, 420, 30, &FreeSansBold12pt7b, "After");
