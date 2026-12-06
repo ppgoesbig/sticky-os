@@ -26,11 +26,15 @@ static void drawUpdating() {
 }
 
 // Draws the current app. Photos use the four-grey refresh; the rest are black and white.
+static bool sleepFaceOn();               // fork_sleep.ino
+static void sleepFaceRender(bool full);
+
 static void render(bool full) {
   keyboardShown = redrawDue = false;  // drawing the keyboard sets the first again
   canvas->fillScreen(PAPER);
   canvas->setTextColor(INK);
   canvas->setTextSize(1);
+  if (sleepFaceOn() && !setupMode && !updScreen) return sleepFaceRender(full);  // fork (v1.16): the sleep screen, no status bar
   bool fs = fullScreenOn();
   if (!fs) drawBar();
   if (updScreen) {
@@ -73,7 +77,7 @@ static void render(bool full) {
       if (booksDraw(fs)) return;  // the cover went up in greys by itself
       break;
     case APP_CLAUDE: xSemaphoreTake(dataLock, portMAX_DELAY); drawClaude(); xSemaphoreGive(dataLock); break;
-    case APP_BUS: xSemaphoreTake(dataLock, portMAX_DELAY); drawBus(); xSemaphoreGive(dataLock); break;
+    case APP_SUBWAY: xSemaphoreTake(dataLock, portMAX_DELAY); drawSubway(); xSemaphoreGive(dataLock); break;  // fork (v1.16)
     case APP_HABITS: drawHabits(); break;
     case APP_HASS: xSemaphoreTake(dataLock, portMAX_DELAY); drawHass(); xSemaphoreGive(dataLock); break;
     case APP_ASK: drawAsk(); break;

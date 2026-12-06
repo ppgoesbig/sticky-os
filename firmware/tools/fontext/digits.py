@@ -17,7 +17,7 @@ height (yAdvance) is the digits' height.
 import sys
 from PIL import ImageFont
 
-SIZES = [('ClockDigits178', 178), ('ClockDigits120', 120)]
+SIZES = [('ClockDigits240', 240), ('ClockDigits200', 200), ('ClockDigits178', 178), ('ClockDigits120', 120)]
 FIRST, LAST = 0x2D, 0x3A
 
 

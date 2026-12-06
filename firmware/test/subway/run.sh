@@ -1,5 +1,5 @@
 #!/bin/bash
-# The Bus app's parsers (bus.cpp), on this computer: ./run.sh
+# The Subway app (subway.cpp): stations, search, the GTFS-realtime parser, on this computer: ./run.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
@@ -10,5 +10,5 @@ if ! echo '#include <new>' | "$CXX" -std=c++17 -x c++ -fsyntax-only - 2>/dev/nul
   SDK=$(xcrun --show-sdk-path 2>/dev/null || true)
   [ -n "$SDK" ] && FLAGS+=(-isysroot "$SDK" -I"$SDK/usr/include/c++/v1")
 fi
-"$CXX" "${FLAGS[@]}" -o build/bus_test bus_test.cpp ../../sticky-os/bus.cpp
-./build/bus_test
+"$CXX" "${FLAGS[@]}" -o build/subway_test subway_test.cpp ../../sticky-os/subway.cpp
+./build/subway_test

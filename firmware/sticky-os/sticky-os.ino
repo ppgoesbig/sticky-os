@@ -71,6 +71,7 @@
 #include "src/fonts/FreeSerifItalic32pt7b.h"  // the Quote app's full screen
 #include "src/fonts/FreeSerifItalic40pt7b.h"
 #include "src/fonts/ClockDigits.h"  // fork: the Clock's and the Timer's digits
+#include "fork_draw.h"  // fork (v1.16): drawings a computer can render too (firmware/test/mock)
 // The letters beyond ASCII for each of them (glyphs.h).
 #ifdef STICKY_FREESANS  // fork: Inter's are in its own headers
 #include "src/fonts/FreeSans9ptExt.h"
@@ -93,6 +94,7 @@
 #include "driver/spi_master.h"
 #include "esp_heap_caps.h"
 #include "esp_sleep.h"
+#include "esp_wifi.h"  // fork (v1.16): its power save (fork_power.ino)
 #include "mbedtls/base64.h"
 
 #include <LittleFS.h>
@@ -266,19 +268,19 @@ static Readings now;
 // "app <n>" uses them): a new app takes the next number, and APP_ORDER says
 // where it goes on the home screen.
 enum App { APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS, APP_CLAUDE, APP_SETTINGS, APP_ABOUT,
-           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_BUS, APP_HABITS, APP_HASS, APP_ASK, APP_ARTICLES, APP_COUNT };  // fork: Habits (habits.ino), Smart home (homeapp.ino), Ask (ask.ino), Articles (fork_articles.ino)
+           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_SUBWAY, APP_HABITS, APP_HASS, APP_ASK, APP_ARTICLES, APP_COUNT };  // fork: Habits (habits.ino), Smart home (homeapp.ino), Ask (ask.ino); v1.16: Subway in Bus's place (subwayapp.ino); Articles (fork_articles.ino)
 // English, for the log; the screens use appName().
 static const char *const APP_NAMES[] = {"Clock", "Weather", "Calendar", "Notes", "Timer", "Photos", "Claude", "Settings", "About",
-                                        "Quote", "Recipes", "Games", "Books", "Bus", "Habits", "Smart home", "Ask", "Articles"};
+                                        "Quote", "Recipes", "Games", "Books", "Subway", "Habits", "Smart home", "Ask", "Articles"};
 static const StrId APP_LABELS[] = {S_APP_CLOCK, S_APP_WEATHER, S_APP_CALENDAR, S_APP_NOTES, S_APP_TIMER, S_APP_PHOTOS,
                                    S_APP_CLAUDE, S_APP_SETTINGS, S_APP_ABOUT, S_APP_QUOTE, S_APP_RECIPES, S_APP_GAMES, S_APP_BOOKS,
-                                   S_APP_BUS, S_APP_HABITS, S_APP_HASS, S_APP_ASK, S_APP_ARTICLES};
+                                   S_APP_SUBWAY, S_APP_HABITS, S_APP_HASS, S_APP_ASK, S_APP_ARTICLES};
 #define appName(a) T(APP_LABELS[a])  // a macro: Arduino puts its prototypes above the first function
 // Fork: Books and Articles are one reader (books.ino), each with its own library.
 #define READER_APP(a) ((a) == APP_BOOKS || (a) == APP_ARTICLES)
 #define ARTICLES_DIR CARD_ROOT "/articles"
 static const int APP_ORDER[APP_COUNT] = {APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_ASK, APP_HABITS, APP_TIMER, APP_PHOTOS,
-                                         APP_BOOKS, APP_ARTICLES, APP_BUS, APP_HASS, APP_QUOTE, APP_RECIPES, APP_GAMES, APP_CLAUDE, APP_SETTINGS, APP_ABOUT};
+                                         APP_BOOKS, APP_ARTICLES, APP_SUBWAY, APP_HASS, APP_QUOTE, APP_RECIPES, APP_GAMES, APP_CLAUDE, APP_SETTINGS, APP_ABOUT};
 
 // What fills the screen: the home screen, an app, the quick settings over
 // either, or the welcome screen of a board with no WiFi saved.
@@ -311,7 +313,7 @@ static const StrId TURN_LABELS[] = {S_TURN_AUTO, S_TURN_LANDSCAPE, S_TURN_LANDSC
 // "sleep2"; the old "sleep" key (0, 1 = 5 min, 2 = 30 min) is read once.
 static const int SLEEP_MINUTES[] = {0, 2, 5, 10, 15, 30, 60};  // no 1: "After %d minutes" is plural in every language
 static const int SLEEP_CHOICES = sizeof SLEEP_MINUTES / sizeof SLEEP_MINUTES[0];
-static const int AMBIENT_MIN[] = {0, 15, 30, 60};  // fork: Refresh while asleep, minutes (fork_sleep.ino)
+static const int AMBIENT_MIN[] = {0, 1, 15, 30, 60};  // fork: Refresh while asleep, minutes (fork_sleep.ino); v1.16 added 1
 static const int AMBIENT_CHOICES = sizeof AMBIENT_MIN / sizeof AMBIENT_MIN[0];
 struct Settings {
   int turn = TURN_AUTO;
@@ -326,7 +328,7 @@ struct Settings {
   int upApp = APP_TIMER;    // fork: the app UP held for a second opens (-1: none)
   int downApp = APP_NOTES;  // fork: the same for DOWN
   int sleepFace = 1;        // fork: the sleep screen, 0 as it was (upstream), 1 the clock
-  int ambientChoice = 2;    // fork: index into AMBIENT_MIN (fork_sleep.ino), how often the clock redraws asleep
+  int ambientChoice = 1;    // fork: index into AMBIENT_MIN (fork_sleep.ino), how often the clock redraws asleep: every minute
   bool batteryPct = true;   // fork: the battery's percentage in the status bar
   bool clock12 = true;      // fork: 12-hour time ("2:30 PM") everywhere a time is shown
   int okMode = 0;           // fork: OK_SLEEP_ASK, or OK_UPSTREAM (a press is the app's action, held a voice note)
@@ -403,8 +405,8 @@ static int recipeMode = RM_LIST;  // Recipes: the saved list, one open, or the k
 static long hourlyDate;           // Weather: the day whose hours are open (20261114); 0: the app's own screen
 static struct { int16_t x, y, w, h; long date; } weatherDayHit[6];  // where Weather drew each day, for taps
 static int weatherDayHits;
-static int busPage;               // Bus: 0 the live times; 1 on the timetable's later ones (busapp.ino)
-static int busLastPage = -1;      // Bus: the last page there is, as last drawn; -1: not known yet
+enum SubwayMode { SUB_VIEW, SUB_TYPING, SUB_RESULTS };
+static int subwayMode = SUB_VIEW;  // fork (v1.16), Subway: the trains, the keyboard to find a station, or what it found
 static bool habitsTyping;         // fork, Habits: the keyboard is up for a new habit's name (habits.ino)
 static int habitDeleteArmed = -1; // fork, Habits: the habit whose name was tapped once
 static bool askTyping;            // fork, Ask (ask.ino): the keyboard is up for a question
@@ -569,6 +571,8 @@ static void moonIcon(int x, int y, uint16_t ink, uint16_t paper);
 // flashes, comes at 60: after 12 partials while in use, as before, but only
 // about once an hour on a board left on USB updating its clock, instead of
 // every 12 minutes.
+static void powerShown(bool full);  // fork (v1.16): fork_power.ino
+
 static void show(bool full) {
   if (!panel) return;
   bool idle = (int32_t)(millis() - lastActivity) > 60000 || showTick;  // fork: a timer tick changes a few digits
@@ -598,6 +602,7 @@ static void show(bool full) {
   }
   Serial.printf("screen: %s refresh in %lu ms: %s\n", full ? "full" : "partial",
                 (unsigned long)(millis() - t), esp_err_to_name(err));
+  powerShown(full);
 }
 
 // Shows the canvas with `photo` (H - top rows of four-grey pixels) from row
@@ -882,7 +887,7 @@ static void settingsLoad() {
   settings.upApp = prefs.getInt("kup", APP_TIMER);
   settings.downApp = prefs.getInt("kdown", APP_NOTES);
   settings.sleepFace = constrain(prefs.getInt("sface", 1), 0, 1);
-  settings.ambientChoice = constrain(prefs.getInt("amb", 2), 0, 3);
+  settings.ambientChoice = constrain(prefs.getInt("amb2", 1), 0, AMBIENT_CHOICES - 1);  // v1.16: a new key, every minute to start
   settings.batteryPct = prefs.getBool("batpct", true);
   settings.clock12 = prefs.getBool("clk12", true);
   settings.okMode = constrain(prefs.getInt("okmode", OK_SLEEP_ASK), 0, 1);
@@ -890,17 +895,12 @@ static void settingsLoad() {
   if (settings.upApp >= APP_COUNT) settings.upApp = -1;
   if (settings.downApp >= APP_COUNT) settings.downApp = -1;
   settings.hidden = prefs.getUInt("hidden", 0) & ~(1u << APP_SETTINGS);
-  // Bus is for the UK, so it starts hidden, until a stop is set: the first
-  // start after that shows it once (Settings can hide it again).
-  if (!prefs.getBool("bus_def", false)) {
-    if (!busConfigured()) settings.hidden |= 1u << APP_BUS;
+  // Fork (v1.16): Subway takes Bus's place (and number). Bus started hidden
+  // (it was for the UK): shown once now, for a station to be picked.
+  if (!prefs.getBool("sub_shown", false)) {
+    settings.hidden &= ~(1u << APP_SUBWAY);
     prefs.putUInt("hidden", settings.hidden);
-    prefs.putBool("bus_def", true);
-  }
-  if (busConfigured() && !prefs.getBool("bus_shown", false)) {
-    settings.hidden &= ~(1u << APP_BUS);
-    prefs.putUInt("hidden", settings.hidden);
-    prefs.putBool("bus_shown", true);
+    prefs.putBool("sub_shown", true);
   }
   settings.gamesHidden = prefs.getUInt("ghidden", 0);
   // Fork: Tutor (Romanian 7th-grade geometry lessons) starts hidden, once;
@@ -929,7 +929,7 @@ static void settingsSave() {
   prefs.putInt("kup", settings.upApp);
   prefs.putInt("kdown", settings.downApp);
   prefs.putInt("sface", settings.sleepFace);
-  prefs.putInt("amb", settings.ambientChoice);
+  prefs.putInt("amb2", settings.ambientChoice);
   prefs.putBool("batpct", settings.batteryPct);
   prefs.putBool("clk12", settings.clock12);
   prefs.putInt("okmode", settings.okMode);
@@ -1055,26 +1055,12 @@ static int tempText(int x, int y, const GFXfont *font, float value, int decimals
   return canvas->getCursorX();
 }
 
-static void batteryIcon(int x, int y) {  // 40 x 18, top-left at x, y
-  canvas->drawRoundRect(x, y, 36, 18, 3, INK);
-  canvas->drawRoundRect(x + 1, y + 1, 34, 16, 2, INK);
-  canvas->fillRect(x + 36, y + 5, 3, 8, INK);
-  if (now.battery) canvas->fillRect(x + 4, y + 4, constrain(now.percent, 0, 100) * 28 / 100, 10, INK);
+static void batteryIcon(int x, int y) {  // 40 x 18, top-left at x, y; fork: charging, the bolt inside it
+  fdraw::battery(*canvas, x, y, now.battery ? now.percent : -1, now.usb);
 }
 
-static void boltIcon(int x, int y) {  // 12 x 20
-  canvas->fillTriangle(x + 8, y, x, y + 11, x + 6, y + 11, INK);
-  canvas->fillTriangle(x + 4, y + 20, x + 12, y + 9, x + 6, y + 9, INK);
-}
-
-static void wifiIcon(int x, int y, int bars) {  // 30 x 20: four bars, the lit ones filled
-  for (int i = 0; i < 4; i++) {
-    int h = 5 + i * 5, bx = x + i * 8;
-    if (i < bars) canvas->fillRect(bx, y + 20 - h, 6, h, INK);
-    else canvas->drawRect(bx, y + 20 - h, 6, h, INK);
-  }
-  if (!bars)
-    for (int i = 0; i < 2; i++) canvas->drawLine(x - 2 + i, y + 20, x + 30 + i, y, INK);
+static void wifiIcon(int x, int y, int bars) {  // 30 x 20; fork: a WiFi fan, not a phone's bars
+  fdraw::wifiFan(*canvas, x, y - 1, bars);
 }
 
 static void bluetoothIcon(int x, int y, bool on) {  // 14 x 22, x is the left edge
@@ -1154,10 +1140,7 @@ static void drawBar() {
     textRight(right, 29, &FreeSansBold12pt7b, line);
     right -= textW(&FreeSansBold12pt7b, line) + 12;
   }
-  if (now.usb) {
-    boltIcon(right - 12, 11);
-    right -= 26;
-  }
+  // Fork: USB power is the bolt inside the battery (batteryIcon), not one beside it.
   // `edge`: the left edge of the leftmost icon drawn, where the title must stop. The icons sit
   // 10-12 px apart, so a game's name ("Solitaire") fits upright beside them.
   int edge = right - 30;

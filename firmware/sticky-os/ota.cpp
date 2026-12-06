@@ -206,7 +206,10 @@ class Sink : public Stream {
   String why;
   virtual bool start(int length) { return true; }
   virtual bool put(const uint8_t *b, size_t n) = 0;
-  size_t write(const uint8_t *b, size_t n) override { return put(b, n) ? n : 0; }
+  size_t write(const uint8_t *b, size_t n) override {
+    netBreathe();  // fork: see net.h
+    return put(b, n) ? n : 0;
+  }
   size_t write(uint8_t c) override { return write(&c, 1); }
   int available() override { return 0; }
   int read() override { return -1; }

@@ -4,9 +4,11 @@
 //   it was, with a moon. "Clock" puts the Clock app up instead, and the board
 //   goes back to where it was when OK wakes it.
 // - Refresh while asleep (Settings > Refresh while asleep): with the Clock
-//   sleep screen, the board wakes by itself every 15, 30 or 60 minutes,
-//   redraws the clock, the date and the room's temperature, and sleeps
-//   again, without WiFi, in about two seconds. OK still wakes it properly.
+//   sleep screen, the board wakes by itself every minute (v1.16; or 15, 30,
+//   60), redraws the clock, the date and the room's temperature with a
+//   partial refresh, and sleeps again, without WiFi, in about a second.
+//   From 10 PM to 6 AM it shows a night sky instead and sleeps until 6.
+//   OK still wakes it properly.
 // - The clock chip (PCF8563): the ESP32's own clock drifts in deep sleep, so
 //   the time is kept in the board's clock chip once NTP has set it, and read
 //   back at every start.
@@ -84,24 +86,139 @@ static void sleepFaceRestore() {
   sleepSwapApp = -1;
 }
 
-// The timer to wake by, as the board goes to sleep: only with the clock up.
+// ---------------------------------------------------------------- v1.16: the face, every minute
+
+// What the sleep screen showed last, kept in RTC memory: the next minute's
+// partial refresh draws it again as its "before", so only what changed is
+// driven (the panel itself forgets it in deep sleep).
+RTC_DATA_ATTR static fdraw::SleepFace faceShown;
+RTC_DATA_ATTR static bool faceValid, faceNight;
+RTC_DATA_ATTR static int8_t faceRotation = -1;
+RTC_DATA_ATTR static uint8_t facePartials;  // since the last full refresh: one an hour clears the ghosts
+
+static const int NIGHT_FROM = 22, NIGHT_UNTIL = 6;  // 10 PM to 6 AM: the night sky, nothing redrawn
+
+static bool sleepFaceOn() { return sleepingNow && settings.sleepFace == 1 && sleepSwapApp >= 0; }
+
+static bool nightNow() {
+  if (!timeKnown()) return false;
+  time_t t = time(nullptr);
+  int h = localtime(&t)->tm_hour;
+  return h >= NIGHT_FROM || h < NIGHT_UNTIL;
+}
+
+// Only with Refresh while asleep on: a face that's never redrawn would show 10 PM all night.
+static bool nightFace() { return AMBIENT_MIN[settings.ambientChoice] && nightNow(); }
+
+static void sleepFaceFill(fdraw::SleepFace &f) {
+  memset(&f, 0, sizeof f);
+  time_t t = time(nullptr);
+  struct tm tm = *localtime(&t);
+  if (!timeKnown()) strlcpy(f.time, "--:--", sizeof f.time);
+  else {
+    int hour = tm.tm_hour;
+    if (settings.clock12) hour = hour % 12 ? hour % 12 : 12;
+    snprintf(f.time, sizeof f.time, settings.clock12 ? "%d:%02d" : "%02d:%02d", hour, tm.tm_min);
+    char day[20], date[24];
+    tStrftime(day, sizeof day, T(S_FMT_WEEKDAY), &tm);
+    tStrftime(date, sizeof date, "%e %B", &tm);
+    const char *d = date[0] == ' ' ? date + 1 : date;
+    snprintf(f.date, sizeof f.date, "%s %s", day, d);
+  }
+  if (now.climate) {
+    char number[12];
+    snprintf(number, sizeof number, "%.1f", shownTemp(now.tempC));
+    decimalFix(number);
+    snprintf(f.room, sizeof f.room, T(S_SLEEP_ROOM), number, tempUnit(), now.humidity);
+  }
+  f.battery = now.battery && !now.usb && now.percent <= 15 ? now.percent : -1;
+}
+
+static void sleepFaceDraw(const fdraw::SleepFace &f, bool night) {
+  fdraw::measure = textW;
+  if (night) fdraw::nightSky(*canvas, W, H, 0x5717C4u);
+  else fdraw::dayFace(*canvas, W, H, f, &ClockDigits200, &ClockDigits240, &FreeSansBold18pt7b, TALL ? &FreeSans12pt7b : &FreeSans18pt7b);
+}
+
+// render(), while asleep with the Clock sleep screen: the face, full screen (no status bar).
+// The first one (going to sleep) is a full refresh; the minutes after it partial ones.
+static void sleepFaceRender(bool full) {
+  fdraw::SleepFace f;
+  sleepFaceFill(f);
+  bool night = nightFace();
+  sleepFaceDraw(f, night);
+  faceShown = f, faceNight = night, faceValid = true, faceRotation = rotation, facePartials = 0;
+  show(true);
+  (void)full;
+}
+
+// The time to wake by, as the board goes to sleep: the next minute (or 15,
+// 30, 60), or 6 AM at night.
 static void ambientArm() {
   int minutes = AMBIENT_MIN[settings.ambientChoice];
   if (settings.sleepFace != 1 || !minutes) return;
-  // On the minute, a few seconds after it, so the clock is right as it's drawn.
   time_t t = time(nullptr);
-  int toMinute = timeKnown() ? 60 - (int)(t % 60) + 2 : 0;
-  uint64_t us = ((uint64_t)minutes * 60 - (toMinute ? 60 : 0) + toMinute) * 1000000ULL;
-  esp_sleep_enable_timer_wakeup(us);
-  Serial.printf("power: wakes by itself in %llu s to redraw the clock\n", us / 1000000ULL);
+  uint64_t s;
+  if (!timeKnown()) s = (uint64_t)minutes * 60;
+  else if (faceNight) {
+    struct tm m = *localtime(&t);
+    if (m.tm_hour >= NIGHT_FROM) m.tm_mday++;  // mktime carries it into the next month
+    m.tm_hour = NIGHT_UNTIL, m.tm_min = 0, m.tm_sec = 1, m.tm_isdst = -1;
+    s = max<long>(60, (long)(mktime(&m) - t));
+  } else {
+    // A second after the minute turns (the wake takes about one), so the clock is right as it shows.
+    int toMinute = 60 - (int)(t % 60) + 1;
+    s = (uint64_t)(minutes - 1) * 60 + toMinute;
+  }
+  esp_sleep_enable_timer_wakeup(s * 1000000ULL);
+  Serial.printf("power: wakes by itself in %llu s to redraw the clock\n", (unsigned long long)s);
 }
 
-// setup(), on a wake by the timer: redraw the clock and sleep again, no WiFi (fork's P2).
+// setup(), on a wake by the timer: redraw what changed and sleep again, no
+// WiFi, nothing else started (setup() calls this early). Partial refreshes
+// against the face drawn last time; a full one each hour, after a turn, and
+// for the night sky (and the morning after it).
 static void ambientWake() {
-  Serial.println("power: woke by the timer, redrawing the clock");
+  uint32_t t0 = millis();
   sleepingNow = true;
   readSensors();
-  batteryLog('t');  // Settings > Battery
-  render(true);
+  // Settings > Battery: every 10 minutes, as when awake (each wake writing the flash would wear it).
+  time_t now_t = time(nullptr);
+  if ((AMBIENT_MIN[settings.ambientChoice] >= 10 || localtime(&now_t)->tm_min % 10 == 0) && LittleFS.begin(false)) batteryLog('t');
+  fdraw::SleepFace f;
+  sleepFaceFill(f);
+  bool night = nightFace();
+  if (night && faceNight && faceValid && faceRotation == rotation) {
+    Serial.println("power: night, the sky stays");
+  } else if (!night && faceValid && !faceNight && faceRotation == rotation && facePartials < 60 && !memcmp(&f, &faceShown, sizeof f)) {
+    Serial.println("power: nothing changed on the clock");
+  } else {
+    bool full = night || faceNight || !faceValid || faceRotation != rotation || facePartials >= 60 || !panel;
+    canvas->fillScreen(PAPER);
+    canvas->setTextColor(INK);
+    esp_err_t err = ESP_FAIL;
+    if (!full) {
+      // The "before": last minute's face, drawn again, turned as the panel wants it, kept in `grey`.
+      sleepFaceDraw(faceShown, false);
+      rotateCanvas();
+      memcpy(grey, rotated, NW / 8 * NH);
+      canvas->fillScreen(PAPER);
+      sleepFaceDraw(f, false);
+      rotateCanvas();
+      err = seeed_epaper_panel_write_bitmap_diff(panel, &FULL, grey, rotated, NW / 8, SEEED_EPAPER_PIXEL_FORMAT_MONO1_MSB,
+                                                 SEEED_EPAPER_REFRESH_PARTIAL);
+      if (err == ESP_OK) err = seeed_epaper_panel_commit(panel, &FULL, SEEED_EPAPER_REFRESH_PARTIAL);
+      if (err == ESP_OK) facePartials++, partialRefreshes++;
+      Serial.printf("screen: sleep face, partial: %s\n", esp_err_to_name(err));
+    }
+    if (err != ESP_OK) {
+      canvas->fillScreen(PAPER);
+      sleepFaceDraw(f, night);
+      show(true);
+      facePartials = 0;
+    }
+    faceShown = f, faceNight = night, faceValid = true, faceRotation = rotation;
+  }
+  Serial.printf("power: awake %lu ms for the clock\n", (unsigned long)(millis() - t0));
   sleepHardware();
 }
