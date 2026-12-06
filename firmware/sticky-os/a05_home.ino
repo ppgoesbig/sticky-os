@@ -135,6 +135,7 @@ static void appIcon(int a, int cx, int cy, int s) {
     case APP_HABITS: habitsIcon(cx, cy, s, t); break;
     case APP_HASS: hassIcon(cx, cy, s, t); break;
     case APP_ASK: askIcon(cx, cy, s); break;
+    case APP_ARTICLES: articlesIcon(cx, cy, s, t); break;
     case APP_ABOUT: {
       ring(cx, cy, r, t);
       canvas->fillCircle(cx, cy - r * 45 / 100, t, INK);

@@ -186,7 +186,10 @@ struct LibMeta;
 class BookLibrary {
  public:
   // root: the card's top folder, "/sd" on the board. Nothing is read yet.
-  explicit BookLibrary(const char *root);
+  // Fork: flat lists root itself and two levels below it (no "books"
+  // folder looked for), its cache in root/.sticky/books: the Articles app's
+  // library, "/sd/articles".
+  explicit BookLibrary(const char *root, bool flat = false);
   ~BookLibrary();
   BookLibrary(const BookLibrary &) = delete;
   BookLibrary &operator=(const BookLibrary &) = delete;
@@ -324,6 +327,7 @@ class BookLibrary {
   bool writeStats();
 
   std::string root_, cacheDir_;
+  bool flat_ = false;
   PsVec<LibEntry> entries_;
   PsVec<char> pool_;       // every string of the list, one after the other
   PsVec<uint16_t> order_;  // the list as shown

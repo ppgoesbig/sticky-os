@@ -144,3 +144,11 @@ S(S_SUB_FIND, "Find a station")  // the keyboard's label
 S(S_SUB_FIND_HINT, "Its name, like Bedford Av")  // the empty field
 S(S_SUB_FOUND_NONE, "No station by that name. Tap to try again")  // 12pt
 S(S_SUB_SEARCH_AGAIN, "Search again")  // a button under the results, bold 12pt
+S(S_APP_ARTICLES, "Articles")  // the app's name: under its icon (12pt, ~180 px), the status bar
+S(S_ART_ADD, "Add from your phone")  // Articles: the button on top of the list (bold 12pt)
+S(S_ART_SCAN, "Scan with your phone's camera, then paste a link or pick a file. Keep this screen open while it sends.")
+S(S_ART_GETTING, "Getting %d...")  // Articles: links being fetched
+S(S_ART_ADDED, "Added: %s")  // Articles: a new article's file name
+S(S_ART_FAILED, "Couldn't get it: %s")
+S(S_ART_NONE, "No articles yet")  // Articles, empty: the title (bold 18pt)
+S(S_ART_NONE_1, "Send a link or a file from your phone: tap below and scan the code.")

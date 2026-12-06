@@ -24,7 +24,7 @@ static FILE *filesUpFile;        // the upload being written, as <name>.part
 static String filesUpPath;       // its final path; "" when the upload was refused
 static String filesUpError;      // why it was refused or failed
 
-static bool filesWanted() { return screen == SCREEN_APP && app == APP_SETTINGS && settingsPage == SP_FILES && netUp(); }
+static bool filesWanted() { return ((screen == SCREEN_APP && app == APP_SETTINGS && settingsPage == SP_FILES) || articlesAddShown()) && netUp(); }  // fork: Articles' Add from your phone too
 
 static String filesUrl() { return "http://" + netAddress() + "/"; }
 
@@ -295,7 +295,8 @@ static void filesUploadPart() {
     while (clean.startsWith(".") || clean.startsWith(" ")) clean.remove(0, 1);
     if (!clean.length()) return;  // the form sent no file
     if (bookFormatOfName(clean.c_str()) == BF_UNKNOWN) return void(filesUpError = "Books can't open " + clean + ".");
-    String dir = filesBooksDir(true);
+    bool article = filesServer->arg("to") == "articles";  // fork: from the Articles page
+    String dir = article ? articlesDir() : filesBooksDir(true);
     if (!dir.length()) return void(filesUpError = "No card in the board, or it can't be written.");
     filesUpPath = dir + "/" + clean;
     filesUpFile = fopen((filesUpPath + ".part").c_str(), "wb");
@@ -331,18 +332,64 @@ static void filesUploadPart() {
     String name = filesUpPath.substring(filesUpPath.lastIndexOf('/') + 1);
     Serial.printf("files: received %s, %u bytes\n", name.c_str(), (unsigned)u.totalSize);
     filesSaid = TF(S_FILES_GOT, name.c_str());
+    if (filesUpPath.startsWith(ARTICLES_DIR "/")) articlesGotFile(name);
     redrawSoon();
   }
 }
 
 static void filesUploadDone() {
-  String to = "/?pin=" + filesPin;
+  String to = String(filesServer->arg("to") == "articles" ? "/add" : "/") + "?pin=" + filesPin;
   if (filesUpError.length()) to += "&err=" + filesUrlEnc(filesUpError);
   else if (filesUpPath.length()) to += "&done=" + filesUrlEnc(filesUpPath.substring(filesUpPath.lastIndexOf('/') + 1));
   filesUpError = filesUpPath = "";
   filesServer->sendHeader("Location", to);
   filesServer->send(303, "text/plain", "");
 }
+
+// ---- fork: Articles' page (the QR code in Articles opens it)
+
+static void filesArticlesPage() {
+  if (!filesAllowed()) return;
+  lastActivity = millis();
+  String q = "?pin=" + filesPin, done = filesServer->arg("done"), err = filesServer->arg("err");
+  FilesOut out;
+  filesServer->setContentLength(CONTENT_LENGTH_UNKNOWN);
+  filesServer->send(200, "text/html; charset=utf-8", "");
+  out.print("<!doctype html><meta name=viewport content='width=device-width'><title>Send to Sticky</title>"
+            "<style>body{font:18px system-ui,sans-serif;max-width:34em;margin:1.5em auto;padding:0 1em;line-height:1.5}"
+            "h2{margin-top:1.4em}input[type=url]{font:inherit;width:100%;box-sizing:border-box;padding:.5em}"
+            "button{font:inherit;padding:.5em 1.4em;margin-top:.6em}.note{color:#555;font-size:16px}"
+            ".ok{border:2px solid;padding:.5em}</style><h1>Send to Sticky</h1>");
+  if (done.length()) out.print("<p class=ok>" + filesHtml(done) + "</p>");
+  if (err.length()) out.print("<p class=ok><b>" + filesHtml(err) + "</b></p>");
+  out.print("<h2>A link</h2><form method=post action='/link" + q + "'>"
+            "<input type=url name=u placeholder='https://...' required autofocus>"
+            "<br><button>Send</button></form>"
+            "<p class=note>The Sticky gets the article's text through Jina Reader (r.jina.ai), "
+            "which reads the page for it. It shows up in Articles in a few seconds.</p>"
+            "<h2>A file</h2><form method=post enctype=multipart/form-data action='/upload" + q + "&amp;to=articles'>"
+            "<input type=file name=f multiple accept='.md,.markdown,.txt,.html,.htm,.xhtml,.epub,.pdf'>"
+            "<br><button>Send</button></form>"
+            "<p class=note>Markdown, text, HTML, EPUB or PDF.</p>");
+  out.flush();
+  filesServer->sendContent("");
+}
+
+static void filesArticlesPost() {
+  String to = "/add?pin=" + filesPin;
+  if (filesServer->arg("pin") != filesPin) to += "&err=" + filesUrlEnc("That PIN isn't right.");
+  else {
+    lastActivity = millis();
+    String why = articlesAddLink(filesServer->arg("u"));
+    to += why.length() ? "&err=" + filesUrlEnc(why) : "&done=" + filesUrlEnc("Sent. It will be in Articles in a few seconds.");
+  }
+  filesServer->sendHeader("Location", to);
+  filesServer->send(303, "text/plain", "");
+}
+
+// For Articles' screen: the page's link with the PIN ("" while the server is off), and the PIN.
+String filesArticlesLink() { return filesServer ? filesUrl() + "add?pin=" + filesPin : String(); }
+String filesPinNow() { return filesPin; }
 
 // ---- on and off
 
@@ -357,6 +404,8 @@ static void filesStart() {
   filesServer->on("/readings.csv", HTTP_GET, filesReadings);
   filesServer->on("/book", HTTP_GET, filesBook);
   filesServer->on("/upload", HTTP_POST, filesUploadDone, filesUploadPart);
+  filesServer->on("/add", HTTP_GET, filesArticlesPage);  // fork: Articles
+  filesServer->on("/link", HTTP_POST, filesArticlesPost);
   filesServer->onNotFound([] { filesServer->send(404, "text/plain", "Not found"); });
   filesServer->begin();
   Serial.printf("files: serving %s\n", filesUrl().c_str());
@@ -379,6 +428,7 @@ static void filesTick() {
   } else if (!want && filesServer) {
     filesStop();
     if (screen == SCREEN_APP && app == APP_SETTINGS && settingsPage == SP_FILES) render(false);
+    if (screen == SCREEN_APP && app == APP_ARTICLES) render(false);  // fork
   }
   if (filesServer) filesServer->handleClient();
 }

@@ -657,7 +657,7 @@ uint32_t bookLibLocalStamp(time_t t) {
 
 // ---------------------------------------------------------------- the library
 
-BookLibrary::BookLibrary(const char *root) : root_(root), make_(makeReal), probe_(bookProbe) {
+BookLibrary::BookLibrary(const char *root, bool flat) : root_(root), flat_(flat), make_(makeReal), probe_(bookProbe) {
   while (root_.size() > 1 && root_.back() == '/') root_.pop_back();
   cacheDir_ = root_ + "/.sticky/books";
   memset(&st_, 0, sizeof st_);
@@ -784,7 +784,7 @@ void BookLibrary::listDir(const std::string &rel, int depth, int maxDepth) {
     entries_.push_back(en);
   }
   closedir(d);
-  for (size_t i = 0; i < subs.size() && !truncated_; i += strlen(&subs[i]) + 1) listDir(rel + "/" + &subs[i], depth + 1, maxDepth);
+  for (size_t i = 0; i < subs.size() && !truncated_; i += strlen(&subs[i]) + 1) listDir(rel.empty() ? std::string(&subs[i]) : rel + "/" + &subs[i], depth + 1, maxDepth);
 }
 
 // What the index knows of the books just listed, matched by path: their
@@ -863,7 +863,8 @@ bool BookLibrary::scanBegin() {
     if (rank < best || (rank == best && folder.compare(e->d_name) > 0)) best = rank, folder = e->d_name;
   }
   closedir(d);
-  if (folder.size()) listDir(folder, 0, 2);
+  if (flat_) listDir("", 0, 2), folder = ".";  // fork: the root is the folder (Articles)
+  else if (folder.size()) listDir(folder, 0, 2);
   else listDir("", 0, 0);
   if (listErr_ && entries_.empty() && !checkCard()) return false;
   // By path, and each path once (two names that differ by their case are one file to the card).
