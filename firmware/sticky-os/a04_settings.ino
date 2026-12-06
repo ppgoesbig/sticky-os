@@ -77,6 +77,13 @@ static void dumpAbout() {
 
 // ---------------------------------------------------------------- list screens: Settings and About
 
+// Fork: Refresh while asleep's choice, as words: "Never", "Every minute", "Every 15 minutes".
+static void ambientLabel(char *v, size_t n, int i) {
+  if (AMBIENT_MIN[i] == 1) utf8Copy(v, T(S_AMBIENT_MINUTE), n);
+  else if (AMBIENT_MIN[i]) snprintf(v, n, T(S_AMBIENT_EVERY), AMBIENT_MIN[i]);
+  else utf8Copy(v, T(S_NEVER), n);
+}
+
 static void thickLine(int x0, int y0, int x1, int y1, int t, uint16_t colour = INK) {
   for (int k = -t / 2; k <= t / 2; k++)
     for (int j = -t / 2; j <= t / 2; j++) canvas->drawLine(x0 + k, y0 + j, x1 + k, y1 + j, colour);
@@ -576,9 +583,8 @@ static std::vector<ListRow> settingsRows() {
     case SP_AMBIENT:
       add(ROW_BACK, -1, -1, T(S_SET_AMBIENT), "");
       for (int i = 0; i < AMBIENT_CHOICES; i++) {
-        if (AMBIENT_MIN[i]) snprintf(v, sizeof v, T(S_AMBIENT_EVERY), AMBIENT_MIN[i]);
-        else utf8Copy(v, T(S_NEVER), sizeof v);
-        add(ROW_RADIO, i, -1, v, i ? T(S_AMBIENT_HINT) : "", settings.ambientChoice == i);
+        ambientLabel(v, sizeof v, i);
+        add(ROW_RADIO, i, -1, v, AMBIENT_MIN[i] == 1 ? T(S_AMBIENT_NIGHT_HINT) : i ? T(S_AMBIENT_HINT) : "", settings.ambientChoice == i);
       }
       return rows;
     case SP_OK_MODE:  // fork
@@ -591,12 +597,14 @@ static std::vector<ListRow> settingsRows() {
       int now = settingsPage == SP_KEY_UP ? settings.upApp : settings.downApp;
       add(ROW_BACK, -1, -1, T(settingsPage == SP_KEY_UP ? S_SET_KEY_UP : S_SET_KEY_DOWN), "");
       add(ROW_RADIO, KEY_NONE, -1, T(S_KEY_NOTHING), "", now < 0);
-      for (int k = 0; k < APP_COUNT; k++) add(ROW_RADIO, APP_ORDER[k], -1, appName(APP_ORDER[k]), "", now == APP_ORDER[k]);
+      for (int k = 0; k < APP_COUNT; k++)
+        if (APP_ORDER[k] != APP_CLOCK) add(ROW_RADIO, APP_ORDER[k], -1, appName(APP_ORDER[k]), "", now == APP_ORDER[k]);  // fork: no Clock app
       return rows;
     }
     case SP_APPS:
       add(ROW_BACK, -1, -1, T(S_SET_HOME_APPS), "");
       for (int a : APP_ORDER)
+        if (a != APP_CLOCK)  // fork: no Clock app
         add(ROW_SWITCH, a, 100 + a, appName(a), T(a == APP_SETTINGS ? S_ALWAYS_SHOWN : appShown(a) ? S_SHOWN : S_HIDDEN), appShown(a));
       add(ROW_HEADER, -1, -1, T(S_SET_GAMES_FOLDER), "");
       for (int g = 0; g < GAME_COUNT; g++)
@@ -693,8 +701,7 @@ static std::vector<ListRow> settingsRows() {
       add(ROW_LINK, SP_SLEEP, SI_SLEEP, T(S_SET_SLEEP), v);
       add(ROW_LINK, SP_SLEEP_FACE, SI_CLOCK12, T(S_SET_SLEEP_FACE), T(settings.sleepFace ? S_SLEEP_FACE_CLOCK : S_SLEEP_FACE_AS_IT_WAS));
       if (settings.sleepFace) {
-        if (AMBIENT_MIN[settings.ambientChoice]) snprintf(v, sizeof v, T(S_AMBIENT_EVERY), AMBIENT_MIN[settings.ambientChoice]);
-        else utf8Copy(v, T(S_NEVER), sizeof v);
+        ambientLabel(v, sizeof v, settings.ambientChoice);
         add(ROW_LINK, SP_AMBIENT, SI_CLEAN, T(S_SET_AMBIENT), v);
       }
       return rows;

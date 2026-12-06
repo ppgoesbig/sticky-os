@@ -21,8 +21,8 @@ jobs:
           arduino-cli lib install "Adafruit BusIO@1.17.4" "Adafruit GFX Library@1.12.6" "PubSubClient@2.8"
       - name: Calendar parser tests
         run: firmware/test/ics/run.sh
-      - name: Bus app parsers (stops, TfL, NextBuses)
-        run: firmware/test/bus/run.sh
+      - name: Subway app (stations, GTFS-realtime parser)
+        run: firmware/test/subway/run.sh
       - name: Translations
         run: firmware/test/i18n/run.sh
       - name: Books (readers, pager, library, fonts)

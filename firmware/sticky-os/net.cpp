@@ -78,9 +78,9 @@ bool weatherConfigured() {  // fork: a typed town alone is enough (weatherLocate
   return cfg::flag("weather.locate") || (cfg::isSet("weather.lat") && cfg::isSet("weather.lon")) || cfg::str("weather.place").length();
 }
 bool claudeConfigured() { return cfg::str("mqtt.host").length() && cfg::str("claude.topic").length(); }
-bool busConfigured() {
-  char codes[BUS_MAX_STOPS][BUS_CODE_MAX];
-  return busStopCodes(cfg::str("bus.stops").c_str(), codes, BUS_MAX_STOPS) > 0;
+bool subwayConfigured() {
+  int st[SUBWAY_MAX_STATIONS];
+  return subwayStations(cfg::str("subway.stations").c_str(), st, SUBWAY_MAX_STATIONS) > 0;
 }
 bool telemetryConfigured() { return cfg::flag("telemetry.enabled") && cfg::str("mqtt.host").length(); }
 
@@ -111,6 +111,8 @@ NetTls::~NetTls() {
   tlsOpen = tlsOpen - 1;
   portEXIT_CRITICAL(&tlsMux);
 }
+int netTlsOpen() { return tlsOpen; }
+
 int netTlsPeak() {
   portENTER_CRITICAL(&tlsMux);
   int p = tlsPeak;
@@ -631,147 +633,74 @@ bool fetchWeather(Weather &w, String &error) {
   return true;
 }
 
-// ---------------------------------------------------------------- bus stops
+// ---------------------------------------------------------------- the subway (fork, v1.16)
 
-bool busNeedsKey(const char *code) {
-  return busSource(code) == BUS_NEXTBUSES && !(cfg::str("bus.tapi_id").length() && cfg::str("bus.tapi_key").length());
-}
-
-// TfL's arrivals (no key), or NextBuses' departures through TransportAPI
-// (the owner's key, in headers so it never shows in a logged address).
-// Times come back as they are; the screen counts the minutes down itself.
-// One https GET for the Bus app into `body`: the status (200: read whole).
-static int busGet(const String &url, String &body, size_t max, bool tapi) {
-  NetTls use;
-  WiFiClientSecure tls;
-  netTrust(tls, false);
-  tls.setTimeout(15000);
-  HTTPClient http;
-  http.setTimeout(15000);
-  http.setConnectTimeout(NET_CONNECT_MS);
-  http.setUserAgent(String("sticky-os/") + updVersion());
-  if (!http.begin(tls, url)) return HTTPC_ERROR_CONNECTION_REFUSED;
-  if (tapi) {
-    http.addHeader("X-App-Id", cfg::str("bus.tapi_id"));
-    http.addHeader("X-App-Key", cfg::str("bus.tapi_key"));
+// A feed's bytes, into PSRAM as they come (a feed is a few hundred KB).
+class PsramSink : public Stream {
+ public:
+  uint8_t *buf = nullptr;
+  size_t len = 0, cap = 0, max;
+  bool over = false;
+  explicit PsramSink(size_t max) : max(max) {}
+  ~PsramSink() { free(buf); }
+  size_t write(uint8_t b) override { return write(&b, 1); }
+  size_t write(const uint8_t *b, size_t n) override {
+    if (len + n > max) return over = true, 0;
+    if (len + n > cap) {
+      size_t want = cap ? cap * 2 : 256 * 1024;
+      while (want < len + n) want *= 2;
+      if (want > max) want = max;
+      uint8_t *more = (uint8_t *)heap_caps_realloc(buf, want, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+      if (!more) return over = true, 0;
+      buf = more, cap = want;
+    }
+    netBreathe();
+    memcpy(buf + len, b, n);
+    len += n;
+    return n;
   }
-  // TransportAPI moved its bus/stop/<code>/live.json and timetable.json to
-  // bus/stop_timetables/<code>.json with a 301 (November 2026): follow one
-  // if it moves again, rather than show "answered 301".
-  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-  http.setRedirectLimit(3);
-  int status = http.GET();
-  if (status == 200 && !netReadBody(http, body, max)) status = NET_ERR_BAD_BODY;
-  http.end();
-  return status;
-}
+  int available() override { return 0; }
+  int read() override { return -1; }
+  int peek() override { return -1; }
+};
 
-bool fetchBus(BusBoard &b, String &error) {
+// MTA's feeds need no key (since 2023): https://api.mta.info. Each of the
+// station's feeds is read whole and parsed; one that fails fails the lot
+// (half the trains would look like none coming).
+bool fetchSubway(SubwayBoard &b, String &error) {
   error = "";
   if (!netUp()) return error = T(S_N_NO_WIFI), false;
-  bool tfl = busSource(b.code) == BUS_TFL;
-  if (!tfl && busNeedsKey(b.code)) return error = T(S_BUS_NEEDS_KEY), false;
-  const char *who = tfl ? "TfL" : "TransportAPI";
-  String url = tfl ? String("https://api.tfl.gov.uk/StopPoint/") + b.code + "/Arrivals"
-                   : String("https://transportapi.com/v3/uk/bus/stop_timetables/") + b.code + ".json?group=false&live=true&limit=" + (BUS_MAX_DEPS + 4);
-  String body;
-  int status = busGet(url, body, 49152, !tfl);
-  if (status != 200) {
-    Serial.printf("bus: %s for %s failed, %d\n", who, b.code, status);
-    if (status == 404 || (tfl && status == 400)) error = TF(S_BUS_UNKNOWN_STOP, who, b.code);
-    else error = netFailText(who, status, "key");
-    return false;
-  }
-  bool ok = tfl ? busParseTfl(body.c_str(), b) : busParseNextBuses(body.c_str(), busUkTime, b);  // keeps b.code
-  if (!ok) {
-    Serial.printf("bus: %s's reply for %s isn't departures (%u bytes)\n", who, b.code, (unsigned)body.length());
-    return error = capFirst(TF(S_N_FAIL_UNREADABLE, who)), false;
+  const char *feeds[SUBWAY_FEEDS_MAX];
+  int nf = subwayFeeds(b.station, feeds, SUBWAY_FEEDS_MAX);
+  b.n[0] = b.n[1] = 0;
+  time_t now = time(nullptr);
+  for (int i = 0; i < nf; i++) {
+    NetTls use;
+    WiFiClientSecure tls;
+    netTrust(tls, false);
+    tls.setTimeout(15000);
+    HTTPClient http;
+    http.setTimeout(15000);
+    http.setConnectTimeout(NET_CONNECT_MS);
+    http.setUserAgent(String("sticky-os/") + updVersion());
+    String url = String("https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/") + feeds[i];
+    if (!http.begin(tls, url)) return error = netFailText("MTA", HTTPC_ERROR_CONNECTION_REFUSED, nullptr), false;
+    uint32_t t0 = millis();
+    int status = http.GET();
+    PsramSink sink(4 * 1024 * 1024);
+    if (status == 200 && (http.writeToStream(&sink) < 0 || sink.over)) status = NET_ERR_BAD_BODY;
+    http.end();
+    if (status != 200) {
+      Serial.printf("subway: %s failed, %d\n", feeds[i], status);
+      return error = netFailText("MTA", status, nullptr), false;
+    }
+    bool ok = subwayParseFeed(sink.buf, sink.len, b.station, now, b);
+    Serial.printf("subway: %s, %u KB in %lu ms%s\n", feeds[i], (unsigned)(sink.len / 1024), (unsigned long)(millis() - t0), ok ? "" : ", not a feed");
+    if (!ok) return error = capFirst(TF(S_N_FAIL_UNREADABLE, "MTA")), false;
   }
   b.at = time(nullptr);
-  Serial.printf("bus: %s %s, %d departures\n", b.code, b.name, b.n);
-  return true;
-}
-
-bool fetchBusLater(BusLater &out, const BusBoard &live, String &error) {
-  error = "";
-  if (!netUp()) return error = T(S_N_NO_WIFI), false;
-  bool tfl = busSource(out.code) == BUS_TFL;
-  if (!tfl && busNeedsKey(out.code)) return error = T(S_BUS_NEEDS_KEY), false;
-  time_t now = time(nullptr);
-  struct tm tm;
-  localtime_r(&now, &tm);
-  String body;
-  if (tfl) {
-    // The routes that call here, then each one's timetable from this stop.
-    int status = busGet(String("https://api.tfl.gov.uk/StopPoint/") + out.code, body, 65536, false);
-    char ids[BUS_LINES_MAX][12];
-    int lines = status == 200 ? busTflLines(body.c_str(), ids, BUS_LINES_MAX) : 0;
-    if (!lines) {
-      Serial.printf("bus: TfL's routes for %s: %d\n", out.code, status);
-      error = status == 200 ? capFirst(TF(S_N_FAIL_UNREADABLE, "TfL")) : netFailText("TfL", status);
-      return false;
-    }
-    int read = 0;
-    for (int i = 0; i < lines; i++) {
-      body = "";
-      uint32_t t = millis();
-      status = busGet(String("https://api.tfl.gov.uk/Line/") + ids[i] + "/Timetable/" + out.code, body, 524288, false);
-      if (status != 200) {  // 400: the route doesn't run from this stop (it only arrives, say)
-        Serial.printf("bus: TfL's timetable of %s from %s: %d\n", ids[i], out.code, status);
-        if (status != 400 && !error.length()) error = netFailText("TfL", status);
-        continue;
-      }
-      const char *dest = "";
-      for (int k = 0; k < live.n; k++)
-        if (!strcasecmp(live.dep[k].line, ids[i])) dest = live.dep[k].dest;
-      int before = out.n;
-      bool ok = busAddTflTimetable(body.c_str(), tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_wday, dest, busUkTime, out);
-      Serial.printf("bus: TfL's timetable of %s: %u bytes, %d departures, %lu ms\n", ids[i], (unsigned)body.length(), out.n - before,
-                    (unsigned long)(millis() - t));
-      if (ok) read++;
-    }
-    body = String();
-    if (!read) {
-      if (!error.length()) error = capFirst(TF(S_N_FAIL_UNREADABLE, "TfL"));
-      return false;
-    }
-    error = "";
-    out.complete = true;
-    return true;
-  }
-  // NextBuses: a page of the timetable from out.until on; an empty one moves to tomorrow.
-  for (int tries = 0; tries < 2; tries++) {
-    time_t from = max(out.until, out.from);
-    struct tm f;
-    localtime_r(&from, &f);
-    long day = (f.tm_year + 1900) * 10000L + (f.tm_mon + 1) * 100 + f.tm_mday;
-    // The 30 soonest from `from` on, up to 24 hours ahead (the most it
-    // gives); `from` in UTC, its + written %2B so it stays a +.
-    struct tm u;
-    gmtime_r(&from, &u);
-    char q[128];  // room for any int, so GCC's format-truncation check is satisfied
-    snprintf(q, sizeof q, "datetime=%04d-%02d-%02dT%02d:%02d:00%%2B00:00&to_offset=PT24:00:00", u.tm_year + 1900, u.tm_mon + 1, u.tm_mday,
-             u.tm_hour, u.tm_min);
-    body = "";
-    int status = busGet(String("https://transportapi.com/v3/uk/bus/stop_timetables/") + out.code + ".json?group=false&limit=30&" + q, body, 65536, true);
-    busRequestCounted();
-    if (status != 200) {
-      Serial.printf("bus: NextBuses' timetable for %s: %d\n", out.code, status);
-      error = netFailText("TransportAPI", status, "key");
-      return false;
-    }
-    int added = 0;
-    if (!busAddNextBuses(body.c_str(), busUkTime, out, &added)) return error = capFirst(TF(S_N_FAIL_UNREADABLE, "TransportAPI")), false;
-    Serial.printf("bus: NextBuses' timetable for %s from %s: %d new\n", out.code, q, added);
-    if (added) {
-      out.until = out.dep[out.n - 1].at + 60;
-      return true;
-    }
-    if (day != localDate(now)) break;  // tomorrow has no more either
-    f.tm_mday += 1, f.tm_hour = f.tm_min = f.tm_sec = 0, f.tm_isdst = -1;
-    out.until = mktime(&f);  // tomorrow, from midnight
-  }
-  out.complete = true;
+  b.ok = true;
+  Serial.printf("subway: %s, %d north, %d south\n", subwayStationName(b.station), b.n[0], b.n[1]);
   return true;
 }
 

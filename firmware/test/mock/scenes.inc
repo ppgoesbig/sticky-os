@@ -1,0 +1,114 @@
+static void oldBars(Adafruit_GFX &g, int x, int y, int bars) {
+  for (int i = 0; i < 4; i++) { int h = 5 + i * 5, bx = x + i * 8;
+    if (i < bars) g.fillRect(bx, y + 20 - h, 6, h, INK); else g.drawRect(bx, y + 20 - h, 6, h, INK); }
+  if (!bars) for (int i = 0; i < 2; i++) g.drawLine(x - 2 + i, y + 20, x + 30 + i, y, INK);
+}
+static void oldBolt(Adafruit_GFX &g, int x, int y) { g.fillTriangle(x + 8, y, x, y + 11, x + 6, y + 11, INK); g.fillTriangle(x + 4, y + 20, x + 12, y + 9, x + 6, y + 9, INK); }
+static void oldHass(Adafruit_GFX &g, int cx, int cy, int s, int t) {
+  int r = s / 2, roofY = cy - r * 70 / 100, wallY = cy - r * 10 / 100;
+  thick(g, cx - r, wallY, cx, roofY - r * 20 / 100, t); thick(g, cx, roofY - r * 20 / 100, cx + r, wallY, t);
+  for (int k = 0; k < t; k++) g.drawRect(cx - r * 72 / 100 + k, wallY - k, r * 144 / 100 - 2 * k, r * 100 / 100, INK);
+  g.fillCircle(cx, cy + r * 35 / 100, std::max(3, s / 10), INK);
+}
+static void tile(Adafruit_GFX &g, int cx, int ty, const char *label) {
+  const int TILE = 92; g.drawRoundRect(cx - TILE / 2, ty, TILE, TILE, 22, INK); g.drawRoundRect(cx - TILE / 2 + 1, ty + 1, TILE - 2, TILE - 2, 21, INK);
+  textMid(g, cx, ty + TILE + 30, &FreeSans12pt7b, label);
+}
+static void barRight(Adafruit_GFX &g, int W, bool neu, int bars, int pct, bool usb) {
+  int right = W - 16;
+  if (neu) battery(g, right - 40, 12, pct, usb); else { battery(g, right - 40, 12, pct, false); }
+  right -= 48;
+  char l[8]; snprintf(l, 8, "%d%%", pct); textAt(g, right - textWidth(g, &FreeSansBold12pt7b, l), 29, &FreeSansBold12pt7b, l); right -= textWidth(g, &FreeSansBold12pt7b, l) + 12;
+  if (!neu && usb) { oldBolt(g, right - 12, 11); right -= 26; }
+  if (neu) wifiFan(g, right - 30, 10, bars); else oldBars(g, right - 30, 11, bars);
+}
+static void bar(Adafruit_GFX &g, int W, const char *title, bool clock) {
+  g.drawFastHLine(0, 42, W, INK); g.drawFastHLine(0, 43, W, INK);
+  int x = 16; if (clock) { textAt(g, x, 29, &FreeSansBold12pt7b, "9:41"); x += textWidth(g, &FreeSansBold12pt7b, "9:41") + 14; }
+  textAt(g, x, 29, &FreeSans12pt7b, title);
+  barRight(g, W, true, 4, 72, false);
+}
+
+static SubwayView demoView() {
+  SubwayView v = {};
+  v.station = "Times Sq-42 St";
+  static const char *R[] = {"1", "2", "3", "7", "A", "C", "E", "N", "Q", "R", "W", "S"};
+  for (int i = 0; i < 12; i++) v.routes[i] = R[i];
+  v.routeCount = 12;
+  v.updated = "Updated 9:41";
+  v.dirName[0] = "Northbound"; v.dirName[1] = "Southbound"; v.none = "No trains due";
+  v.foot = "Live from the MTA  \xb7  tap the name to change station";
+  struct { const char *r; bool x; const char *d; const char *m; } N[] = {{"1", false, "Van Cortlandt Park-242 St", "Now"}, {"A", false, "Inwood-207 St", "2 min"}, {"7", true, "Flushing-Main St", "4 min"}, {"Q", false, "96 St", "6 min"}, {"2", false, "Wakefield-241 St", "9 min"}, {"N", false, "Astoria-Ditmars Blvd", "12 min"}};
+  struct { const char *r; bool x; const char *d; const char *m; } S[] = {{"3", false, "New Lots Av", "1 min"}, {"C", false, "Euclid Av", "3 min"}, {"R", false, "Bay Ridge-95 St", "5 min"}, {"1", false, "South Ferry", "7 min"}, {"E", false, "World Trade Center", "8 min"}, {"W", false, "Whitehall St-South Ferry", "11 min"}};
+  for (int i = 0; i < 6; i++) { auto &a = v.rows[0][i]; strcpy(a.route, N[i].r); a.express = N[i].x; strcpy(a.dest, N[i].d); strcpy(a.when, N[i].m);
+    auto &b = v.rows[1][i]; strcpy(b.route, S[i].r); b.express = S[i].x; strcpy(b.dest, S[i].d); strcpy(b.when, S[i].m); }
+  v.n[0] = v.n[1] = 6;
+  return v;
+}
+static void subwayShots() {
+  SubwayView v = demoView();
+  { GFXcanvas1 c(800, 480); c.fillScreen(PAPER); bar(c, 800, "Subway", true);
+    subwayScreen(c, 800, 480, 44, v, &FreeSansBold18pt7b, &FreeSansBold12pt7b, &FreeSans12pt7b, &FreeSansBold18pt7b, &FreeSans9pt7b, &FreeSansBold12pt7b, &FreeSansBold9pt7b);
+    save(c, "subway_land.pbm"); }
+  { GFXcanvas1 c(480, 800); c.fillScreen(PAPER); bar(c, 480, "Subway", true);
+    subwayScreen(c, 480, 800, 44, v, &FreeSansBold18pt7b, &FreeSansBold12pt7b, &FreeSans12pt7b, &FreeSansBold18pt7b, &FreeSans9pt7b, &FreeSansBold12pt7b, &FreeSansBold9pt7b);
+    save(c, "subway_port.pbm"); }
+  { GFXcanvas1 c(420, 200); c.fillScreen(PAPER);
+    tile(c, 105, 46, "Subway"); subwayIcon(c, 105, 46 + 46, 54, 3);
+    tile(c, 315, 46, "Smart home"); smartHome(c, 315, 46 + 46, 54, 3);
+    save(c, "icons.pbm"); }
+}
+int main() {
+  subwayShots();
+  { // status bar: before / after
+    GFXcanvas1 c(800, 330); c.fillScreen(PAPER);
+    textAt(c, 20, 30, &FreeSansBold12pt7b, "Before"); textAt(c, 420, 30, &FreeSansBold12pt7b, "After");
+    const char *rows[] = {"On battery, full signal", "Charging", "Weak signal", "Offline"};
+    int bars[] = {4, 4, 2, 0}; bool usb[] = {false, true, false, false};
+    for (int i = 0; i < 4; i++) {
+      int y = 50 + i * 70;
+      textAt(c, 20, y + 40, &FreeSans9pt7b, rows[i]);
+      GFXcanvas1 a(200, 44), b(200, 44); a.fillScreen(PAPER); b.fillScreen(PAPER);
+      barRight(a, 200, false, bars[i], 72, usb[i]); barRight(b, 200, true, bars[i], 72, usb[i]);
+      c.drawBitmap(200, y, a.getBuffer(), 200, 44, PAPER, INK); c.drawBitmap(580, y, b.getBuffer(), 200, 44, PAPER, INK);
+    }
+    // drawBitmap draws set bits as INK: buffers store PAPER as 1, so invert
+    save(c, "statusbar.pbm");
+  }
+  { // smart home icon
+    GFXcanvas1 c(420, 200); c.fillScreen(PAPER);
+    textMid(c, 105, 26, &FreeSansBold12pt7b, "Before"); textMid(c, 315, 26, &FreeSansBold12pt7b, "After");
+    tile(c, 105, 46, "Smart home"); oldHass(c, 105, 46 + 46, 54, 3);
+    tile(c, 315, 46, "Smart home"); smartHome(c, 315, 46 + 46, 54, 3);
+    save(c, "smarthome.pbm");
+  }
+  { // quick settings, landscape
+    const int W = 800, H = 480; GFXcanvas1 c(W, H); c.fillScreen(PAPER);
+    bar(c, W, "Quick settings", true);
+    textAt(c, 24, 44 + 44, &FreeSansBold18pt7b, "Saturday 6 December, 9:41");
+    textAt(c, 24, 44 + 72, &FreeSans12pt7b, "Battery 72%, on battery, -38 mA");
+    struct T { const char *l, *v; bool on; int icon; } ts[] = {{"Auto-rotate", "On", true, 0}, {"Sound", "Off", false, 1}, {"WiFi", "Home", true, 2}, {"Clean screen", "Full refresh", false, 3}, {"All settings", "Open Settings", false, 4}};
+    int cols = 3, gap = 12, w = (W - 32 - (cols - 1) * gap) / cols, h = 112;
+    for (int i = 0; i < 5; i++) {
+      int x = 16 + (i % cols) * (w + gap), y = 44 + 84 + (i / cols) * (h + gap), ww = w;
+      if (i == 4) ww = W - 16 - x;  // the last one spans the row
+      uint16_t fg = ts[i].on ? PAPER : INK, bg = ts[i].on ? INK : PAPER;
+      if (ts[i].on) c.fillRoundRect(x, y, ww, h, 18, INK); else { c.drawRoundRect(x, y, ww, h, 18, INK); c.drawRoundRect(x + 1, y + 1, ww - 2, h - 2, 17, INK); }
+      int icx = x + 18 + 16, icy = y + 32;
+      switch (ts[i].icon) { case 0: iconRotate(c, icx, icy, 32, fg); break; case 1: iconSound(c, icx, icy, 32, false, fg); break;
+        case 2: iconWifi(c, icx, icy, 32, fg); break; case 3: iconClean(c, icx, icy, 32, fg); break; case 4: iconGear(c, icx, icy, 32, fg, bg); break; }
+      textAt(c, x + 18, y + 78, &FreeSansBold12pt7b, ts[i].l, fg);
+      textAt(c, x + 18, y + 100, &FreeSans9pt7b, ts[i].v, fg);
+    }
+    textMid(c, W / 2, 44 + 84 + 2 * (h + gap) + 30, &FreeSans9pt7b, "OK closes");
+    save(c, "quick.pbm");
+  }
+  SleepFace f = {"9:41", "Saturday 6 December", "Indoors 21.5\xb0" "C, 40%", -1};
+  { GFXcanvas1 c(800, 480); dayFace(c, 800, 480, f, &ClockDigits200, &ClockDigits240, &FreeSansBold18pt7b, &FreeSans18pt7b); save(c, "sleep_land_941.pbm"); }
+  { SleepFace g = f; strcpy(g.time, "21:41"); g.battery = 12;
+    GFXcanvas1 c(800, 480); dayFace(c, 800, 480, g, &ClockDigits200, &ClockDigits240, &FreeSansBold18pt7b, &FreeSans18pt7b); save(c, "sleep_land_2141.pbm"); }
+  { SleepFace g = f; strcpy(g.time, "12:47");
+    GFXcanvas1 c(480, 800); dayFace(c, 480, 800, g, &ClockDigits200, &ClockDigits240, &FreeSansBold18pt7b, &FreeSans12pt7b); save(c, "sleep_port.pbm"); }
+  { GFXcanvas1 c(800, 480); nightSky(c, 800, 480, 20261206); save(c, "night_land.pbm"); }
+  { GFXcanvas1 c(480, 800); nightSky(c, 480, 800, 20261206); save(c, "night_port.pbm"); }
+}

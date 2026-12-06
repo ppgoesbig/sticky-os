@@ -131,7 +131,7 @@ static void appIcon(int a, int cx, int cy, int s) {
     case APP_RECIPES: chefHat(cx, cy, s, t); break;
     case APP_GAMES: gamesFolderIcon(cx, cy, s * 135 / 100); break;  // a folder: four of its games, small
     case APP_BOOKS: booksIcon(cx, cy, s); break;
-    case APP_BUS: busIcon(cx, cy, s, t); break;
+    case APP_SUBWAY: subwayIcon(cx, cy, s, t); break;  // fork (v1.16)
     case APP_HABITS: habitsIcon(cx, cy, s, t); break;
     case APP_HASS: hassIcon(cx, cy, s, t); break;
     case APP_ASK: askIcon(cx, cy, s); break;
@@ -170,7 +170,9 @@ static int appBadge(int a) {
 static int homeTop;    // the first row of icons on screen
 static int homeFocus;  // which of the shown apps has the ring (UP / DOWN / OK)
 
-static bool appShown(int a) { return a == APP_SETTINGS || !(settings.hidden & (1u << a)); }
+// Fork (v1.16): no Clock app: the sleep screen is the clock (fork_sleep.ino). Its number stays,
+// as the sleep screen's app and so the apps after it keep theirs.
+static bool appShown(int a) { return a != APP_CLOCK && (a == APP_SETTINGS || !(settings.hidden & (1u << a))); }
 
 static std::vector<int> homeApps() {
   std::vector<int> out;
@@ -343,8 +345,9 @@ static void homeMove(int move) {
 static void homeTap(int x, int y) {
   HomeLayout L = homeLayout();
   if (y < L.gridTop - 6) {  // the widget: the part tapped opens its app
-    if (TALL) openApp(y < BODY_Y + 106 ? APP_CLOCK : y < BODY_Y + 176 ? APP_WEATHER : APP_CALENDAR);
-    else openApp(x < W / 2 ? APP_CLOCK : y < BODY_Y + 84 ? APP_WEATHER : APP_CALENDAR);
+    // Fork: the time opens the Timer (there's no Clock app now).
+    if (TALL) openApp(y < BODY_Y + 106 ? APP_TIMER : y < BODY_Y + 176 ? APP_WEATHER : APP_CALENDAR);
+    else openApp(x < W / 2 ? APP_TIMER : y < BODY_Y + 84 ? APP_WEATHER : APP_CALENDAR);
     return;
   }
   auto apps = homeApps();
@@ -359,12 +362,14 @@ static void homeTap(int x, int y) {
 
 // ---------------------------------------------------------------- quick settings
 
-enum Quick { Q_ROTATION, Q_SOUND, Q_WIFI, Q_CLEAN, Q_SLEEP, Q_SETTINGS, Q_COUNT };
+// Fork (v1.16): no Sleep now (UP and DOWN held, or the auto sleep, still sleep); an icon on each tile.
+enum Quick { Q_ROTATION, Q_SOUND, Q_WIFI, Q_CLEAN, Q_SETTINGS, Q_COUNT };
 
 static void quickTile(int i, int &x, int &y, int &w, int &h) {
   int cols = TALL ? 2 : 3;
   w = (W - 32 - (cols - 1) * 12) / cols, h = TALL ? 130 : 112;
   x = 16 + (i % cols) * (w + 12), y = BODY_Y + (TALL ? 120 : 84) + (i / cols) * (h + 12);
+  if (i == Q_COUNT - 1) w = W - 16 - x;  // fork: the last tile takes the rest of its row
 }
 
 static void drawQuick() {
@@ -392,7 +397,6 @@ static void drawQuick() {
         value = v.c_str();
         break;
       case Q_CLEAN: label = T(S_Q_CLEAN); value = T(S_Q_FULL_REFRESH); break;
-      case Q_SLEEP: label = T(S_Q_SLEEP); value = T(S_Q_OK_WAKES); break;
       case Q_SETTINGS: label = T(S_Q_ALL_SETTINGS); value = T(S_Q_OPEN_SETTINGS); break;
     }
     int x, y, w, h;
@@ -402,9 +406,19 @@ static void drawQuick() {
       canvas->drawRoundRect(x, y, w, h, 18, INK);
       canvas->drawRoundRect(x + 1, y + 1, w - 2, h - 2, 17, INK);
     }
-    canvas->setTextColor(on ? PAPER : INK);
-    text(x + 18, y + h / 2 - 4, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, label, w - 36).c_str());
-    text(x + 18, y + h / 2 + 26, &FreeSans9pt7b, fitted(&FreeSans9pt7b, value, w - 36).c_str());
+    // Fork: the tile's icon, top left, then its name and state under it.
+    uint16_t fg = on ? PAPER : INK, bg = on ? INK : PAPER;
+    int icx = x + 34, icy = y + (TALL ? 38 : 32), is = 32;
+    switch (i) {
+      case Q_ROTATION: fdraw::iconRotate(*canvas, icx, icy, is, fg); break;
+      case Q_SOUND: fdraw::iconSound(*canvas, icx, icy, is, settings.sound, fg); break;
+      case Q_WIFI: fdraw::iconWifi(*canvas, icx, icy, is, fg); break;
+      case Q_CLEAN: fdraw::iconClean(*canvas, icx, icy, is, fg); break;
+      case Q_SETTINGS: fdraw::iconGear(*canvas, icx, icy, is, fg, bg); break;
+    }
+    canvas->setTextColor(fg);
+    text(x + 18, y + h - 34, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, label, w - 36).c_str());
+    text(x + 18, y + h - 12, &FreeSans9pt7b, fitted(&FreeSans9pt7b, value, w - 36).c_str());
     canvas->setTextColor(INK);
   }
   int x, y, w, h;
@@ -446,7 +460,6 @@ static void quickTap(int x, int y) {
         break;
       case Q_WIFI: reconnectAsk = true; break;
       case Q_CLEAN: render(true); return;
-      case Q_SLEEP: deepSleep(); return;
       case Q_SETTINGS:
         settingsPage = SP_MAIN, listPage = 0;
         openApp(APP_SETTINGS);

@@ -24,10 +24,13 @@ S(S_HABITS_NO_TIME, "Habits needs the date: connect to WiFi once.")
 S(S_SET_SLEEP_FACE, "Sleep screen")  // Settings, Sound and power: what the screen shows while the board sleeps
 S(S_SLEEP_FACE_AS_IT_WAS, "Leave it as it was")
 S(S_SLEEP_FACE_CLOCK, "Clock")
-S(S_SLEEP_FACE_CLOCK_HINT, "The time, date and room temperature")
+S(S_SLEEP_FACE_CLOCK_HINT, "A big clock, the date and room temperature")
 S(S_SET_AMBIENT, "Refresh while asleep")  // Settings: how often the sleeping board redraws its clock
 S(S_AMBIENT_EVERY, "Every %d minutes")
 S(S_AMBIENT_HINT, "Uses a little battery; no WiFi")
+S(S_SLEEP_ROOM, "%s°%s indoors · %.0f%%")  // v1.16 sleep screen: "21.5°C indoors · 40%", 18pt
+S(S_AMBIENT_MINUTE, "Every minute")  // v1.16: Refresh while asleep's choice
+S(S_AMBIENT_NIGHT_HINT, "Night sky from 10 PM to 6 AM, no updates")
 S(S_APP_HASS, "Smart home")  // the Home Assistant app's name: under its icon, the status bar
 S(S_HASS_SETUP_TITLE, "Home Assistant")
 S(S_HASS_SETUP, "Smart home shows and switches your Home Assistant lights, switches and sensors. It needs your Home Assistant's address, a long-lived access token and the entities to show.")
@@ -125,3 +128,19 @@ S(S_VQ_QUEUED, "Saved: it goes in after the note on its way now.")
 S(S_VQ_FULL, "No WiFi, and no room to keep the recording.")
 S(S_VQ_WAITING, "%ld voice note waits for WiFi|%ld voice notes wait for WiFi")  // plural forms: Notes' strip
 S(S_ABOUT_LAST_CRASH, "Last crash")  // About: the task and addresses of the last crash, from the core dump
+S(S_APP_SUBWAY, "Subway")  // v1.16: the NYC subway app's name, in Bus's place: under its icon (12pt, ~180 px), the status bar
+S(S_SUB_NORTH, "Northbound")  // a heading over one direction's trains, bold 12pt, ~330 px
+S(S_SUB_SOUTH, "Southbound")
+S(S_SUB_NOW, "Now")  // a train under a minute away, bold 18pt
+S(S_SUB_MIN, "%ld min")  // minutes until a train, bold 18pt
+S(S_SUB_NONE, "No trains due")  // a direction with none in the feed, 12pt
+S(S_SUB_GETTING, "Getting the trains...")  // bold 12pt, before the first reply
+S(S_SUB_CANT, "Can't get the trains")  // bold 12pt
+S(S_SUB_FOOT, "Live from the MTA. Tap the name to change station")  // 9pt, along the bottom
+S(S_SUB_FOOT_TWO, "Swipe up or down: your other station. Tap the name to change it")  // 9pt, with two stations
+S(S_SUB_PICK_TITLE, "Pick your station")  // bold 18pt
+S(S_SUB_PICK, "Subway shows the next trains at your station, both ways, from the MTA's live feeds. Tap here and type its name.")  // the card with no station
+S(S_SUB_FIND, "Find a station")  // the keyboard's label
+S(S_SUB_FIND_HINT, "Its name, like Bedford Av")  // the empty field
+S(S_SUB_FOUND_NONE, "No station by that name. Tap to try again")  // 12pt
+S(S_SUB_SEARCH_AGAIN, "Search again")  // a button under the results, bold 12pt
