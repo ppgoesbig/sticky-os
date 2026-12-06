@@ -1145,7 +1145,11 @@ static const char *const RESET_ERASES[] = {"sticky", "nimble_bond", "sticky_ota"
 static bool wifiLockForSetup() { return netLockWifi(2000); }
 static void wifiUnlockForSetup() { netUnlockWifi(); }
 
+static void powerTick();  // fork_power.ino
+
 void setup() {
+  // Fork (v1.16): a wake by the timer only redraws the sleep screen's clock: 80 MHz is plenty.
+  if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) setCpuFrequencyMhz(80);
   powerLatch();
   chargerEnable();
   // A setup app request line must fit while the loop waits on a refresh (provserial.h).
@@ -1188,6 +1192,8 @@ void setup() {
   if (cfg::wifiNetworks().empty() && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_UNDEFINED) screen = SCREEN_WELCOME;
   if (sensorBus) motionBegin();
   setRotation(wantedRotation());
+  // Fork (v1.16): the clock's minute, as early as it can be: no files, apps or radio started.
+  if (ambient && !setupMode) ambientWake();  // doesn't return
   // The boot screen, the right way up, after a start from off or a restart:
   // a full refresh, so the screen that follows can be a quick partial one.
   bool bootShown = screenOk && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_UNDEFINED;
@@ -1204,7 +1210,6 @@ void setup() {
   busBegin();
   hassBoard = (HassBoard *)heap_caps_calloc(1, sizeof(HassBoard), MALLOC_CAP_SPIRAM);  // fork: Smart home
   photoStoreBegin(NW, NH - BAR_H, NH, NW - BAR_H, NW, NH);  // the Photos app's area, landscape and portrait; full screen
-  if (ambient && !setupMode) ambientWake();  // fork: the clock redrawn, and back to sleep (doesn't return)
   batteryLog('b');  // fork: Settings > Battery
   netBegin();  // before the network task: what both tasks read is loaded once, here
   if (cfg::reverted()) prefs.putBool("revnote", true);  // shown until it's dismissed, across restarts
@@ -1343,6 +1348,7 @@ void loop() {
   bool ok = digitalRead(PIN_BTN_OK) == LOW, up = digitalRead(PIN_BTN_UP) == LOW,
        down = digitalRead(PIN_BTN_DOWN) == LOW;
   if (ok || up || down) lastActivity = millis();
+  powerTick();  // fork (v1.16): the CPU's speed, WiFi's power save, the panel's high voltage (fork_power.ino)
   if (!up && millis() - upAt > 60) upDown = false;  // a release the interrupt took for bounce
   if (!down && millis() - downAt > 60) downDown = false;
   if (!ok && millis() - okAt > 60) okDown = false;

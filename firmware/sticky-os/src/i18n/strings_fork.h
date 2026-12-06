@@ -24,10 +24,13 @@ S(S_HABITS_NO_TIME, "Habits needs the date: connect to WiFi once.")
 S(S_SET_SLEEP_FACE, "Sleep screen")  // Settings, Sound and power: what the screen shows while the board sleeps
 S(S_SLEEP_FACE_AS_IT_WAS, "Leave it as it was")
 S(S_SLEEP_FACE_CLOCK, "Clock")
-S(S_SLEEP_FACE_CLOCK_HINT, "The time, date and room temperature")
+S(S_SLEEP_FACE_CLOCK_HINT, "A big clock, the date and room temperature")
 S(S_SET_AMBIENT, "Refresh while asleep")  // Settings: how often the sleeping board redraws its clock
 S(S_AMBIENT_EVERY, "Every %d minutes")
 S(S_AMBIENT_HINT, "Uses a little battery; no WiFi")
+S(S_SLEEP_ROOM, "%s°%s indoors · %.0f%%")  // v1.16 sleep screen: "21.5°C indoors · 40%", 18pt
+S(S_AMBIENT_MINUTE, "Every minute")  // v1.16: Refresh while asleep's choice
+S(S_AMBIENT_NIGHT_HINT, "Night sky from 10 PM to 6 AM, no updates")
 S(S_APP_HASS, "Smart home")  // the Home Assistant app's name: under its icon, the status bar
 S(S_HASS_SETUP_TITLE, "Home Assistant")
 S(S_HASS_SETUP, "Smart home shows and switches your Home Assistant lights, switches and sensors. It needs your Home Assistant's address, a long-lived access token and the entities to show.")

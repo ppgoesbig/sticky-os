@@ -26,11 +26,15 @@ static void drawUpdating() {
 }
 
 // Draws the current app. Photos use the four-grey refresh; the rest are black and white.
+static bool sleepFaceOn();               // fork_sleep.ino
+static void sleepFaceRender(bool full);
+
 static void render(bool full) {
   keyboardShown = redrawDue = false;  // drawing the keyboard sets the first again
   canvas->fillScreen(PAPER);
   canvas->setTextColor(INK);
   canvas->setTextSize(1);
+  if (sleepFaceOn() && !setupMode && !updScreen) return sleepFaceRender(full);  // fork (v1.16): the sleep screen, no status bar
   bool fs = fullScreenOn();
   if (!fs) drawBar();
   if (updScreen) {

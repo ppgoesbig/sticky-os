@@ -120,11 +120,6 @@ static void hassNetTick() {
   fetchDone[APP_HASS] = true;
 }
 
-// The icon: a house with a small dot of light in it.
-static void hassIcon(int cx, int cy, int s, int t) {
-  int r = s / 2, roofY = cy - r * 70 / 100, wallY = cy - r * 10 / 100;
-  thickLine(cx - r, wallY, cx, roofY - r * 20 / 100, t);
-  thickLine(cx, roofY - r * 20 / 100, cx + r, wallY, t);
-  for (int k = 0; k < t; k++) canvas->drawRect(cx - r * 72 / 100 + k, wallY - k, r * 144 / 100 - 2 * k, r * 100 / 100, INK);
-  canvas->fillCircle(cx, cy + r * 35 / 100, max(3, s / 10), INK);
+static void hassIcon(int cx, int cy, int s, int t) {  // fork (v1.16): a house with a WiFi fan in it (fork_draw.h)
+  fdraw::smartHome(*canvas, cx, cy, s, t);
 }
