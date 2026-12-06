@@ -4,6 +4,8 @@
 #pragma once
 #include <Adafruit_GFX.h>
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
 namespace fdraw {
 
@@ -93,11 +95,10 @@ static void smartHome(Adafruit_GFX &g, int cx, int cy, int s, int t) {
   // Inside: inset by t (the roof's slope is 45 degrees or so: the apex moves down t * 1.4).
   float slope = (float)(eaveY - apexY) / halfW;
   int inApex = apexY + (int)(t * sqrtf(1 + slope * slope) + 0.5f);
-  int ix0 = ox0 + t, ix1 = ox1 - t, inEave = eaveY + (int)(t / slope * 0) ;
+  int ix0 = ox0 + t, ix1 = ox1 - t;
   int inEaveY = inApex + (int)((ix1 - cx) * slope);
   g.fillTriangle(cx, inApex, ix0, inEaveY, ix1, inEaveY, PAPER);
   g.fillRect(ix0, inEaveY - 1, ix1 - ix0 + 1, baseY - t - inEaveY + 2, PAPER);
-  (void)inEave;
   // The fan, its point low in the house.
   int R = (int)(r * 0.62f);
   wifiFanAt(g, cx, baseY - t - (int)(r * 0.16f), R, INK);
@@ -281,6 +282,135 @@ static void dayFace(Adafruit_GFX &g, int w, int h, const SleepFace &f, const GFX
   if (f.battery >= 0) {  // low: a small battery, bottom right
     battery(g, w - 64, h - 36, f.battery, false);
   }
+}
+
+
+// ------------------------------------------------------------ the Subway app
+
+// A line's bullet: a filled circle with its letter in white (a diamond for
+// an express: 6X, 7X), a rounded box for SIR. Centred on cx, cy, radius r.
+static void routeBullet(Adafruit_GFX &g, int cx, int cy, int r, const char *label, bool express, const GFXfont *f) {
+  size_t n = strlen(label);
+  if (express) {
+    g.fillTriangle(cx - r - 2, cy, cx, cy - r - 2, cx + r + 2, cy, INK);
+    g.fillTriangle(cx - r - 2, cy, cx, cy + r + 2, cx + r + 2, cy, INK);
+  } else if (n > 1) {
+    int w = textWidth(g, f, label) + r;
+    g.fillRoundRect(cx - w / 2, cy - r, w, 2 * r, r * 2 / 3, INK);
+  } else {
+    g.fillCircle(cx, cy, r, INK);
+  }
+  int16_t x1, y1;
+  uint16_t w, h;
+  g.setFont(f);
+  g.getTextBounds(label, 0, 0, &x1, &y1, &w, &h);
+  g.setFont(nullptr);
+  textAt(g, cx - (int)w / 2 - x1, cy - y1 - (int)h / 2, f, label, PAPER);
+}
+
+// What the Subway screen shows, ready to draw (subwayapp.ino fills it).
+struct SubwayRow {
+  char route[4];
+  bool express;
+  char dest[40];
+  char when[12];  // "4 min", "Now"
+};
+struct SubwayView {
+  const char *station;          // "Bedford Av"
+  const char *routes[16];       // its lines' labels, for the bullets under its name
+  int routeCount;
+  const char *updated;          // "Updated 9:41", or why it failed
+  const char *dirName[2];       // "Northbound", "Southbound"
+  const char *none;             // a direction with no trains: "No trains due"
+  const char *foot;             // the hint along the bottom
+  const char *centre;           // nothing to show yet: this in the middle ("Getting trains...")
+  int n[2];
+  SubwayRow rows[2][8];
+};
+
+// The rows of one direction, from y down to bottom; a line under each but the last.
+static void subwayColumn(Adafruit_GFX &g, int x, int y, int w, int bottom, const SubwayView &v, int dir,
+                         const GFXfont *head, const GFXfont *dest, const GFXfont *mins, const GFXfont *bullet) {
+  textAt(g, x, y + 22, head, v.dirName[dir]);
+  g.fillRect(x, y + 32, w, 2, INK);
+  const int rowH = 52;
+  int top = y + 36;
+  if (!v.n[dir]) {
+    textAt(g, x, top + 40, dest, v.none);
+    return;
+  }
+  int rows = std::min(v.n[dir], (bottom - top) / rowH);
+  for (int r = 0; r < rows; r++) {
+    const SubwayRow &row = v.rows[dir][r];
+    int cy = top + r * rowH + rowH / 2;
+    routeBullet(g, x + 20, cy, 18, row.route, row.express, bullet);
+    int mw = textWidth(g, mins, row.when);
+    textAt(g, x + w - mw, cy + 10, mins, row.when);
+    // The destination, cut to fit before the minutes.
+    char d[40];
+    snprintf(d, sizeof d, "%s", row.dest);
+    int room = w - 52 - mw - 12;
+    bool cut = false;
+    while (d[0] && textWidth(g, dest, d) > room) {
+      size_t l = strlen(d);
+      while (l > 0 && (d[l - 1] & 0xC0) == 0x80) l--;  // a whole UTF-8 character
+      d[l - 1] = 0;
+      cut = true;
+    }
+    if (cut) {  // at a word's end, not in a number: "Van Cortlandt Park", not "...Park-24"
+      char *b = strrchr(d, ' '), *hy = strrchr(d, '-');
+      if (hy > b) b = hy;
+      if (b && b - d > (long)strlen(d) / 2) *b = 0;
+    }
+    textAt(g, x + 52, cy + 8, dest, d);
+    if (r < rows - 1) g.drawFastHLine(x, top + (r + 1) * rowH, w, INK);
+  }
+}
+
+// The Subway screen below the status bar (top: its first row).
+static void subwayScreen(Adafruit_GFX &g, int w, int h, int top, const SubwayView &v, const GFXfont *name, const GFXfont *head,
+                         const GFXfont *dest, const GFXfont *mins, const GFXfont *small, const GFXfont *bullet, const GFXfont *bulletSmall) {
+  textAt(g, 16, top + 38, name, v.station);
+  int bx = 16 + 13;
+  for (int i = 0; i < v.routeCount; i++) {
+    bool wide = strlen(v.routes[i]) > 1;
+    if (wide) bx += 8;
+    routeBullet(g, bx, top + 66, 13, v.routes[i], false, bulletSmall);
+    bx += wide ? 46 : 32;
+  }
+  int uw = textWidth(g, small, v.updated);
+  textAt(g, w - 16 - uw, top + 30, small, v.updated);
+  g.fillRect(16, top + 88, w - 32, 2, INK);
+  int body = top + 98, foot = h - 34;
+  if (v.foot && v.foot[0]) textAt(g, 16, h - 12, small, v.foot);
+  if (v.centre) {
+    textMid(g, w / 2, (body + foot) / 2, head, v.centre);
+    return;
+  }
+  if (w > h) {  // sideways: the two ways side by side
+    int cw = (w - 32 - 24) / 2;
+    subwayColumn(g, 16, body, cw, foot, v, 0, head, dest, mins, bullet);
+    subwayColumn(g, 16 + cw + 24, body, cw, foot, v, 1, head, dest, mins, bullet);
+  } else {      // upright: one over the other
+    int half = (foot - body) / 2;
+    subwayColumn(g, 16, body, w - 32, body + half - 8, v, 0, head, dest, mins, bullet);
+    subwayColumn(g, 16, body + half, w - 32, foot, v, 1, head, dest, mins, bullet);
+  }
+}
+
+// The app's icon: a train from the front, its windows, lights and the rails' ends.
+static void subwayIcon(Adafruit_GFX &g, int cx, int cy, int s, int t) {
+  int w = s * 64 / 100, h = s * 76 / 100, x = cx - w / 2, y = cy - h / 2 - s / 16;
+  g.fillRoundRect(x, y, w, h, s / 6, INK);
+  g.fillRoundRect(x + t, y + t, w - 2 * t, h - 2 * t, s / 6 - t, PAPER);
+  int wy = y + t + s / 12, ww = (w - 2 * t - s / 8 - s / 14) / 2, wh = h * 30 / 100;
+  g.fillRoundRect(x + t + s / 16, wy, ww, wh, 3, INK);           // the windows
+  g.fillRoundRect(x + w - t - s / 16 - ww, wy, ww, wh, 3, INK);
+  int ly = y + h - t - s / 7;
+  g.fillCircle(x + t + s / 9, ly, std::max(2, s / 16), INK);       // the lights
+  g.fillCircle(x + w - t - s / 9 - 1, ly, std::max(2, s / 16), INK);
+  thick(g, x + w / 4, y + h, x + w / 4 - s / 9, y + h + s / 8, t, INK);  // the rails
+  thick(g, x + w * 3 / 4, y + h, x + w * 3 / 4 + s / 9, y + h + s / 8, t, INK);
 }
 
 }  // namespace fdraw

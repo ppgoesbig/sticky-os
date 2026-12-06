@@ -267,16 +267,16 @@ static Readings now;
 // "app <n>" uses them): a new app takes the next number, and APP_ORDER says
 // where it goes on the home screen.
 enum App { APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS, APP_CLAUDE, APP_SETTINGS, APP_ABOUT,
-           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_BUS, APP_HABITS, APP_HASS, APP_ASK, APP_COUNT };  // fork: Habits (habits.ino), Smart home (homeapp.ino), Ask (ask.ino)
+           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_SUBWAY, APP_HABITS, APP_HASS, APP_ASK, APP_COUNT };  // fork: Habits (habits.ino), Smart home (homeapp.ino), Ask (ask.ino); v1.16: Subway in Bus's place (subwayapp.ino)
 // English, for the log; the screens use appName().
 static const char *const APP_NAMES[] = {"Clock", "Weather", "Calendar", "Notes", "Timer", "Photos", "Claude", "Settings", "About",
-                                        "Quote", "Recipes", "Games", "Books", "Bus", "Habits", "Smart home", "Ask"};
+                                        "Quote", "Recipes", "Games", "Books", "Subway", "Habits", "Smart home", "Ask"};
 static const StrId APP_LABELS[] = {S_APP_CLOCK, S_APP_WEATHER, S_APP_CALENDAR, S_APP_NOTES, S_APP_TIMER, S_APP_PHOTOS,
                                    S_APP_CLAUDE, S_APP_SETTINGS, S_APP_ABOUT, S_APP_QUOTE, S_APP_RECIPES, S_APP_GAMES, S_APP_BOOKS,
-                                   S_APP_BUS, S_APP_HABITS, S_APP_HASS, S_APP_ASK};
+                                   S_APP_SUBWAY, S_APP_HABITS, S_APP_HASS, S_APP_ASK};
 #define appName(a) T(APP_LABELS[a])  // a macro: Arduino puts its prototypes above the first function
 static const int APP_ORDER[APP_COUNT] = {APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_ASK, APP_HABITS, APP_TIMER, APP_PHOTOS,
-                                         APP_BOOKS, APP_BUS, APP_HASS, APP_QUOTE, APP_RECIPES, APP_GAMES, APP_CLAUDE, APP_SETTINGS, APP_ABOUT};
+                                         APP_BOOKS, APP_SUBWAY, APP_HASS, APP_QUOTE, APP_RECIPES, APP_GAMES, APP_CLAUDE, APP_SETTINGS, APP_ABOUT};
 
 // What fills the screen: the home screen, an app, the quick settings over
 // either, or the welcome screen of a board with no WiFi saved.
@@ -401,8 +401,8 @@ static int recipeMode = RM_LIST;  // Recipes: the saved list, one open, or the k
 static long hourlyDate;           // Weather: the day whose hours are open (20261114); 0: the app's own screen
 static struct { int16_t x, y, w, h; long date; } weatherDayHit[6];  // where Weather drew each day, for taps
 static int weatherDayHits;
-static int busPage;               // Bus: 0 the live times; 1 on the timetable's later ones (busapp.ino)
-static int busLastPage = -1;      // Bus: the last page there is, as last drawn; -1: not known yet
+enum SubwayMode { SUB_VIEW, SUB_TYPING, SUB_RESULTS };
+static int subwayMode = SUB_VIEW;  // fork (v1.16), Subway: the trains, the keyboard to find a station, or what it found
 static bool habitsTyping;         // fork, Habits: the keyboard is up for a new habit's name (habits.ino)
 static int habitDeleteArmed = -1; // fork, Habits: the habit whose name was tapped once
 static bool askTyping;            // fork, Ask (ask.ino): the keyboard is up for a question
@@ -891,17 +891,12 @@ static void settingsLoad() {
   if (settings.upApp >= APP_COUNT) settings.upApp = -1;
   if (settings.downApp >= APP_COUNT) settings.downApp = -1;
   settings.hidden = prefs.getUInt("hidden", 0) & ~(1u << APP_SETTINGS);
-  // Bus is for the UK, so it starts hidden, until a stop is set: the first
-  // start after that shows it once (Settings can hide it again).
-  if (!prefs.getBool("bus_def", false)) {
-    if (!busConfigured()) settings.hidden |= 1u << APP_BUS;
+  // Fork (v1.16): Subway takes Bus's place (and number). Bus started hidden
+  // (it was for the UK): shown once now, for a station to be picked.
+  if (!prefs.getBool("sub_shown", false)) {
+    settings.hidden &= ~(1u << APP_SUBWAY);
     prefs.putUInt("hidden", settings.hidden);
-    prefs.putBool("bus_def", true);
-  }
-  if (busConfigured() && !prefs.getBool("bus_shown", false)) {
-    settings.hidden &= ~(1u << APP_BUS);
-    prefs.putUInt("hidden", settings.hidden);
-    prefs.putBool("bus_shown", true);
+    prefs.putBool("sub_shown", true);
   }
   settings.gamesHidden = prefs.getUInt("ghidden", 0);
   // Fork: Tutor (Romanian 7th-grade geometry lessons) starts hidden, once;

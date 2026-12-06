@@ -131,7 +131,7 @@ static void appIcon(int a, int cx, int cy, int s) {
     case APP_RECIPES: chefHat(cx, cy, s, t); break;
     case APP_GAMES: gamesFolderIcon(cx, cy, s * 135 / 100); break;  // a folder: four of its games, small
     case APP_BOOKS: booksIcon(cx, cy, s); break;
-    case APP_BUS: busIcon(cx, cy, s, t); break;
+    case APP_SUBWAY: subwayIcon(cx, cy, s, t); break;  // fork (v1.16)
     case APP_HABITS: habitsIcon(cx, cy, s, t); break;
     case APP_HASS: hassIcon(cx, cy, s, t); break;
     case APP_ASK: askIcon(cx, cy, s); break;

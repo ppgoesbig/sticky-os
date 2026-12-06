@@ -9,7 +9,7 @@ static uint32_t photoAt;  // millis() when the photo on screen went up
 // Asks the network task to fetch for an app now. It also fetches on its own schedule.
 static void fetchFor(int which, bool force) {
   bool have = which == APP_WEATHER ? weather.ok : which == APP_CLAUDE ? claude.ok : which == APP_CALENDAR ? calendarOk
-            : which == APP_BUS ? busFresh() : which == APP_HASS ? hassBoard && hassBoard->ok : true;
+            : which == APP_SUBWAY ? subwayFresh() : which == APP_HASS ? hassBoard && hassBoard->ok : true;
   if (force || !have) fetchAsk[which] = true;
 }
 
@@ -270,7 +270,7 @@ static void netTask(void *) {
         fetchDone[which] = true;
       }
       serviceWifiAsks();
-      if (netUp()) busNetTick();  // only while Bus is on screen, or asked (busapp.ino)
+      if (netUp()) subwayNetTick();  // fork (v1.16): only while Subway is on screen, or asked (subwayapp.ino)
       serviceWifiAsks();
       if (netUp()) hassNetTick();  // fork: Smart home, the same way (homeapp.ino)
     }
@@ -404,7 +404,8 @@ static void notesPoll() {
   if (kind == JOB_DICTATE) {
     bool habitTyping = screen == SCREEN_APP && app == APP_HABITS && habitsTyping;  // fork
     bool askKb = screen == SCREEN_APP && app == APP_ASK && askTyping;  // fork
-    if (!notesTyping && !recipeTyping && !gameTyping && !habitTyping && !askKb) return;  // the keyboard has gone: the words aren't wanted
+    bool subwayKb = screen == SCREEN_APP && app == APP_SUBWAY && subwayMode == SUB_TYPING;  // fork (v1.16)
+    if (!notesTyping && !recipeTyping && !gameTyping && !habitTyping && !askKb && !subwayKb) return;  // the keyboard has gone: the words aren't wanted
     if (say.length()) noteKb.note = say;
     else {
       if (noteKb.text.length() && !noteKb.text.endsWith(" ")) noteKb.text += " ";
@@ -473,7 +474,7 @@ static void openApp(int next) {
   if (app == APP_QUOTE) quoteReset();  // it opens on the day's quote
   if (app == APP_GAMES) gamesOpenApp();  // it opens on its launcher (a game left half-played waits there)
   if (app == APP_BOOKS) booksOpenApp();  // the book left open, else the library
-  if (app == APP_BUS) busPage = 0;       // it opens on the live times
+  if (app == APP_SUBWAY) subwayMode = SUB_VIEW;  // fork: it opens on the trains
   habitsTyping = false, habitDeleteArmed = -1;
   Serial.printf("app: %s\n", APP_NAMES[app]);
   fetchFor(app, false);  // nothing to show yet: ask for it; the screen redraws when it arrives
@@ -499,7 +500,7 @@ static void swipe(int x0, int y0, int dx, int dy) {
   if (app == APP_BOOKS && booksSwipe(x0, y0, dx, dy)) return;  // pages and lists
   if (vertical && dy < 0 && y0 > H - 70) return goHome();
   if (app == APP_CALENDAR && calendarSwipe(dx, dy)) return;  // up / down: the agenda's pages
-  if (app == APP_BUS && busSwipe(dx, dy)) return;            // up / down: later and earlier buses
+  if (app == APP_SUBWAY && subwaySwipe(dx, dy)) return;      // fork: up / down, the other station
   if (app == APP_WEATHER && hourlyDate) return hourlySwipe(dx, dy);  // a day's hours: sideways the next day
   if (app == APP_RECIPES && recipesSwipe(dx, dy)) return;
   if (app == APP_NOTES && notesTyping) return;            // typing: a sloppy tap mustn't change app
@@ -540,7 +541,7 @@ static void dismissRevertNotice() {
 static void okPress() {
   bool inApp = screen == SCREEN_APP;
   bool typing = inApp && ((app == APP_NOTES && notesTyping) || (app == APP_SETTINGS && (wifiTyping || wifiJoining)) ||
-                          (app == APP_HABITS && habitsTyping) || (app == APP_ASK && askTyping) ||
+                          (app == APP_HABITS && habitsTyping) || (app == APP_ASK && askTyping) || (app == APP_SUBWAY && subwayMode != SUB_VIEW) ||
                           (app == APP_RECIPES && recipeMode == RM_TYPING) || (app == APP_GAMES && gamesTyping()));
   bool waiting = inApp && notesPending() && (app == APP_NOTES || app == APP_ASK || app == APP_RECIPES || app == APP_GAMES);
   if (settings.okMode != OK_SLEEP_ASK || setupMode || revertNotice || screen == SCREEN_WELCOME || typing || waiting) return action();
@@ -612,7 +613,7 @@ static void action() {  // OK, or a tap in the middle of the screen
   if (app == APP_BOOKS) return booksOk();
   if (app == APP_HABITS) return habitsOk();
   if (app == APP_ASK) return askOk();  // fork
-  if (app == APP_BUS) busPage = 0;  // OK: back to now, and fetch
+  if (app == APP_SUBWAY) return subwayOk();  // fork: fetch now, or the keyboard's Done
   readSensors();
   fetchFor(app, true);
   if (app == APP_ABOUT) dumpAbout();
@@ -667,7 +668,7 @@ static void tap(int x, int y) {
   if (app == APP_WEATHER && hourlyDate) return hourlyTap(x, y);
   if (app == APP_WEATHER && weatherTap(x, y)) return;  // a day: its hours
   if (app == APP_QUOTE) return quoteTap(x, y);
-  if (app == APP_BUS) return busTap(x, y);
+  if (app == APP_SUBWAY) return subwayTap(x, y);
   if (app == APP_HABITS) return habitsTap(x, y);
   if (app == APP_HASS) return hassTap(x, y);
   if (app == APP_ASK) return askTap(x, y);  // fork
@@ -703,7 +704,7 @@ static void setDemo(bool on) {
   notesDemo(on);
   recipesDemo(on);
   gamesDemo(on);
-  busDemo(on);
+  subwayDemo(on);
   if (!on) crossplayDemoEnded();
   if (recipeMode == RM_OPEN) recipeMode = RM_LIST;
   quoteReset();
@@ -1024,9 +1025,9 @@ static void devCommands() {
       dumpAbout();
     } else if (line == "gauge") {  // the battery gauge's registers as read, and the scale chosen
       gaugeDump();
-    } else if (line == "bus" || line.startsWith("bus ")) {  // the Bus app's stops and what each last got (busapp.ino)
-      busCommand(line.substring(3));
-    } else if (line.startsWith("fetch ")) {  // fetch now for that app (1 Weather, 2 Calendar, 6 Claude, 13 Bus), as OK in it does
+    } else if (line == "subway" || line.startsWith("subway ")) {  // fork: the Subway app's stations and trains (subwayapp.ino)
+      subwayCommand(line.substring(6));
+    } else if (line.startsWith("fetch ")) {  // fetch now for that app (1 Weather, 2 Calendar, 6 Claude, 13 Subway), as OK in it does
       fetchFor(constrain(line.substring(6).toInt(), 0, APP_COUNT - 1), true);
     } else if (line == "wifi scan") {  // Settings -> WiFi -> Add network: the network task scans
       screen = SCREEN_APP, app = APP_SETTINGS;
@@ -1207,7 +1208,7 @@ void setup() {
   gamesUiBegin();
   booksBegin();
   hourlyCache = (HourlyDay *)heap_caps_calloc(HOURLY_DAYS, sizeof(HourlyDay), MALLOC_CAP_SPIRAM);
-  busBegin();
+  subwayBegin();
   hassBoard = (HassBoard *)heap_caps_calloc(1, sizeof(HassBoard), MALLOC_CAP_SPIRAM);  // fork: Smart home
   photoStoreBegin(NW, NH - BAR_H, NH, NW - BAR_H, NW, NH);  // the Photos app's area, landscape and portrait; full screen
   batteryLog('b');  // fork: Settings > Battery
