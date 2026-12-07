@@ -1142,9 +1142,12 @@ static void drawBar() {
   int edge = right - 30;
   wifiIcon(right - 30, 11, netBars());
   right -= 42;
-  edge = right - 14;
-  bluetoothIcon(right - 14, 10, setupMode);  // Bluetooth is on in setup mode only
-  right -= 26;
+  // Fork (v1.17): Bluetooth only while something is connected to it (setup mode), not crossed out the rest of the time.
+  if (setupMode && setupState != PROV_ADVERTISING) {
+    edge = right - 14;
+    bluetoothIcon(right - 14, 10, true);
+    right -= 26;
+  }
   // Fork: no card icon (upstream shows one while a microSD card is in).
   if (sleepingNow) {
     edge = right - 20;
