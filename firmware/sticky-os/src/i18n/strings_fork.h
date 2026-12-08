@@ -72,7 +72,6 @@ S(S_ASK_CLEAR_SURE, "Tap again to delete all chats")
 S(S_ASK_CANT_OPEN, "Couldn't open that chat.")
 S(S_ASK_TURN_N, "%d of %d")  // Ask: which question of the chat is on screen, 12pt
 S(S_NOTE_FEATURE, "Feature request")  // Notes: what the open item is, bold 12pt
-S(S_NOTE_MAKE_FEATURE, "Feature")  // Notes: a button (a quarter of the width): the note becomes a feature request
 S(S_N_NOTES_SAVED_FEATURE, " Saved it as a feature request.")  // follows S_N_NOTES_NO_KEY and the like (mind the space in front)
 S(S_NOTE_SELECT_HINT, "Tap items to select them")  // Notes, Select mode: the bottom line before any is picked
 S(S_NOTE_N_SELECTED, "%ld selected|%ld selected")  // plural forms: how many are picked
@@ -81,6 +80,29 @@ S(S_NOTE_SEL_NONE, "None")  // the same button once all are picked
 S(S_NOTE_DELETE_N, "Delete %d")  // a button: deletes the picked items
 S(S_NOTE_DELETE_N_SURE, "Delete %d?")  // the same button, armed: tap again
 S(S_NOTE_N_DELETED, "Deleted %ld item.|Deleted %ld items.")  // plural forms: the bottom line after
+S(S_N_NOTES_ADDED_SHOP, " Added it to shopping.")  // follows S_N_NOTES_NO_KEY and the like (mind the space in front)
+S(S_NOTE_SHOP, "Shopping")  // Notes: what the open item is, bold 12pt
+S(S_NOTE_SHOP_DONE, "Shopping, bought")
+S(S_NOTE_MEASURE, "Measurement")
+S(S_NOTE_CHIP_ALL, "All")  // Notes: the filter buttons over the list, bold 12pt: every kind
+S(S_NOTE_CHIP_TASK, "To do")  // only tasks
+S(S_NOTE_CHIP_SHOP, "Shopping")
+S(S_NOTE_CHIP_NOTE, "Notes")
+S(S_NOTE_CHIP_MEASURE, "Measurements")
+S(S_NOTE_CHIP_FEATURE, "Features")  // feature requests
+S(S_NOTE_CHIP_SHOP_S, "Shop")  // the same, short, when the full ones don't fit (portrait)
+S(S_NOTE_CHIP_MEASURE_S, "Sizes")
+S(S_NOTE_CHIP_FEATURE_S, "Ideas")
+S(S_NOTE_CHANGE_TYPE, "Change type")  // a button (a quarter of the width): Task, Shopping, Note, Measurement, Feature request in turn
+S(S_NOTE_ADD_SUB, "Add subnote")  // a button (a quarter of the width): types a subnote under this note
+S(S_NOTE_SUB_TYPE, "Add a subnote")  // above the keyboard, bold 12pt
+S(S_NOTE_SUB_HINT, "Goes under this note")  // the empty field
+S(S_NOTE_GROUP, "Group")  // Select mode: a button: the picked items go under a new note
+S(S_NOTE_GROUP_TYPE, "Name the group")  // above the keyboard, bold 12pt
+S(S_NOTE_GROUP_HINT, "Shopping list, for example")  // the empty field
+S(S_NOTE_IN, "In: %s")  // a subnote, open: the note it's under, 12pt
+S(S_NOTE_N_SUBS, "%ld subnote|%ld subnotes")  // plural forms: on a note's row and over its subnotes
+S(S_NOTE_DELETE_ALL_N, "Delete all %d?")  // the Delete button, armed, on a note with subnotes: it and they
 S(S_SET_BATTERY, "Battery")  // Settings, Sound and power: the battery's page, its graph and numbers
 S(S_BATT_LINK, "%d%%, its history")  // under Battery on the main page
 S(S_BATT_LINK_USB, "%d%%, on USB power")

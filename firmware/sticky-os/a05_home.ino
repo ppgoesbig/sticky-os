@@ -15,7 +15,7 @@ static void sleepHardware();
 
 static int openTasks() {
   int n = 0;
-  for (auto &it : notesItems()) n += it.task && !it.done;
+  for (auto &it : notesItems()) n += it.kind == NK_TASK && !it.done;  // fork: not shopping
   return n;
 }
 

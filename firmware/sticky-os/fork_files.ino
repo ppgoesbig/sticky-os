@@ -211,14 +211,26 @@ static void filesNotes(bool features) {
     for (const NoteItem &i : items)
       if (i.feature) out.print("- " + i.text + when(i.added) + "\n");
   } else {
-    out.print("# Tasks\n\n");
-    for (const NoteItem &i : items)
-      if (i.task && !i.done) out.print("- [ ] " + i.text + when(i.added) + "\n");
-    for (const NoteItem &i : items)
-      if (i.task && i.done) out.print("- [x] " + i.text + when(i.added) + "\n");
-    out.print("\n# Notes\n\n");
-    for (const NoteItem &i : items)
-      if (!i.task && !i.feature) out.print("- " + i.text + when(i.added) + "\n");
+    // By kind, as the list sorts them (open before done); a note's subnotes
+    // indented under it, whatever their kind.
+    static const char *heads[NK_KINDS] = {"Tasks", "Shopping", "Notes", "Measurements", "Feature requests"};
+    auto line = [&](const NoteItem &i, const char *indent) {
+      out.print(String(indent) + "- " + (i.task ? (i.done ? "[x] " : "[ ] ") : "") + i.text + when(i.added) + "\n");
+    };
+    bool first = true;
+    for (int kind = 0; kind < NK_KINDS; kind++) {
+      bool head = false;
+      for (int done = 0; done < 2; done++)
+        for (const NoteItem &i : items) {
+          if (i.parent || i.kind != kind || (int)i.done != done) continue;
+          if (!head) out.print(String(first ? "" : "\n") + "# " + heads[kind] + "\n\n"), head = true, first = false;
+          line(i, "");
+          if (i.id)
+            for (const NoteItem &c : items)
+              if (c.parent == i.id) line(c, "  ");
+        }
+    }
+    if (first) out.print("# Notes\n\nNothing yet.\n");
   }
   filesEnd(out, name);
 }
