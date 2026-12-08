@@ -164,3 +164,8 @@ S(S_KA_NOTE, "Voice note")
 S(S_KA_NOTE_HINT, "Say a note while you hold it")
 S(S_KA_OPEN, "Or open an app")  // a header over the apps
 S(S_BUTTONS_SUM, "OK: %s, hold: %s")  // under Buttons, 9pt, ~260 px
+S(S_TIMER_CUSTOM, "Custom")  // Timer: the button that opens the keypad for any length (bold 12pt, ~200 px)
+S(S_TIMER_PAD_HINT, "hours : minutes")  // under the typed length, 12pt
+S(S_TIMER_START, "Start")  // the keypad's start key, bold 12pt, ~90 px
+S(S_TIMER_DEL, "Del")  // the keypad's delete key, bold 12pt, ~90 px
+S(S_TIMER_CANCEL, "Cancel")  // back to the lengths, bold 12pt

@@ -6,7 +6,14 @@
 
 // Fork: the last button is Focus (0 here), a Pomodoro cycle, in place of upstream's 60 min:
 // 25 min of focus, a 5 min break, and after the fourth focus a 15 min one; Stop ends it.
-static const int TIMER_PRESETS[] = {1, 3, 5, 10, 25, 0};
+// v1.16.2: the first is Custom (-1), in 1 min's place: a keypad for any length.
+static const int TIMER_PRESETS[] = {-1, 3, 5, 10, 25, 0};
+static bool timerTyping;      // fork (v1.16.2): the keypad is up
+static char timerEntry[5];    // the digits typed, filling h:mm from the right ("130": 1 h 30 min)
+static int timerEntryMin() {  // the typed length in minutes
+  int n = atoi(timerEntry[0] ? timerEntry : "0");
+  return n / 100 * 60 + n % 100;
+}
 static uint32_t timerDrawnAt;
 static int timerDrawnLeft = -1;  // fork: the seconds left as last drawn: the screen ticks each second
 static bool pomoOn;      // the Focus cycle is running
@@ -64,6 +71,7 @@ static const char *timerButtonLabel(int i) {
   static char label[40];
   if (timerRunning) return T(i == 0 ? S_TIMER_PLUS1 : i == 1 ? S_TIMER_PLUS5 : S_TIMER_STOP);
   if (!TIMER_PRESETS[i]) return T(S_TIMER_FOCUS);
+  if (TIMER_PRESETS[i] < 0) return T(S_TIMER_CUSTOM);
   snprintf(label, sizeof label, T(TIMER_PRESETS[i] == 60 ? S_TIMER_HOUR : S_MIN_SHORT), TIMER_PRESETS[i]);
   return label;
 }
@@ -76,18 +84,87 @@ static void timerButton(int i, int &x, int &y, int &w, int &h) {
   y = H - 24 - rows * (h + 14) + 14 + (i / cols) * (h + 14);
 }
 
+// v1.16.2: the keypad's keys: 0..8 the digits 1..9, 9 Del, 10 the digit 0, 11 Start, 12 Cancel.
+static void timerKey(int i, int &x, int &y, int &w, int &h) {
+  if (i == 12) {  // under the digits
+    w = 200, h = 56;
+    x = (TALL ? W / 2 : 24 + 448 / 2) - w / 2;
+    y = BODY_Y + (TALL ? 244 : 300);
+    return;
+  }
+  int left = TALL ? 24 : 496, top = TALL ? BODY_Y + 320 : BODY_Y + 24, gap = 12;
+  w = ((TALL ? W - 48 : W - 24 - left) - 2 * gap) / 3;
+  h = TALL ? 92 : (H - 24 - top - 3 * gap) / 4;
+  x = left + (i % 3) * (w + gap);
+  y = top + (i / 3) * (h + gap);
+}
+
+static void drawTimerPad() {
+  char line[16];
+  int n = atoi(timerEntry[0] ? timerEntry : "0");
+  snprintf(line, sizeof line, "%d:%02d", n / 100, n % 100);
+  int cx = TALL ? W / 2 : 24 + 448 / 2, y = BODY_Y + (TALL ? 50 : 90);
+  int below = y + bigTime(&ClockDigits120, line, cx, y);
+  textCentre(cx, below + 44, &FreeSans12pt7b, T(S_TIMER_PAD_HINT));
+  for (int i = 0; i < 13; i++) {
+    int bx, by, w, h;
+    timerKey(i, bx, by, w, h);
+    bool start = i == 11, live = !start || timerEntryMin() > 0;
+    if (start && live) canvas->fillRoundRect(bx, by, w, h, 16, INK);
+    else {
+      canvas->drawRoundRect(bx, by, w, h, 16, INK);
+      if (live) canvas->drawRoundRect(bx + 1, by + 1, w - 2, h - 2, 15, INK);
+    }
+    char d[2] = {(char)(i < 9 ? '1' + i : '0'), 0};
+    const char *label = i == 9 ? T(S_TIMER_DEL) : i == 11 ? T(S_TIMER_START) : i == 12 ? T(S_TIMER_CANCEL) : d;
+    bool big = i < 9 || i == 10;
+    canvas->setTextColor(start && live ? PAPER : INK);
+    textCentre(bx + w / 2, by + h / 2 + (big ? 13 : 9), big ? &FreeSansBold18pt7b : &FreeSansBold12pt7b, label);
+    canvas->setTextColor(INK);
+  }
+}
+
+static void timerPadTap(int x, int y) {
+  for (int i = 0; i < 13; i++) {
+    int bx, by, w, h;
+    timerKey(i, bx, by, w, h);
+    if (x < bx || x >= bx + w || y < by || y >= by + h) continue;
+    size_t len = strlen(timerEntry);
+    if (i == 12) timerTyping = false;
+    else if (i == 9) { if (len) timerEntry[len - 1] = 0; }
+    else if (i == 11) {
+      int minutes = timerEntryMin();
+      if (minutes <= 0) return;
+      timerTyping = false;
+      pomoOn = false;
+      pomoPhase(minutes);
+      Serial.printf("timer: custom, %d min\n", minutes);
+    } else if (len < 4 && !(len == 0 && i == 10)) {  // no leading zero
+      timerEntry[len] = i == 10 ? '0' : '1' + i;
+      timerEntry[len + 1] = 0;
+    }
+    beep(2600, 30);
+    render(false);
+    return;
+  }
+}
+
 static void drawTimer() {
   timerDrawnAt = millis();
+  if (timerTyping && !timerRunning) return drawTimerPad();
   int left = timerRunning ? timerSecondsLeft() : timerMinutes * 60;
   timerDrawnLeft = left;
-  int mm = left / 60, ss = left % 60;
-  if (mm >= 100) mm = 99;  // as upstream: 99:ss past 99 minutes
+  int hh = left / 3600, mm = left / 60, ss = left % 60;
   char line[64];
-  snprintf(line, sizeof line, "%02d:%02d", mm, ss);
   // Fork: real digits, as big as the clock's across, and while it runs a bar
-  // under them that empties as the time runs out.
-  int y = BODY_Y + (TALL ? 70 : 24);
-  int below = y + bigTime(TALL ? &ClockDigits120 : &ClockDigits178, line, W / 2, y);
+  // under them that empties as the time runs out. v1.16.2: an hour or more is
+  // h:mm:ss, smaller (h:mm upright, where seconds don't fit across).
+  const GFXfont *digits = TALL ? &ClockDigits120 : &ClockDigits178;
+  if (hh && TALL) snprintf(line, sizeof line, "%d:%02d", hh, mm % 60);
+  else if (hh) snprintf(line, sizeof line, "%d:%02d:%02d", hh, mm % 60, ss), digits = &ClockDigits120;
+  else snprintf(line, sizeof line, "%02d:%02d", mm, ss);
+  int y = BODY_Y + (TALL ? 70 : 24) + (digits == &ClockDigits120 && !TALL ? 29 : 0);
+  int below = y + bigTime(digits, line, W / 2, y) + (digits == &ClockDigits120 && !TALL ? 29 : 0);
   if (timerRunning) {
     int bw = TALL ? W - 80 : 600, bh = 18, bx = (W - bw) / 2, by = below + (TALL ? 30 : 22);
     canvas->drawRoundRect(bx, by, bw, bh, bh / 2, INK);
@@ -122,11 +199,20 @@ static void drawTimer() {
 }
 
 static void timerTap(int x, int y) {
+  if (timerTyping && !timerRunning) return timerPadTap(x, y);
   for (int i = 0; i < timerButtonCount(); i++) {
     int bx, by, w, h;
     timerButton(i, bx, by, w, h);
     if (x < bx || x >= bx + w || y < by || y >= by + h) continue;
-    if (!timerRunning) {
+    if (!timerRunning && TIMER_PRESETS[i] < 0) {  // v1.16.2: Custom: the keypad, with the last length
+      timerTyping = true;
+      int m = timerMinutes > 0 ? timerMinutes : 0;
+      if (m) snprintf(timerEntry, sizeof timerEntry, "%d", m / 60 * 100 + m % 60);
+      else timerEntry[0] = 0;
+      beep(2600, 30);
+      render(false);
+      return;
+    } else if (!timerRunning) {
       pomoOn = !TIMER_PRESETS[i];
       pomoRound = 1, pomoBreak = false;
       pomoPhase(pomoOn ? POMO_FOCUS_MIN : TIMER_PRESETS[i]);
