@@ -4,13 +4,20 @@
 #include <Arduino.h>
 #include <vector>
 
+// Fork: what an item is. Tasks and shopping have tick boxes; the list shows
+// them in this order (open ones first, ticked ones last).
+enum NoteKind : uint8_t { NK_TASK, NK_SHOP, NK_NOTE, NK_MEASURE, NK_FEATURE, NK_KINDS };
+
 struct NoteItem {
-  bool task, done;
+  bool task, done;  // task: it has a tick box (NK_TASK or NK_SHOP); kept in step with `kind`
   String text;
   uint32_t added;  // unix seconds; 0 for items saved before this was kept
   uint8_t mark = 0;  // NOTE_NEW / NOTE_CHANGED: the last AI answer did this (RAM only, never saved)
-  bool feature = false;  // fork: a feature request, a note kept on its own part of the list
+  bool feature = false;  // fork: a feature request (NK_FEATURE); kept in step with `kind`
   bool picked = false;   // fork: ticked in the list's Select mode, to delete several at once (RAM only, never saved)
+  uint8_t kind = NK_NOTE;  // fork: what it is
+  uint16_t id = 0;         // fork: its number while it has subnotes (0: none needed)
+  uint16_t parent = 0;     // fork: the id of the note it is a subnote of; 0: on the list itself
 };
 enum : uint8_t { NOTE_NEW = 1, NOTE_CHANGED = 2 };
 
@@ -18,13 +25,22 @@ void notesBegin();                    // loads the saved list
 std::vector<NoteItem> &notesItems();
 void notesDemo(bool on);  // screenshots: show made-up items (never saved) instead of the real ones  // tasks and notes in the order they were added
 void notesToggle(int index);          // tick or untick a task; saved at once
-void notesSetTask(int index, bool task);  // a note becomes a task, or the other way; saved
-void notesSetFeature(int index);          // fork: an item becomes a feature request; saved
-void notesDelete(int index);          // saved at once
+void notesSetKind(int index, uint8_t kind);  // fork: it becomes a task, a note...; unticked; saved
+void notesDelete(int index);          // saved at once; a note's subnotes go with it
+// Fork: subnotes, one level deep. A note on the list can hold subnotes; a
+// subnote holds none. notesChildCount: how many `index` holds.
+int notesChildCount(int index);
+int notesParentOf(int index);  // the index of the note it is under; -1: on the list itself
+// A new subnote under `parent` (a note on the list), as typed: no AI. Saved.
+// Its index; -1 when it couldn't (the list is full, or `parent` is a subnote).
+int notesAddChild(int parent, const String &text, uint8_t kind);
+// The picked items (and their subnotes) become subnotes of a new note
+// called `title`, on the list. Saved. The new note's index; -1 if none was picked.
+int notesGroupPicked(const String &title);
 // Fork: Select mode. Every item with `picked` set goes, the list saved once;
 // returns how many went. notesClearPicks() unticks them all (RAM only).
-int notesDeletePicked();
-int notesPickedCount();
+int notesDeletePicked();  // the picked items' subnotes go with them
+int notesPickedCount(bool withSubnotes = false);  // with their subnotes: how many Delete takes
 void notesClearPicks();
 
 // What the last answer added (NOTE_NEW) or ticked (NOTE_CHANGED) stays

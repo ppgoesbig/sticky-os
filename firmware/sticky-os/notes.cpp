@@ -35,7 +35,7 @@ static String logSafe(const String &reply, unsigned n) {
 }
 
 static const int RATE = 16000;
-static const size_t MAX_ITEMS = 40;
+static const size_t MAX_ITEMS = 60;  // fork: 40 before subnotes
 static const char *FILE_PATH = "/notes.txt";
 static std::vector<NoteItem> items;
 static bool storage;
@@ -45,6 +45,21 @@ static uint32_t listGen;  // bumps on every change: an AI answer about an older 
 static bool demoActive;   // demo mode: the made-up list lives in RAM only, never written to the flash
 
 std::vector<NoteItem> &notesItems() { return items; }
+
+// Fork: `kind` with the two older flags kept in step (the rest of the board reads them).
+static void setKind(NoteItem &it, uint8_t kind) {
+  it.kind = kind < NK_KINDS ? kind : NK_NOTE;
+  it.task = it.kind == NK_TASK || it.kind == NK_SHOP;
+  it.feature = it.kind == NK_FEATURE;
+  if (!it.task) it.done = false;
+}
+
+static NoteItem made(uint8_t kind, const String &text, uint32_t added, bool done = false) {
+  NoteItem it = {false, false, text, added};
+  setKind(it, kind);
+  it.done = it.task && done;
+  return it;
+}
 
 void notesDemo(bool on) {
   static std::vector<NoteItem> real;
@@ -57,15 +72,50 @@ void notesDemo(bool on) {
   }
   real = items;
   uint32_t t = time(nullptr);
-  items = {{true, false, "Buy oat milk", t - 3600},
-           {true, false, "Book the car service", t - 7200},
-           {true, false, "Water the plants", t - 9000},
-           {false, false, "Guest WiFi is on the fridge door", t - 86400},
-           {true, true, "Pay the electricity bill", t - 260000}};
+  items = {made(NK_TASK, "Book the car service", t - 7200), made(NK_TASK, "Water the plants", t - 9000),
+           made(NK_SHOP, "Oat milk", t - 3600), made(NK_NOTE, "Guest WiFi is on the fridge door", t - 86400),
+           made(NK_MEASURE, "Bookshelf 80 x 30 x 180 cm", t - 90000), made(NK_TASK, "Pay the electricity bill", t - 260000, true)};
+}
+
+// Fork: the kinds' letters in the file. T and N as before; F a feature request.
+static const char KIND_CHARS[NK_KINDS + 1] = "TSNMF";
+
+// Fork: a note's subnotes. Ids are only kept for notes that hold some.
+static int indexOfId(uint16_t id) {
+  if (!id) return -1;
+  for (size_t i = 0; i < items.size(); i++)
+    if (items[i].id == id) return i;
+  return -1;
+}
+
+static uint16_t newId() {
+  uint16_t top = 0;
+  for (const NoteItem &i : items) top = max(top, i.id);
+  return top + 1;
+}
+
+static int childCount(const NoteItem &it) {
+  if (!it.id) return 0;
+  int n = 0;
+  for (const NoteItem &i : items) n += i.parent == it.id;
+  return n;
+}
+
+// One level only, and no subnote left under a note that has gone: it moves
+// up to the list itself, so nothing is ever lost.
+static void tidy() {
+  for (NoteItem &i : items) {
+    int p = indexOfId(i.parent);
+    if (i.parent && (p < 0 || items[p].parent || &items[p] == &i)) i.parent = 0;
+  }
 }
 
 // One item a line: "T0 @1794500000 text" (task, not done, added then), "T1 ..." (done),
-// "N0 ..." (note), "F0 ..." (fork: a feature request; read as a note before). Older lines have no "@time".
+// "N0 ..." (note), "F0 ..." (fork: a feature request; read as a note before).
+// Fork: "S0" shopping, "M0" a measurement (older boards read both as notes),
+// and "@1794500000:12:0" / "@1794500000:0:12": a note that holds subnotes
+// (id 12), or a subnote under note 12. Older boards read the time and the
+// text alike and show subnotes as notes. Older lines have no "@time".
 static void save() {
   listGen++;
   if (!storage || demoActive) return;  // demo: the owner's saved list stays as it was
@@ -74,8 +124,13 @@ static void save() {
   File f = LittleFS.open(TMP, "w");
   if (!f) return;
   bool ok = true;
-  for (const NoteItem &i : items)
-    ok = ok && f.printf("%c%c @%lu %s\n", i.feature ? 'F' : i.task ? 'T' : 'N', i.done ? '1' : '0', (unsigned long)i.added, i.text.c_str()) > 0;
+  for (const NoteItem &i : items) {
+    uint16_t id = childCount(i) ? i.id : 0;
+    char tree[16] = "";
+    if (id || i.parent) snprintf(tree, sizeof tree, ":%u:%u", id, i.parent);
+    ok = ok && f.printf("%c%c @%lu%s %s\n", KIND_CHARS[i.kind < NK_KINDS ? i.kind : NK_NOTE], i.done ? '1' : '0', (unsigned long)i.added, tree,
+                        i.text.c_str()) > 0;
+  }
   f.close();
   // (LittleFS renames over an existing file; if it ever refused, the old one goes first.)
   if (ok && !LittleFS.rename(TMP, FILE_PATH)) ok = LittleFS.remove(FILE_PATH) && LittleFS.rename(TMP, FILE_PATH);
@@ -95,16 +150,22 @@ void notesBegin() {
   while (f && f.available()) {
     String line = f.readStringUntil('\n');
     if (line.length() < 4) continue;
-    NoteItem it = {line[0] == 'T', line[1] == '1', line.substring(3), 0};
-    it.feature = line[0] == 'F';
+    const char *k = strchr(KIND_CHARS, line[0]);
+    NoteItem it = made(k ? k - KIND_CHARS : NK_NOTE, line.substring(3), 0, line[1] == '1');
     if (it.text.startsWith("@")) {
       int space = it.text.indexOf(' ');
-      it.added = strtoul(it.text.c_str() + 1, nullptr, 10);
+      char *after = nullptr;
+      it.added = strtoul(it.text.c_str() + 1, &after, 10);
+      if (after && *after == ':') {  // fork: ":id:parent"
+        it.id = strtoul(after + 1, &after, 10);
+        if (*after == ':') it.parent = strtoul(after + 1, nullptr, 10);
+      }
       it.text = space > 0 ? it.text.substring(space + 1) : String();
     }
     items.push_back(it);
   }
   if (f) f.close();
+  tidy();
   Serial.printf("notes: %d saved items\n", (int)items.size());
 }
 
@@ -114,38 +175,47 @@ void notesToggle(int index) {
   save();
 }
 
-void notesSetTask(int index, bool task) {
+void notesSetKind(int index, uint8_t kind) {
   if (index < 0 || index >= (int)items.size()) return;
-  items[index].task = task;
+  setKind(items[index], kind);
   items[index].done = false;
-  items[index].feature = false;
   save();
 }
 
-void notesSetFeature(int index) {
-  if (index < 0 || index >= (int)items.size()) return;
-  items[index].task = items[index].done = false;
-  items[index].feature = true;
-  save();
+// Removes the items `gone` says, and the subnotes of any note among them.
+static int eraseWhere(std::vector<bool> gone) {
+  for (size_t i = 0; i < items.size(); i++)
+    if (gone[i] && items[i].id)
+      for (size_t c = 0; c < items.size(); c++)
+        if (items[c].parent == items[i].id) gone[c] = true;
+  size_t before = items.size(), at = 0;
+  for (size_t i = 0; i < before; i++)
+    if (!gone[i]) items[at++] = items[i];
+  items.resize(at);
+  tidy();
+  return before - at;
 }
 
 void notesDelete(int index) {
   if (index < 0 || index >= (int)items.size()) return;
-  items.erase(items.begin() + index);
+  std::vector<bool> gone(items.size(), false);
+  gone[index] = true;
+  eraseWhere(gone);
   save();
 }
 
 int notesDeletePicked() {
-  size_t before = items.size();
-  items.erase(std::remove_if(items.begin(), items.end(), [](const NoteItem &i) { return i.picked; }), items.end());
-  int gone = before - items.size();
-  if (gone) save();
-  return gone;
+  std::vector<bool> gone(items.size(), false);
+  for (size_t i = 0; i < items.size(); i++) gone[i] = items[i].picked;
+  int n = eraseWhere(gone);
+  if (n) save();
+  return n;
 }
 
-int notesPickedCount() {
+int notesPickedCount(bool withSubnotes) {
   int n = 0;
-  for (const NoteItem &i : items) n += i.picked;
+  for (const NoteItem &i : items)
+    if (i.picked) n += 1 + (withSubnotes ? childCount(i) : 0);  // (Select picks from the list itself, never a subnote)
   return n;
 }
 
@@ -153,6 +223,9 @@ void notesClearPicks() {
   for (NoteItem &i : items) i.picked = false;
 }
 
+int notesChildCount(int index) { return index >= 0 && index < (int)items.size() ? childCount(items[index]) : 0; }
+
+int notesParentOf(int index) { return index >= 0 && index < (int)items.size() ? indexOfId(items[index].parent) : -1; }
 
 static uint32_t markedAt;
 bool notesMarked() {
@@ -165,19 +238,65 @@ void notesClearMarks() {
   for (NoteItem &i : items) i.mark = 0;
 }
 
-static void add(bool task, String text, bool feature = false) {
+// Full: the oldest finished task (or shopping) goes, else the oldest item;
+// never a note that holds subnotes (or is about to: it has an id). False when nothing can go.
+static bool makeRoom() {
+  if (items.size() < MAX_ITEMS) return true;
+  int drop = -1;
+  for (size_t i = 0; i < items.size() && drop < 0; i++)
+    if (items[i].task && items[i].done && !items[i].id) drop = i;
+  for (size_t i = 0; i < items.size() && drop < 0; i++)
+    if (!items[i].id) drop = i;
+  if (drop < 0) return false;
+  items.erase(items.begin() + drop);
+  return true;
+}
+
+// Fork: `kind` (NoteKind); `parent`: the id of the note it goes under (0: the list).
+static int add(uint8_t kind, String text, uint16_t parent = 0) {
   text = textFold(text);  // as the fonts can draw it: emoji and the like folded or dropped, new lines to spaces
   text.trim();
-  if (!text.length()) return;
-  if (items.size() >= MAX_ITEMS) {  // full: the oldest finished task goes, else the oldest item
-    size_t drop = 0;
-    for (size_t i = 0; i < items.size(); i++)
-      if (items[i].task && items[i].done) { drop = i; break; }
-    items.erase(items.begin() + drop);
-  }
+  if (!text.length() || !makeRoom()) return -1;
+  if (parent && indexOfId(parent) < 0) parent = 0;  // its note went to make room
   time_t now = time(nullptr);
-  items.push_back({task && !feature, false, text, now > 1700000000 ? (uint32_t)now : 0, NOTE_NEW, feature});
+  NoteItem it = made(kind, text, now > 1700000000 ? (uint32_t)now : 0);
+  it.mark = NOTE_NEW;
+  it.parent = parent;
+  items.push_back(it);
   markedAt = millis();
+  return items.size() - 1;
+}
+
+int notesAddChild(int parent, const String &text, uint8_t kind) {
+  if (parent < 0 || parent >= (int)items.size() || items[parent].parent) return -1;
+  if (!items[parent].id) items[parent].id = newId();
+  uint16_t id = items[parent].id;
+  int at = add(kind, text, id);
+  if (at < 0) return -1;
+  notesClearMarks();
+  save();
+  return at;
+}
+
+int notesGroupPicked(const String &title) {
+  if (!notesPickedCount()) return -1;
+  // The new note first, so it can't go to make room for itself.
+  int at = add(NK_NOTE, title);
+  if (at < 0) return -1;
+  uint16_t id = newId();
+  items[at].id = id;
+  for (NoteItem &i : items) {
+    if (!i.picked) continue;
+    uint16_t old = i.id;
+    i.parent = id, i.id = 0, i.picked = false;
+    if (old)  // a note that held subnotes: they come along, one level deep
+      for (NoteItem &c : items)
+        if (c.parent == old) c.parent = id;
+  }
+  items[at].mark = 0;
+  tidy();
+  save();
+  return indexOfId(id);
 }
 
 // ---------------------------------------------------------------- microphone
@@ -394,14 +513,17 @@ static String instructions(bool commands) {
          "now and what the person just said. It is often speech turned into text, so it may have small errors. "
          "Reply with lines only, each starting with one of these words, written exactly like this, in English:\n"
          "TASK: a new task, short\n"
+         "SHOP: something to buy, short (a shopping list item)\n"
          "NOTE: a new note\n"
+         "MEASURE: a measurement to keep, what was measured and its sizes with units, written like "
+         "\"Bookshelf 80 x 30 x 180 cm\" (width x depth x height) or \"Vase diameter 12 cm, height 30 cm\"\n"
          "FEATURE: a new feature request\n"
-         "DONE: the number of a task that is now finished\n"
-         "UNDONE: the number of a task to open again\n"
+         "DONE: the number of a task or shopping item that is now finished\n"
+         "UNDONE: the number of a task or shopping item to open again\n"
          "REMOVE: the number of an item to delete\n"
          "SAY: one short sentence for the person, 150 characters at most\n" +
          cmds +
-         "Write the text after TASK:, NOTE:, FEATURE: and SAY: in " + lang + ", with " + lang + "'s proper letters and "
+         "Write the text after TASK:, SHOP:, NOTE:, MEASURE:, FEATURE: and SAY: in " + lang + ", with " + lang + "'s proper letters and "
          "diacritics, and no emoji. "
          "Several things to do become several TASK lines. Something to remember that isn't an action is a NOTE. "
          "When the person says something is a feature request (or for the feature requests list), it is a FEATURE, "
@@ -412,11 +534,24 @@ static String instructions(bool commands) {
 
 // The list as the AI sees it, numbered from 1. Built on the loop.
 static String listText() {
+  static const char *const OPEN[NK_KINDS] = {"[to do] ", "[to buy] ", "[note] ", "[measurement] ", "[feature request] "};
   String list;
-  for (size_t i = 0; i < items.size(); i++)
-    list += String(i + 1) + ". " + (items[i].task ? (items[i].done ? "[done] " : "[to do] ") : items[i].feature ? "[feature request] " : "[note] ") +
-            items[i].text + "\n";
+  for (size_t i = 0; i < items.size(); i++) {
+    const NoteItem &it = items[i];
+    list += String(i + 1) + ". " + (it.done ? (it.kind == NK_SHOP ? "[bought] " : "[done] ") : OPEN[it.kind < NK_KINDS ? it.kind : NK_NOTE]);
+    int up = indexOfId(it.parent);
+    if (up >= 0) list += "(under " + String(up + 1) + ") ";  // fork: a subnote
+    list += it.text + "\n";
+  }
   return list;
+}
+
+// Fork: the kind a TASK:, SHOP:, NOTE:, MEASURE: or FEATURE: line adds; -1 for any other word.
+static int lineKind(const String &word) {
+  static const char *const WORDS[NK_KINDS] = {"TASK", "SHOP", "NOTE", "MEASURE", "FEATURE"};
+  for (int k = 0; k < NK_KINDS; k++)
+    if (word == WORDS[k]) return k;
+  return -1;
 }
 
 // The AI's turn, on the job's task: the HTTP status (0: no AI, no WiFi) and its text.
@@ -534,10 +669,10 @@ static String askApply(const String &out) {
     String line = out.substring(from, nl), trimmed = line;
     from = nl + 1;
     trimmed.trim();
-    if (trimmed.startsWith("TASK:") || trimmed.startsWith("NOTE:") || trimmed.startsWith("FEATURE:")) {
+    int colon = trimmed.indexOf(':'), kind = colon > 0 ? lineKind(trimmed.substring(0, colon)) : -1;
+    if (kind >= 0) {
       if (!added) notesClearMarks();
-      bool feature = trimmed[0] == 'F';
-      add(trimmed[0] == 'T', trimmed.substring(feature ? 8 : 5), feature);
+      add(kind, trimmed.substring(colon + 1));
       added = true;
       continue;
     }
@@ -560,12 +695,17 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
                                           "remind me to ", "i need to ", "i have to ", "don't forget to "};
     String lower = heard;
     lower.toLowerCase();
-    String task, feature;
+    String task, feature, shop;
     for (const char *start : STARTS)
       if (lower.startsWith(start)) {
         task = heard.substring(strlen(start));
         break;
       }
+    static const char *const BUY[] = {"buy ", "get some ", "we need ", "pick up "};  // fork: shopping
+    for (const char *start : BUY)
+      if (!task.length() && lower.startsWith(start)) shop = heard.substring(strlen(start));
+    while (shop.endsWith(".") || shop.endsWith("!")) shop.remove(shop.length() - 1);
+    if (shop.length()) shop.setCharAt(0, toupper(shop[0]));
     if (lower.startsWith("feature request")) {  // fork: "Feature request: a dark mode"
       feature = heard.substring(15);
       while (feature.length() && strchr(":-, ", feature[0])) feature.remove(0, 1);
@@ -573,14 +713,15 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
     while (task.endsWith(".") || task.endsWith("!")) task.remove(task.length() - 1);
     if (task.length()) task.setCharAt(0, toupper(task[0]));
     if (feature.length()) feature.setCharAt(0, toupper(feature[0]));
-    if (feature.length()) add(false, feature, true);
-    else add(task.length() > 0, task.length() ? task : heard);
+    if (feature.length()) add(NK_FEATURE, feature);
+    else if (shop.length()) add(NK_SHOP, shop);
+    else add(task.length() ? NK_TASK : NK_NOTE, task.length() ? task : heard);
     save();
     String why = !notesAiConfigured() ? String(T(S_N_NOTES_NO_KEY))
                  : code == 0          ? String(T(S_N_NOTES_NO_WIFI))
                  : code == 200        ? String(T(S_N_NOTES_NO_ANSWER))
                                       : failure(code, reply);
-    say = why + T(feature.length() ? S_N_NOTES_SAVED_FEATURE : task.length() ? S_N_NOTES_ADDED_TASK : S_N_NOTES_SAVED_NOTE);
+    say = why + T(feature.length() ? S_N_NOTES_SAVED_FEATURE : shop.length() ? S_N_NOTES_ADDED_SHOP : task.length() ? S_N_NOTES_ADDED_TASK : S_N_NOTES_SAVED_NOTE);
     Serial.printf("notes: %s\n", logSafe(reply, 160).c_str());
     return;
   }
@@ -589,7 +730,7 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
   // highest number first); the new items after, so a full list dropping its
   // oldest item can't shift a number the AI meant.
   std::vector<int> remove;
-  std::vector<std::pair<int, String>> adds;  // 0 a note, 1 a task, 2 a feature request
+  std::vector<std::pair<int, String>> adds;  // fork: its NoteKind, its words
   bool skipped = false;
   say = "";
   int from = 0;
@@ -607,10 +748,8 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
     bool valid = sameList && number >= 0 && number < (int)items.size();
     bool numbered = word == "DONE" || word == "UNDONE" || word == "REMOVE";
     if (numbered && !sameList) skipped = true;
-    if (word == "TASK") adds.push_back({1, rest});
-    else if (word == "NOTE") adds.push_back({0, rest});
-    else if (word == "FEATURE") adds.push_back({2, rest});
-    else if ((word == "DONE" || word == "UNDONE") && valid) {
+    if (lineKind(word) >= 0) adds.push_back({lineKind(word), rest});
+    else if ((word == "DONE" || word == "UNDONE") && valid && items[number].task) {
       items[number].done = word == "DONE";
       items[number].mark = NOTE_CHANGED;
       markedAt = millis();
@@ -622,9 +761,13 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
   }
   std::sort(remove.begin(), remove.end());
   remove.erase(std::unique(remove.begin(), remove.end()), remove.end());
-  for (int i = remove.size() - 1; i >= 0; i--)
-    if (remove[i] < (int)items.size()) items.erase(items.begin() + remove[i]);
-  for (auto &a : adds) add(a.first == 1, a.second, a.first == 2);
+  if (remove.size()) {  // fork: a note's subnotes go with it
+    std::vector<bool> gone(items.size(), false);
+    for (int r : remove)
+      if (r < (int)items.size()) gone[r] = true;
+    eraseWhere(gone);
+  }
+  for (auto &a : adds) add(a.first, a.second);
   save();
   say.trim();
   if (!say.length()) say = T(S_N_NOTES_DONE);

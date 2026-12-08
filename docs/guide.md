@@ -243,7 +243,7 @@ timer adds an hourglass and its minutes left when there is room.
 | Clock (sleep screen) | No app since v1.16 of this fork: the sleep screen is the clock. As big as the screen allows, no status bar, the date and the room's temperature under it; a small battery only when it's low. Redrawn every minute while asleep (a quick partial refresh, about a second awake, no WiFi), and a full refresh once an hour to clear ghosts. From 10 PM to 6 AM a night sky with stars and the moon instead, not redrawn until 6. Settings > Sound and power > Refresh while asleep | Internet time, kept in the board's clock chip; the board's SHT40 |
 | Weather | Now, and five days. Tap a day (or now, for today) for its hours, under the day's *High* and *Low* (beside the day in landscape, on a line of their own in portrait): in landscape a chart, the temperature as a line with its value every three hours, the chance of rain as bars under it (filled when rain is expected), the sky, the hour and the wind beneath; in portrait a row for each hour (sky, temperature, chance and amount of rain, wind), a page at a time. Swipe sideways (or the arrows) for the next or previous day; Back, OK, or a swipe down returns | api.open-meteo.com for the town found from the internet address, or the one in the settings (the coordinates are sent with each request). A day's hours are fetched when you open them and kept until the board restarts (fetched again after 3 hours) |
 | Calendar | Read only, made to be read from across the room. A black card on top: the event on now (until when, time left, what's next today), or what's next ("Free until 14:00", "in 25 min"; "Nothing else today" and tomorrow's first event in the evening). Under it the week, Monday first, today in a black circle and a dot under days with events still to come. Then the agenda: a heading for each day with that day's forecast high / low (five days), a row for each event (start time and title; a bar marks one that's on now), and "Nothing else today" at the end of today. Events are added on the phone | Your calendars' secret iCal links (`calendar.ics`, up to three: Google, iCloud, Outlook...; see [Calendar links](#calendar-links)), and measurement `calendar` in your InfluxDB bucket if you set one up (see `influx.h` for what writes it); the forecast from Weather |
-| Notes | Tasks with tick boxes, notes, and the AI's last line. The round *Select* button (a small ticked list, left of the keyboard) picks several at once: tap items to tick them, *All* / *None*, then *Delete N* (tap twice) or *Done*; leaving Notes ends it | Kept in the board's flash; changed by voice or by typing on the on-screen keyboard |
+| Notes | Tasks and shopping with tick boxes, notes, measurements (a ruler) and feature requests (a bulb), sorted by kind: open tasks, shopping still to buy, notes, measurements, feature requests, then the ticked ones. Chips over the list show one kind (*All*, *To do*, *Shopping*, ...; the filter goes when you leave Notes). A note can hold subnotes, one level deep: its row shows how many. The round *Select* button (a small ticked list, left of the keyboard) picks several at once: tap items to tick them, *All* / *None* (the items shown), then *Delete N* (tap twice; a note's subnotes go with it), *Group* (name a new note, and the picked items go under it) or *Done*; leaving Notes ends it | Kept in the board's flash; changed by voice or by typing on the on-screen keyboard |
 | Timer | A countdown in large digits: 1, 3, 5, 10, 25 minutes or an hour; +1 and +5 minutes and Stop while it runs | The board. It rings even with button sounds off, and opens itself when the time is up. The board doesn't sleep while it runs |
 | Photos | Two albums, one after the other: the board's own photos, then the microSD card's JPEGs, in four greys, a new one every 10 minutes. The status bar says which album and where in it ("Board photos 2 / 5"). With none, it says how to add some. Double-tap the photo for full screen: the photo edge to edge, no status bar; double-tap again to bring it back | Photos sent from the setup app, kept in the board's flash (up to 100); the card's `photos` folder (baseline JPEG; progressive ones are refused) |
 | Quote | Quote of the Day in large serif italic, the author under it; a long quote wraps and gets smaller type. It changes at local midnight. *New quote* (or OK) shows another. Double-tap the quote for full screen: only the words, larger (up to 40 pt, still smaller for a long one), and the author, with ZenQuotes' credit in small type at the foot when it's theirs; double-tap again to bring back the heading and the button | Today's quote from ZenQuotes (`zenquotes.io/api/today`, free, no key), fetched once a day and kept in the board's flash (`/quote.txt`), so it shows offline too; *New quote* asks `/api/random`. Its quotes show ZenQuotes' attribution, as its free API asks. Without WiFi, with `quotes.online` off, or when ZenQuotes asks for a pause (it allows 5 requests in 30 s; the board waits 7 s between them), a quote comes from the board's own list of 54 public-domain quotes, and a quiet line under it says so |
@@ -333,15 +333,22 @@ Controls inside an app:
   lost while the panel refreshes.
 - **Type a note:** in Notes, tap the keyboard button left of the
   microphone. What you type goes to the AI exactly as a voice note's words do
-  (without the AI it is sorted into a task or a note by how it starts).
+  (without the AI it is sorted into a task, shopping or a note by how it starts).
 - **Notes list:** tap a tick box to tick or untick a task; tap the words to
-  open the item full screen (a `>` marks the ones cut short). Swipe up or down
-  to turn the list's pages.
+  open the item full screen (a `>` marks the ones cut short, and the notes
+  that hold subnotes). Swipe up or down to turn the list's pages. Tap a chip
+  over the list to see one kind only.
 - **One item open:** the whole text, as large as fits (large bold type when
-  it's short), with when it was added.
-  Buttons: Back, Done / Not done (or Make task), Make note, Delete (tap twice).
+  it's short), with when it was added (a subnote: the note it's under).
+  Buttons: Back, Done / Not done (tasks and shopping) or *Add subnote* (the
+  rest), *Change type* (Task, Shopping, Note, Measurement, Feature request in
+  turn), Delete (tap twice; a note with subnotes says *Delete all N?*).
+  A note that holds subnotes shows its words as a title and the subnotes under
+  it: tap one's tick box, or its words to open it; swipe up or down for more
+  of them; its own tick box at the top ticks a task. *Add subnote* types one
+  straight in, no AI, as the same kind as the last one added.
   Swipe left or right, or UP / DOWN, for the previous or next item; swipe down
-  or OK to go back to the list.
+  or OK to go back (a subnote goes back to its note).
 - **Hold UP and DOWN for 2 seconds:** deep sleep. OK wakes it. The screen
   stays as it was (a quote, a photo, your list), with a small moon in the
   status bar, or in the top corner in full screen, to say the board is asleep

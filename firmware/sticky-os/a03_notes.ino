@@ -4,7 +4,8 @@
 
 // ---------------------------------------------------------------- notes and to-dos
 
-static const int NOTE_ROW = 46, NOTE_TOP = BODY_Y + 10, MIC_R = 24;
+// Fork: the filter buttons (chips) take a row over the list.
+static const int NOTE_ROW = 46, CHIP_Y = BODY_Y + 8, CHIP_H = 40, NOTE_TOP = CHIP_Y + CHIP_H + 10, MIC_R = 24;
 static bool notesListening;  // the microphone is on: the button shows filled
 
 // A round button with a microphone drawn in it; filled while listening.
@@ -35,9 +36,9 @@ static bool onSelectButton(int x, int y) {
   return !notesItems().empty() && x > W - 6 * MIC_R - 98 && x <= W - 4 * MIC_R - 66 && y > noteStripY() - 6;
 }
 static bool notesTyping;  // the keyboard is up for a typed note
-#define NOTE_ROWS ((H - NOTE_TOP - 52) / NOTE_ROW)  // 8 wide, 15 tall
+#define NOTE_ROWS ((H - NOTE_TOP - 52) / NOTE_ROW)  // 7 wide, 14 tall
 // Fork: Select mode. Tapping rows ticks them; the bottom strip then has
-// All / None, Delete (tap twice) and Done. Leaving Notes ends it.
+// Group, All / None, Delete (tap twice) and Done. Leaving Notes ends it.
 static bool notesSelecting;
 static bool notesSelDeleteArmed;  // Delete was tapped once: the next tap on it deletes them
 
@@ -74,18 +75,41 @@ static void notesSelectEnd() {
 }
 static int noteRowItem[16];  // which item each row on screen shows, -1: none
 
-// Open tasks first, then notes, then feature requests (fork), then finished
-// tasks: the order the list and the full-screen view both step through.
-static std::vector<int> notesOrder() {
+static int notesFilter = -1;  // fork: the one kind the list shows (NoteKind); -1: every kind
+
+// Fork: where an item sorts: open tasks, shopping still to buy, notes,
+// measurements, feature requests (the NoteKind order), then finished tasks
+// and bought shopping.
+static int noteRank(const NoteItem &it) {
+  if (it.task && it.done) return it.kind == NK_SHOP ? NK_KINDS + 1 : NK_KINDS;
+  return it.kind < NK_KINDS ? it.kind : NK_NOTE;
+}
+
+// The items a list shows, sorted: the subnotes of item `parent`, or with
+// parent -1 the list itself: its top level, or with a filter on, every item
+// of that kind, subnotes too. The order the full-screen view steps through.
+static std::vector<int> notesOrderOf(int parent) {
   std::vector<NoteItem> &items = notesItems();
   std::vector<int> order;
-  for (int kind = 0; kind < 4; kind++)
-    for (int i = 0; i < (int)items.size(); i++) {
-      const NoteItem &it = items[i];
-      if ((kind == 0 && it.task && !it.done) || (kind == 1 && !it.task && !it.feature) || (kind == 2 && it.feature) ||
-          (kind == 3 && it.task && it.done))
-        order.push_back(i);
-    }
+  uint16_t under = parent >= 0 && parent < (int)items.size() ? items[parent].id : 0;
+  if (parent >= 0 && !under) return order;  // a note with no subnotes
+  for (int i = 0; i < (int)items.size(); i++) {
+    const NoteItem &it = items[i];
+    if (parent >= 0 ? it.parent == under : notesFilter < 0 ? !it.parent : it.kind == notesFilter) order.push_back(i);
+  }
+  std::stable_sort(order.begin(), order.end(), [&items](int a, int b) { return noteRank(items[a]) < noteRank(items[b]); });
+  return order;
+}
+static std::vector<int> notesOrder() { return notesOrderOf(-1); }
+
+// Fork: the items an open one steps through: the list it was opened from, or
+// its fellow subnotes; itself alone when it's in neither (its type changed).
+static std::vector<int> noteSiblings(int item) {
+  std::vector<int> order = notesOrder();
+  if (std::find(order.begin(), order.end(), item) != order.end()) return order;
+  int parent = notesParentOf(item);
+  order = parent >= 0 ? notesOrderOf(parent) : std::vector<int>();
+  if (std::find(order.begin(), order.end(), item) == order.end()) order.insert(order.begin(), item);
   return order;
 }
 
@@ -138,6 +162,33 @@ static void featureMark(int cx, int cy) {
   canvas->fillRect(cx - 3, cy + 8, 7, 3, INK);
 }
 
+// Fork: a measurement's mark, a small ruler, centred on cx, cy (26 x 12).
+static void measureMark(int cx, int cy) {
+  canvas->drawRect(cx - 13, cy - 6, 26, 12, INK);
+  canvas->drawRect(cx - 12, cy - 5, 24, 10, INK);
+  for (int k = 0; k < 5; k++) canvas->drawFastVLine(cx - 8 + 4 * k, cy - 5, k % 2 ? 3 : 6, INK);
+}
+
+// Fork: an item's mark, in the 28 x 28 square whose top-left is x, y: a tick
+// box (tasks and shopping), a bulb, a ruler, or a dot for a note.
+static void kindMark(const NoteItem &it, int x, int y) {
+  if (it.task) checkBox(x, y, it.done);
+  else if (it.kind == NK_FEATURE) featureMark(x + 14, y + 16);
+  else if (it.kind == NK_MEASURE) measureMark(x + 14, y + 14);
+  else canvas->fillCircle(x + 14, y + 14, 5, INK);
+}
+
+// Fork: what the open item is, bold over its words.
+static const char *noteKindLabel(const NoteItem &it) {
+  switch (it.kind) {
+    case NK_TASK: return T(it.done ? S_NOTE_TASK_DONE : S_NOTE_TASK);
+    case NK_SHOP: return T(it.done ? S_NOTE_SHOP_DONE : S_NOTE_SHOP);
+    case NK_MEASURE: return T(S_NOTE_MEASURE);
+    case NK_FEATURE: return T(S_NOTE_FEATURE);
+    default: return T(S_NOTE_NOTE);
+  }
+}
+
 static void render(bool full);
 
 // What the last AI answer did to an item, as its pill says it; nullptr: nothing.
@@ -162,11 +213,124 @@ static void notesMarksTick() {
   bool in = screen == SCREEN_APP && app == APP_NOTES;
   if (wasIn && !in && notesMarked()) notesClearMarks();
   if (wasIn && !in && notesSelecting) notesSelectEnd();  // fork: Select mode ends with Notes
+  if (wasIn && !in) notesFilter = -1;                       // fork: and so does a filter
   wasIn = in;
   if (notesMarked() && millis() - notesMarkedAt() > 120000UL) {
     notesClearMarks();
     if (in && !notesTyping) render(false);
   }
+}
+
+// One row of a list, NOTE_ROW tall, its top at y: the mark (or in Select mode
+// the pick), the words, and on the right what the last answer did, how many
+// subnotes it holds (fork), and an arrow when there's more to see.
+static void drawNoteRow(int index, int y, bool line) {
+  const NoteItem &it = notesItems()[index];
+  if (notesSelecting) pickMark(30, y + 8, it.picked);  // fork: Select mode
+  else kindMark(it, 30, y + 8);
+  const GFXfont *font = it.task && !it.done ? &FreeSansBold12pt7b : &FreeSans12pt7b;
+  const char *mark = noteMarkLabel(it);
+  int subs = notesChildCount(index);
+  char count[8];
+  snprintf(count, sizeof count, "%d", subs);
+  int markW = mark ? textW(&FreeSansBold9pt7b, mark) + 20 : 0;
+  int countW = subs ? textW(&FreeSansBold12pt7b, count) + 24 : 0;
+  int room = W - 130 - (mark ? markW + 10 : 0) - (subs ? countW + 10 : 0);
+  bool longer = textW(font, it.text.c_str()) > room, arrow = longer || subs;
+  String shown = fitted(font, it.text, arrow ? room : room + 20);
+  text(76, y + 31, font, shown.c_str());
+  if (it.done) canvas->drawFastHLine(76, y + 23, textW(font, shown.c_str()), INK);
+  int right = arrow ? W - 54 : W - 34;
+  if (subs) {  // a small list and the number: a note that holds subnotes
+    int gx = right - countW;
+    for (int k = 0; k < 3; k++) canvas->fillRect(gx, y + 15 + 7 * k, 14, 3, INK);
+    text(gx + 22, y + 31, &FreeSansBold12pt7b, count);
+    right = gx - 10;
+  }
+  if (mark) notePill(right - markW, y + 8, markW, it.mark == NOTE_NEW, mark);
+  if (arrow) {  // there's more: a small arrow says tap to read it all
+    int ax = W - 44, ay = y + 22;
+    for (int k = 0; k < 3; k++) {
+      canvas->drawLine(ax + k, ay - 8, ax + 7 + k, ay, INK);
+      canvas->drawLine(ax + 7 + k, ay, ax + k, ay + 8, INK);
+    }
+  }
+  if (line) canvas->drawFastHLine(76, y + NOTE_ROW - 1, W - 106, INK);
+}
+
+// ---- fork: the filter chips over the list: All, then each kind it holds
+
+static int chipKinds(int *kinds) {  // -1 (All) first, then the kinds present; how many
+  int n = 0;
+  kinds[n++] = -1;
+  for (int k = 0; k < NK_KINDS; k++)
+    for (const NoteItem &it : notesItems())
+      if (it.kind == k) {
+        kinds[n++] = k;
+        break;
+      }
+  return n;
+}
+
+static const char *chipLabel(int kind, bool brief) {
+  switch (kind) {
+    case NK_TASK: return T(S_NOTE_CHIP_TASK);
+    case NK_SHOP: return T(brief ? S_NOTE_CHIP_SHOP_S : S_NOTE_CHIP_SHOP);
+    case NK_NOTE: return T(S_NOTE_CHIP_NOTE);
+    case NK_MEASURE: return T(brief ? S_NOTE_CHIP_MEASURE_S : S_NOTE_CHIP_MEASURE);
+    case NK_FEATURE: return T(brief ? S_NOTE_CHIP_FEATURE_S : S_NOTE_CHIP_FEATURE);
+    default: return T(S_NOTE_CHIP_ALL);
+  }
+}
+
+// The chips' boxes, left to right from x 30, as wide as their words in the
+// biggest style that fits the row: full words, short words, then 9pt.
+static const GFXfont *chipFont;
+static bool chipBrief;
+static int chipLayout(int *kinds, int *xs, int *ws) {
+  int n = chipKinds(kinds);
+  const GFXfont *fonts[] = {&FreeSansBold12pt7b, &FreeSansBold12pt7b, &FreeSansBold9pt7b};
+  for (int style = 0; style < 3; style++) {
+    chipFont = fonts[style], chipBrief = style > 0;
+    int pad = style == 2 ? 16 : 26, x = 30;
+    for (int i = 0; i < n; i++) {
+      xs[i] = x, ws[i] = textW(chipFont, chipLabel(kinds[i], chipBrief)) + pad;
+      x += ws[i] + 8;
+    }
+    if (x - 8 <= W - 30) break;
+  }
+  return n;
+}
+
+static void drawChips() {
+  int kinds[NK_KINDS + 1], xs[NK_KINDS + 1], ws[NK_KINDS + 1];
+  int n = chipLayout(kinds, xs, ws);
+  for (int i = 0; i < n; i++) {
+    bool on = kinds[i] == notesFilter;
+    if (on) canvas->fillRoundRect(xs[i], CHIP_Y, ws[i], CHIP_H, CHIP_H / 2, INK);
+    else canvas->drawRoundRect(xs[i], CHIP_Y, ws[i], CHIP_H, CHIP_H / 2, INK);
+    canvas->setTextColor(on ? PAPER : INK);
+    textCentre(xs[i] + ws[i] / 2, CHIP_Y + CHIP_H / 2 + (chipFont == &FreeSansBold9pt7b ? 6 : 8), chipFont, chipLabel(kinds[i], chipBrief));
+    canvas->setTextColor(INK);
+  }
+}
+
+// A tap on the chips' row: that kind alone, or All. Picks are dropped, so
+// Select never deletes what the list no longer shows. False: not on the row.
+static bool notesChipTap(int x, int y) {
+  if (y < CHIP_Y - 6 || y > CHIP_Y + CHIP_H + 6 || notesItems().empty()) return false;
+  int kinds[NK_KINDS + 1], xs[NK_KINDS + 1], ws[NK_KINDS + 1];
+  int n = chipLayout(kinds, xs, ws);
+  for (int i = 0; i < n; i++) {
+    if (x < xs[i] - 4 || x > xs[i] + ws[i] + 4 || notesFilter == kinds[i]) continue;
+    notesFilter = kinds[i];
+    notesPage = 0;
+    notesClearPicks();
+    notesSelDeleteArmed = false;
+    render(false);
+    break;
+  }
+  return true;
 }
 
 // ---- one item, full screen
@@ -175,12 +339,30 @@ static int noteOpen = -1;          // the item shown full screen; -1: the list
 static bool noteDeleteArmed;       // Delete was tapped once: the next tap on it deletes
 static const int NOTE_BUTTON_H = 64;
 static const char *noteButtons[4];
+static char noteDeleteAll[32];     // fork: "Delete all 4?", a note and its subnotes
+static int noteSubPage;            // fork: the page of the open note's subnotes
+static int noteSubRow[16];         // fork: which subnote each of its rows shows, -1: none
+static int noteSubTop, noteSubRows;  // fork: where those rows were drawn (0 rows: none), for taps
+static int noteKbParent = -1;      // fork: the keyboard is for a subnote under this item
+static bool noteKbGroup;           // fork: the keyboard is for the name of a group (Select mode)
 
-static void noteButtonsFor(const NoteItem &it) {
+// Fork: Back, OK and a swipe down: a subnote goes back to its note, the rest to the list.
+static void noteBack() {
+  noteOpen = notesParentOf(noteOpen);
+  noteDeleteArmed = false;
+}
+
+// Back | Done (tasks and shopping) or Add subnote (the rest) | Change type | Delete.
+// Fork: a note that holds subnotes adds more instead of Done (its tick box
+// at the top still ticks it); a subnote holds none.
+static void noteButtonsFor(int index) {
+  const NoteItem &it = notesItems()[index];
+  int subs = notesChildCount(index);
   noteButtons[0] = T(S_BACK);
-  noteButtons[1] = T(it.task ? (it.done ? S_NOTE_NOT_DONE : S_NOTE_DONE) : S_NOTE_MAKE_TASK);
-  noteButtons[2] = T(it.task || it.feature ? S_NOTE_MAKE_NOTE : S_NOTE_MAKE_FEATURE);  // fork: a note can be a feature request
-  noteButtons[3] = T(noteDeleteArmed ? S_NOTE_TAP_DELETE : S_NOTE_DELETE);
+  noteButtons[1] = it.task && !subs ? T(it.done ? S_NOTE_NOT_DONE : S_NOTE_DONE) : !it.parent ? T(S_NOTE_ADD_SUB) : "";
+  noteButtons[2] = T(S_NOTE_CHANGE_TYPE);
+  if (noteDeleteArmed && subs) snprintf(noteDeleteAll, sizeof noteDeleteAll, T(S_NOTE_DELETE_ALL_N), subs + 1);
+  noteButtons[3] = !noteDeleteArmed ? T(S_NOTE_DELETE) : subs ? noteDeleteAll : T(S_NOTE_TAP_DELETE);
 }
 
 static void noteButtonBox(int i, int &x, int &y, int &w) {
@@ -189,23 +371,51 @@ static void noteButtonBox(int i, int &x, int &y, int &w) {
   y = H - NOTE_BUTTON_H - 10;
 }
 
+// Fork: the open note's words as a title (two lines at most), how many
+// subnotes, then a row for each, a page of them at a time.
+static void drawNoteSubnotes(const NoteItem &it, int top, int bottom) {
+  int width = W - 60;
+  std::vector<String> lines = wrapped(&FreeSansBold18pt7b, it.text, width);
+  int n = min((int)lines.size(), 2);
+  for (int i = 0; i < n; i++) {
+    String shown = i == 1 && lines.size() > 2 ? fitted(&FreeSansBold18pt7b, lines[1] + " " + lines[2], width) : lines[i];
+    text(30, top + 40 * (i + 1) - 8, &FreeSansBold18pt7b, shown.c_str());
+    if (it.done) canvas->drawFastHLine(30, top + 40 * (i + 1) - 20, textW(&FreeSansBold18pt7b, shown.c_str()), INK);
+  }
+  std::vector<int> kids = notesOrderOf(noteOpen);
+  int listTop = top + 40 * n + 34;
+  noteSubRows = max(1, (bottom - listTop) / NOTE_ROW);
+  int pages = max(1, ((int)kids.size() + noteSubRows - 1) / noteSubRows);
+  noteSubPage = constrain(noteSubPage, 0, pages - 1);
+  noteSubTop = listTop;
+  String said = TP(S_NOTE_N_SUBS, (long)kids.size());
+  if (pages > 1) said += "   " + String(noteSubPage + 1) + " / " + String(pages);
+  text(30, listTop - 10, &FreeSans9pt7b, said.c_str());
+  for (int row = 0; row < noteSubRows; row++) {
+    int at = noteSubPage * noteSubRows + row;
+    if (at >= (int)kids.size()) break;
+    noteSubRow[row] = kids[at];
+    drawNoteRow(kids[at], listTop + row * NOTE_ROW, row < noteSubRows - 1 && at < (int)kids.size() - 1);
+  }
+}
+
 static void drawNoteOpen() {
   std::vector<NoteItem> &items = notesItems();
-  std::vector<int> order = notesOrder();
-  int at = std::find(order.begin(), order.end(), noteOpen) - order.begin();
-  if (noteOpen < 0 || noteOpen >= (int)items.size() || at >= (int)order.size()) {
+  if (noteOpen < 0 || noteOpen >= (int)items.size()) {
     noteOpen = -1;
     return;
   }
+  std::vector<int> order = noteSiblings(noteOpen);
+  int at = std::find(order.begin(), order.end(), noteOpen) - order.begin();
   const NoteItem &it = items[noteOpen];
-  char line[64];
+  char line[160];
+  for (int &r : noteSubRow) r = -1;
+  noteSubRows = 0;
 
-  // What it is, when it was added, and where it sits in the list.
+  // What it is, when it was added (fork: or the note it's under), and where it sits in the list.
   int y = BODY_Y + 40;
-  if (it.task) checkBox(30, y - 24, it.done);
-  else if (it.feature) featureMark(44, y - 8);
-  else canvas->fillCircle(44, y - 10, 6, INK);
-  const char *kind = T(it.task ? (it.done ? S_NOTE_TASK_DONE : S_NOTE_TASK) : it.feature ? S_NOTE_FEATURE : S_NOTE_NOTE);
+  kindMark(it, 30, y - 24);
+  const char *kind = noteKindLabel(it);
   text(76, y, &FreeSansBold12pt7b, kind);
   if (const char *mark = noteMarkLabel(it)) {
     int markW = textW(&FreeSansBold9pt7b, mark) + 20;
@@ -213,34 +423,42 @@ static void drawNoteOpen() {
   }
   snprintf(line, sizeof line, T(S_N_OF_N), at + 1, (int)order.size());
   textRight(W - 30, y, &FreeSans12pt7b, line);
-  if (it.added) {
+  int parent = notesParentOf(noteOpen);
+  if (parent >= 0) {
+    String name = fitted(&FreeSans12pt7b, items[parent].text, W - 200);
+    snprintf(line, sizeof line, T(S_NOTE_IN), name.c_str());
+    text(76, y + 32, &FreeSans12pt7b, line);
+  } else if (it.added) {
     time_t t = it.added;
     tStrftime(line, sizeof line, T(S_NOTE_ADDED), localtime(&t));
     text(76, y + 32, &FreeSans12pt7b, line);
   }
   canvas->drawFastHLine(30, y + 48, W - 60, INK);
 
-  // The words, as large as fits: big and bold when they're short.
   int top = y + 62, bottom = H - NOTE_BUTTON_H - 24, width = W - 60;
-  const GFXfont *fonts[] = {&FreeSansBold24pt7b, &FreeSans18pt7b, &FreeSans12pt7b, &FreeSans9pt7b};
-  const int lineH[] = {58, 44, 32, 24};
-  const int FONTS = 4;
-  int f = 0;
-  std::vector<String> lines;
-  for (; f < FONTS; f++) {
-    lines = wrapped(fonts[f], it.text, width);
-    if ((int)lines.size() * lineH[f] <= bottom - top) break;
-  }
-  if (f == FONTS) f = FONTS - 1;
-  int maxLines = (bottom - top) / lineH[f];
-  for (int i = 0; i < (int)lines.size() && i < maxLines; i++) {
-    String shown = i == maxLines - 1 && (int)lines.size() > maxLines ? lines[i] + "..." : lines[i];
-    text(30, top + lineH[f] * (i + 1) - 10, fonts[f], shown.c_str());
-    if (it.done) canvas->drawFastHLine(30, top + lineH[f] * (i + 1) - 10 - lineH[f] / 3, textW(fonts[f], shown.c_str()), INK);
+  if (notesChildCount(noteOpen)) drawNoteSubnotes(it, top, bottom);
+  else {
+    // The words, as large as fits: big and bold when they're short.
+    const GFXfont *fonts[] = {&FreeSansBold24pt7b, &FreeSans18pt7b, &FreeSans12pt7b, &FreeSans9pt7b};
+    const int lineH[] = {58, 44, 32, 24};
+    const int FONTS = 4;
+    int f = 0;
+    std::vector<String> lines;
+    for (; f < FONTS; f++) {
+      lines = wrapped(fonts[f], it.text, width);
+      if ((int)lines.size() * lineH[f] <= bottom - top) break;
+    }
+    if (f == FONTS) f = FONTS - 1;
+    int maxLines = (bottom - top) / lineH[f];
+    for (int i = 0; i < (int)lines.size() && i < maxLines; i++) {
+      String shown = i == maxLines - 1 && (int)lines.size() > maxLines ? lines[i] + "..." : lines[i];
+      text(30, top + lineH[f] * (i + 1) - 10, fonts[f], shown.c_str());
+      if (it.done) canvas->drawFastHLine(30, top + lineH[f] * (i + 1) - 10 - lineH[f] / 3, textW(fonts[f], shown.c_str()), INK);
+    }
   }
 
   // The buttons.
-  noteButtonsFor(it);
+  noteButtonsFor(noteOpen);
   for (int i = 0; i < 4; i++) {
     if (!*noteButtons[i]) continue;
     int bx, by, bw;
@@ -255,47 +473,118 @@ static void drawNoteOpen() {
   }
 }
 
-// Steps the full-screen view to the next (+1) or previous (-1) item in list order.
+// Steps the full-screen view to the next (+1) or previous (-1) item: in list
+// order, or (fork) among a subnote's fellow subnotes.
 static void noteStep(int by) {
-  std::vector<int> order = notesOrder();
-  if (order.empty()) return;
+  if (noteOpen < 0) return;
+  std::vector<int> order = noteSiblings(noteOpen);
   int at = std::find(order.begin(), order.end(), noteOpen) - order.begin();
   at = ((at + by) % (int)order.size() + order.size()) % order.size();
   noteOpen = order[at];
   noteDeleteArmed = false;
+  if (!notesItems()[noteOpen].parent) noteSubPage = 0;  // a subnote's note keeps its page
 }
 
-// A tap while one item is open: the buttons; elsewhere does nothing.
+// Fork: a swipe while an item is open. Sideways: the next or previous item.
+// Up and down turn the pages of a note's subnotes; down from the first page
+// goes back, as before.
+static void noteOpenSwipe(int dx, int dy, bool vertical) {
+  int subs = notesChildCount(noteOpen);
+  if (!vertical) noteStep(dx > 0 ? 1 : -1);
+  else if (dy < 0) {
+    if (noteSubRows && (noteSubPage + 1) * noteSubRows < subs) noteSubPage++;
+  } else if (subs && noteSubPage > 0) noteSubPage--;
+  else noteBack();
+  render(false);
+}
+
+// Fork: the keyboard, for a subnote under `parent` or the name of a group.
+static void typeSubnote(int parent) {
+  keyboardBegin(noteKb, "", T(S_NOTE_SUB_TYPE), T(S_NOTE_SUB_HINT), 200);
+  noteKbParent = parent, noteKbGroup = false;
+  notesTyping = true;
+  render(false);
+}
+
+static void typeGroupName() {
+  keyboardBegin(noteKb, "", T(S_NOTE_GROUP_TYPE), T(S_NOTE_GROUP_HINT), 120);
+  noteKbParent = -1, noteKbGroup = true;
+  notesTyping = true;
+  render(false);
+}
+
+// Fork: the keyboard's words for a subnote or a group's name go straight in,
+// with no AI. False: they're a typed note, for the AI as before.
+static bool notesKbDone(const String &typed) {
+  if (noteKbGroup) {
+    noteKbGroup = false;
+    int at = typed.length() ? notesGroupPicked(typed) : -1;
+    if (at >= 0) notesSelectEnd(), noteOpen = at, noteSubPage = 0, noteDeleteArmed = false;
+    return true;
+  }
+  if (noteKbParent < 0) return false;
+  int parent = noteKbParent;
+  noteKbParent = -1;
+  if (!typed.length()) return true;
+  // The same kind as the last subnote added there, or as the note itself.
+  std::vector<int> kids = notesOrderOf(parent);
+  uint8_t kind = kids.empty() ? notesItems()[parent].kind : notesItems()[*std::max_element(kids.begin(), kids.end())].kind;
+  int at = notesAddChild(parent, typed, kind);
+  if (at < 0) return true;
+  noteOpen = notesParentOf(at);
+  kids = notesOrderOf(noteOpen);
+  noteSubPage = (std::find(kids.begin(), kids.end(), at) - kids.begin()) / max(1, noteSubRows);  // the page it's on
+  noteDeleteArmed = false;
+  return true;
+}
+
+// A tap while one item is open: the buttons; fork: the tick box at the top,
+// and a note's subnotes (the tick box, or the words to open one).
 static void noteOpenTap(int x, int y) {
+  std::vector<NoteItem> &items = notesItems();
   if (y < H - NOTE_BUTTON_H - 10) {
-    if (noteDeleteArmed) noteDeleteArmed = false, render(false);
+    bool wasArmed = noteDeleteArmed;
+    noteDeleteArmed = false;
+    if (y < BODY_Y + 64 && x < 76 && items[noteOpen].task) {
+      notesToggle(noteOpen);
+      return render(false);
+    }
+    if (noteSubRows && y >= noteSubTop && y < noteSubTop + noteSubRows * NOTE_ROW) {
+      int sub = noteSubRow[(y - noteSubTop) / NOTE_ROW];
+      if (sub >= 0) {
+        if (x < 70 && items[sub].task) notesToggle(sub);
+        else noteOpen = sub;
+        return render(false);
+      }
+    }
+    if (wasArmed) render(false);
     return;
   }
-  NoteItem &it = notesItems()[noteOpen];
   int i = constrain((x - 20) / ((W - 40) / 4), 0, 3);
-  noteButtonsFor(it);
+  noteButtonsFor(noteOpen);
   if (!*noteButtons[i]) return;
   if (i != 3) noteDeleteArmed = false;
+  NoteItem &it = items[noteOpen];
   switch (i) {
-    case 0: noteOpen = -1; break;
+    case 0: noteBack(); break;
     case 1:
-      if (it.task) notesToggle(noteOpen);
-      else notesSetTask(noteOpen, true);
+      if (it.task && !notesChildCount(noteOpen)) notesToggle(noteOpen);
+      else return typeSubnote(noteOpen);
       break;
-    case 2:
-      if (it.task || it.feature) notesSetTask(noteOpen, false);
-      else notesSetFeature(noteOpen);
-      break;
-    case 3:
+    case 2: notesSetKind(noteOpen, (it.kind + 1) % NK_KINDS); break;  // Task, Shopping, Note, Measurement, Feature request
+    case 3: {
       if (!noteDeleteArmed) {
         noteDeleteArmed = true;
         break;
       }
+      int parent = notesParentOf(noteOpen);  // a subnote goes back to its note
       notesDelete(noteOpen);
+      if (parent > noteOpen) parent--;  // one item fewer before it
       noteDeleteArmed = false;
-      noteOpen = -1;
+      noteOpen = parent;
       notesSay = T(S_NOTE_DELETED);
       break;
+    }
   }
   render(false);
 }
@@ -303,8 +592,17 @@ static void noteOpenTap(int x, int y) {
 // ---- the list
 
 // Fork: Select mode's buttons in the bottom strip, right to left: Done,
-// Delete (its count), All / None. Their boxes, for drawing and for taps.
-enum { SEL_DONE, SEL_DELETE, SEL_ALL, SEL_BUTTONS };
+// Delete (its count), All / None, Group. Their boxes, for drawing and for taps.
+enum { SEL_DONE, SEL_DELETE, SEL_ALL, SEL_GROUP, SEL_BUTTONS };
+
+// Every item the list shows is picked (All then reads None).
+static bool notesAllPicked() {
+  std::vector<int> order = notesOrder();
+  for (int i : order)
+    if (!notesItems()[i].picked) return false;
+  return !order.empty();
+}
+
 static const char *selLabel(int b, char *buf, size_t n) {
   int picked = notesPickedCount();
   switch (b) {
@@ -313,7 +611,8 @@ static const char *selLabel(int b, char *buf, size_t n) {
       if (!picked) return T(S_NOTE_DELETE);
       snprintf(buf, n, T(notesSelDeleteArmed ? S_NOTE_DELETE_N_SURE : S_NOTE_DELETE_N), picked);
       return buf;
-    default: return T(picked == (int)notesItems().size() ? S_NOTE_SEL_NONE : S_NOTE_SEL_ALL);
+    case SEL_GROUP: return T(S_NOTE_GROUP);
+    default: return T(notesAllPicked() ? S_NOTE_SEL_NONE : S_NOTE_SEL_ALL);
   }
 }
 
@@ -338,7 +637,7 @@ static void drawSelectStrip(int stripY, int pages) {
     selBox(b, stripY, x, y, w, h);
     left = x;
     bool filled = b == SEL_DELETE && notesSelDeleteArmed;
-    bool dim = b == SEL_DELETE && !notesPickedCount();
+    bool dim = (b == SEL_DELETE || b == SEL_GROUP) && !notesPickedCount();
     if (filled) canvas->fillRoundRect(x, y, w, h, 10, INK);
     else {
       canvas->drawRoundRect(x, y, w, h, 10, INK);
@@ -362,6 +661,7 @@ static void drawSelectStrip(int stripY, int pages) {
 
 // Fork: a tap in Select mode. A row ticks or unticks its item; the strip's buttons act.
 static void notesSelectTap(int x, int y) {
+  if (notesChipTap(x, y)) return;
   int stripY = noteStripY();
   if (y > stripY - 6) {
     for (int b = 0; b < SEL_BUTTONS; b++) {
@@ -371,8 +671,12 @@ static void notesSelectTap(int x, int y) {
       if (b != SEL_DELETE) notesSelDeleteArmed = false;
       if (b == SEL_DONE) notesSelectEnd();
       else if (b == SEL_ALL) {
-        bool all = notesPickedCount() == (int)notesItems().size();
-        for (NoteItem &it : notesItems()) it.picked = !all;
+        bool all = notesAllPicked();
+        notesClearPicks();
+        if (!all)
+          for (int i : notesOrder()) notesItems()[i].picked = true;
+      } else if (b == SEL_GROUP) {
+        if (notesPickedCount()) return typeGroupName();
       } else if (notesPickedCount()) {
         if (!notesSelDeleteArmed) notesSelDeleteArmed = true;
         else {
@@ -401,39 +705,19 @@ static void drawNotes(const char *busy = nullptr) {
     drawNoteOpen();
     if (noteOpen >= 0) return;
   }
-  std::vector<NoteItem> &items = notesItems();
   for (int &r : noteRowItem) r = -1;
   std::vector<int> order = notesOrder();
+  if (order.empty() && notesFilter >= 0) notesFilter = -1, order = notesOrder();  // fork: its kind has gone
   int pages = max(1, ((int)order.size() + NOTE_ROWS - 1) / NOTE_ROWS);
   if (notesPage >= pages) notesPage = 0;
 
   if (order.empty()) textCentre(W / 2, H / 2 - 30, &FreeSansBold18pt7b, T(S_NOTES_EMPTY));
+  else drawChips();  // fork
   for (int row = 0; row < NOTE_ROWS; row++) {
     int at = notesPage * NOTE_ROWS + row;
     if (at >= (int)order.size()) break;
-    const NoteItem &it = items[order[at]];
     noteRowItem[row] = order[at];
-    int y = NOTE_TOP + row * NOTE_ROW;
-    if (notesSelecting) pickMark(30, y + 8, it.picked);  // fork: Select mode
-    else if (it.task) checkBox(30, y + 8, it.done);
-    else if (it.feature) featureMark(44, y + 24);
-    else canvas->fillCircle(44, y + 22, 5, INK);
-    const GFXfont *font = it.task && !it.done ? &FreeSansBold12pt7b : &FreeSans12pt7b;
-    const char *mark = noteMarkLabel(it);
-    int markW = mark ? textW(&FreeSansBold9pt7b, mark) + 20 : 0, room = W - 130 - (mark ? markW + 10 : 0);
-    bool longer = textW(font, it.text.c_str()) > room;
-    String shown = fitted(font, it.text, longer ? room : room + 20);
-    text(76, y + 31, font, shown.c_str());
-    if (it.done) canvas->drawFastHLine(76, y + 23, textW(font, shown.c_str()), INK);
-    if (mark) notePill((longer ? W - 54 : W - 34) - markW, y + 8, markW, it.mark == NOTE_NEW, mark);
-    if (longer) {  // there's more: a small arrow says tap to read it all
-      int ax = W - 44, ay = y + 22;
-      for (int k = 0; k < 3; k++) {
-        canvas->drawLine(ax + k, ay - 8, ax + 7 + k, ay, INK);
-        canvas->drawLine(ax + 7 + k, ay, ax + k, ay + 8, INK);
-      }
-    }
-    if (row < NOTE_ROWS - 1) canvas->drawFastHLine(76, y + NOTE_ROW - 1, W - 106, INK);
+    drawNoteRow(order[at], NOTE_TOP + row * NOTE_ROW, row < NOTE_ROWS - 1);
   }
 
   // The bottom strip: what the AI said last, or what the board is doing now,

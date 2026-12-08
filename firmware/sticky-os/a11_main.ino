@@ -314,6 +314,7 @@ static void typedNoteResult(int r) {
   if (r == KB_CHANGED) return redrawSoon();
   if (r == KB_CANCEL) {
     notesTyping = false;
+    noteKbParent = -1, noteKbGroup = false;  // fork: a subnote or a group's name, not wanted now
     if (noteJobPending()) notesCancel();  // dictation on its way: nobody wants it now
     return render(false);
   }
@@ -325,6 +326,7 @@ static void typedNoteResult(int r) {
   notesTyping = false;
   String typed = noteKb.text;
   typed.trim();
+  if (notesKbDone(typed)) return render(false);  // fork: a subnote or a group's name: straight in
   if (!typed.length()) return render(false);
   String why;  // the AI's answer comes in the loop (notesFinish); the screen says "Thinking..." meanwhile
   if (!notesStart(JOB_TYPED, nullptr, 0, typed, why)) notesSay = why;
@@ -337,6 +339,7 @@ static void typedNoteTap(int x, int y) { typedNoteResult(keyboardTap(noteKb, x, 
 static void typeNote() {
   keyboardBegin(noteKb, "", T(S_NOTE_TYPE), T(S_NOTE_TYPE_HINT), 300);
   notesTyping = true;
+  noteKbParent = -1, noteKbGroup = false;
   noteOpen = -1;
   render(false);
 }
@@ -512,12 +515,7 @@ static void swipe(int x0, int y0, int dx, int dy) {
   if (app == APP_RECIPES && recipesSwipe(dx, dy)) return;
   if (app == APP_NOTES && notesTyping) return;            // typing: a sloppy tap mustn't change app
   if (app == APP_SETTINGS && (wifiTyping || wifiJoining)) return;
-  if (app == APP_NOTES && noteOpen >= 0) {  // one item open: sideways steps through them, down closes it
-    if (!vertical) noteStep(dx > 0 ? 1 : -1);
-    else if (dy > 0) noteOpen = -1;
-    render(false);
-    return;
-  }
+  if (app == APP_NOTES && noteOpen >= 0) return noteOpenSwipe(dx, dy, vertical);  // sideways steps through them, down closes it
   if (app == APP_ASK && askSwipe(dx, dy)) return;  // fork: its lists, and the chat's earlier questions
   if ((app == APP_SETTINGS || app == APP_ABOUT) && vertical) return listScroll(dy < 0 ? 1 : -1);
   if (app == APP_NOTES && vertical) {  // the list: up and down turn the page
@@ -617,8 +615,8 @@ static void action() {  // OK, or a tap in the middle of the screen
   }
   if (app == APP_NOTES && notesTyping) return typedNoteResult(KB_DONE);  // OK: Done
   if (app == APP_NOTES && noteJobPending()) return notesStop();  // OK: Cancel while it's thinking
-  if (app == APP_NOTES && noteOpen >= 0) {  // one item open: OK goes back to the list
-    noteOpen = -1;
+  if (app == APP_NOTES && noteOpen >= 0) {  // one item open: OK goes back to the list (fork: a subnote, to its note)
+    noteBack();
     render(false);
     return;
   }
@@ -702,6 +700,7 @@ static void tap(int x, int y) {
   if (app == APP_NOTES && notesTyping) return typedNoteTap(x, y);
   if (app == APP_NOTES && noteOpen < 0 && noteJobPending()) return notesStop();  // the Thinking card says "tap to cancel"
   if (app == APP_NOTES && noteOpen < 0 && notesSelecting) return notesSelectTap(x, y);  // fork: Select mode
+  if (app == APP_NOTES && noteOpen < 0 && notesChipTap(x, y)) return;  // fork: the filter chips
   if (app == APP_NOTES && noteOpen < 0 && onSelectButton(x, y)) {  // fork: into Select mode
     notesSelecting = true, notesSelDeleteArmed = false;
     notesClearPicks();
@@ -717,7 +716,7 @@ static void tap(int x, int y) {
     int item = noteRowItem[(y - NOTE_TOP) / NOTE_ROW];
     if (item < 0) return;
     if (x < 70 && notesItems()[item].task) notesToggle(item);  // the tick box
-    else noteOpen = item, noteDeleteArmed = false;              // the words: read it all
+    else noteOpen = item, noteDeleteArmed = false, noteSubPage = 0;  // the words: read it all
     render(false);
     return;
   }
@@ -995,7 +994,7 @@ static void devCommands() {
       int n = line.substring(10).toInt();
       if (n < 0 || n >= (int)order.size()) Serial.printf("note: no item %d (%d in the list)\n", n, (int)order.size());
       else {
-        screen = SCREEN_APP, app = APP_NOTES, notesTyping = false, noteOpen = order[n], noteDeleteArmed = false;
+        screen = SCREEN_APP, app = APP_NOTES, notesTyping = false, noteOpen = order[n], noteDeleteArmed = false, noteSubPage = 0;
         render(false);
         Serial.printf("note: open %d: %s\n", n, notesItems()[noteOpen].text.c_str());
       }
