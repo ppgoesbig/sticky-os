@@ -142,6 +142,7 @@
 #include "recipes.h"
 #include "settings.h"
 #include "ota.h"
+#include "voicecmd.h"  // fork: spoken commands in AI Notes (fork_voicecmd.ino)
 #include "src/sticky_drivers/epaper_panel.h"
 #include "src/sticky_drivers/gt911.h"
 #include "src/brand/brand.h"
@@ -417,6 +418,7 @@ static String crashLine;          // fork, About: "net @ 0x4201abcd < 0x42...", 
 static void askVoice(bool byTouch);  // fork, Ask: listen (OK held, or the microphone tapped), then ask
 static void action();                          // fork (v1.16.1): declared here, as Arduino makes no prototype for a function declared anywhere
 static void keyDo(int what, const char *why);  // fork (v1.16.1): a button's set up done (a11_main.ino)
+static void voiceCmdRun(const VoiceCmd &cmd, const String &say);  // fork: a spoken command (fork_voicecmd.ino)
 static void askArrived(const String &say, const String &heard, const String &answer);
 static HassBoard *hassBoard;         // fork, Smart home (homeapp.ino): the states, in PSRAM, under dataLock
 static String hassError;             // fork, Smart home: why the last read failed, "" when it worked; under dataLock

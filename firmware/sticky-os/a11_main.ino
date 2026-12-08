@@ -399,6 +399,11 @@ static void notesPoll() {
   if (notesJobIsRecipe(kind)) return recipeArrived(say, heard, raw);
   if (kind == JOB_GAME) return gamesAiArrived(say, raw);
   if (notesJobIsAsk(kind)) return askArrived(say, heard, raw);  // fork
+  VoiceCmd cmd;
+  if ((kind == JOB_NOTE || kind == JOB_TYPED) && notesTakeCommand(cmd)) {  // fork: "5 minute timer" and the like
+    if (serialVoice) Serial.printf("voice: command \"%s\"\n", heard.c_str()), serialVoice = false;
+    return voiceCmdRun(cmd, say);
+  }
   bool recipeTyping = screen == SCREEN_APP && app == APP_RECIPES && recipeMode == RM_TYPING;  // the same keyboard
   bool gameTyping = screen == SCREEN_APP && app == APP_GAMES && gamesTyping();
   if (kind == JOB_DICTATE) {

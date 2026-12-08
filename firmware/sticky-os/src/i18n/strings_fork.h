@@ -169,3 +169,4 @@ S(S_TIMER_PAD_HINT, "hours : minutes")  // under the typed length, 12pt
 S(S_TIMER_START, "Start")  // the keypad's start key, bold 12pt, ~90 px
 S(S_TIMER_DEL, "Del")  // the keypad's delete key, bold 12pt, ~90 px
 S(S_TIMER_CANCEL, "Cancel")  // back to the lengths, bold 12pt
+S(S_VOICE_APP_HIDDEN, "%s is hidden. Show it in Settings > Apps.")  // Notes, after "open <app>" said for a hidden app
