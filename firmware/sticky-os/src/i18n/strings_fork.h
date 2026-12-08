@@ -78,6 +78,13 @@ S(S_ASK_REPLY_HINT, "Asking now replies to question %d")  // over the strip, an 
 S(S_NOTE_FEATURE, "Feature request")  // Notes: what the open item is, bold 12pt
 S(S_NOTE_MAKE_FEATURE, "Feature")  // Notes: a button (a quarter of the width): the note becomes a feature request
 S(S_N_NOTES_SAVED_FEATURE, " Saved it as a feature request.")  // follows S_N_NOTES_NO_KEY and the like (mind the space in front)
+S(S_NOTE_SELECT_HINT, "Tap items to select them")  // Notes, Select mode: the bottom line before any is picked
+S(S_NOTE_N_SELECTED, "%ld selected|%ld selected")  // plural forms: how many are picked
+S(S_NOTE_SEL_ALL, "All")  // Notes, Select mode: a button, bold 12pt, picks every item
+S(S_NOTE_SEL_NONE, "None")  // the same button once all are picked
+S(S_NOTE_DELETE_N, "Delete %d")  // a button: deletes the picked items
+S(S_NOTE_DELETE_N_SURE, "Delete %d?")  // the same button, armed: tap again
+S(S_NOTE_N_DELETED, "Deleted %ld item.|Deleted %ld items.")  // plural forms: the bottom line after
 S(S_SET_BATTERY, "Battery")  // Settings, Sound and power: the battery's page, its graph and numbers
 S(S_BATT_LINK, "%d%%, its history")  // under Battery on the main page
 S(S_BATT_LINK_USB, "%d%%, on USB power")

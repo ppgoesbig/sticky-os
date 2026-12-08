@@ -10,6 +10,7 @@ struct NoteItem {
   uint32_t added;  // unix seconds; 0 for items saved before this was kept
   uint8_t mark = 0;  // NOTE_NEW / NOTE_CHANGED: the last AI answer did this (RAM only, never saved)
   bool feature = false;  // fork: a feature request, a note kept on its own part of the list
+  bool picked = false;   // fork: ticked in the list's Select mode, to delete several at once (RAM only, never saved)
 };
 enum : uint8_t { NOTE_NEW = 1, NOTE_CHANGED = 2 };
 
@@ -20,6 +21,11 @@ void notesToggle(int index);          // tick or untick a task; saved at once
 void notesSetTask(int index, bool task);  // a note becomes a task, or the other way; saved
 void notesSetFeature(int index);          // fork: an item becomes a feature request; saved
 void notesDelete(int index);          // saved at once
+// Fork: Select mode. Every item with `picked` set goes, the list saved once;
+// returns how many went. notesClearPicks() unticks them all (RAM only).
+int notesDeletePicked();
+int notesPickedCount();
+void notesClearPicks();
 
 // What the last answer added (NOTE_NEW) or ticked (NOTE_CHANGED) stays
 // marked on screen for a while: the Notes screen clears the marks when the

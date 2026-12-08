@@ -701,6 +701,12 @@ static void tap(int x, int y) {
   if (app == APP_GAMES) return gamesTap(x, y);
   if (app == APP_NOTES && notesTyping) return typedNoteTap(x, y);
   if (app == APP_NOTES && noteOpen < 0 && noteJobPending()) return notesStop();  // the Thinking card says "tap to cancel"
+  if (app == APP_NOTES && noteOpen < 0 && notesSelecting) return notesSelectTap(x, y);  // fork: Select mode
+  if (app == APP_NOTES && noteOpen < 0 && onSelectButton(x, y)) {  // fork: into Select mode
+    notesSelecting = true, notesSelDeleteArmed = false;
+    notesClearPicks();
+    return render(false);
+  }
   if (app == APP_NOTES && noteOpen < 0 && onMicButton(x, y)) {
     voiceNote(true);
     return;
