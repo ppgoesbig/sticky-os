@@ -56,9 +56,11 @@ S(S_ASK_TYPE, "Ask")  // the keyboard's label
 S(S_ASK_TYPE_HINT, "Ask anything")  // the empty field
 S(S_ASK_MODEL, "AI model")  // Ask: the page that picks the model, bold 18pt
 S(S_ASK_M_HAIKU, "Quick and cheap")  // under a model's name
-S(S_ASK_M_GPT, "OpenAI's small model")
-S(S_ASK_M_GEMINI, "Google's quick model")
-S(S_ASK_M_SONNET, "The smartest; slower, and costs more")
+S(S_ASK_M_EMBER, "The cheapest; quick and fairly smart")
+S(S_ASK_M_TERRA, "The quickest to answer")
+S(S_ASK_M_NEON, "Quick, and smart for the price")
+S(S_ASK_M_SOL, "The smartest for the price; slower")
+S(S_ASK_M_SONNET, "Anthropic's big model; slower, costs more")
 S(S_ASK_MODEL_NOTES, "Same as Notes")  // a choice: the model the notes use, its name under it
 S(S_ASK_MODEL_FIXED, "Ask uses the model Notes uses. With OpenRouter as the AI service (in setup), you can pick one here.")
 S(S_ASK_WEB, "Web search")  // a switch on the model page

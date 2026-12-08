@@ -458,7 +458,8 @@ static int askChat(const String &about, const String &history, const String &mod
                 "\"messages\":[{\"role\":\"system\",\"content\":\"" + jsonEscape(askInstructions(web) + "\n" + about) + "\"}," +
                 history + (history.length() ? "," : "") + "{\"role\":\"user\",\"content\":\"" + jsonEscape(heard) + "\"}]";
   // Thinking makes the first word slow: as little as each family allows (Claude doesn't, unless asked).
-  if (router && (model.startsWith("openai/") || model.startsWith("google/"))) body += ",\"reasoning\":{\"effort\":\"low\"}";
+  if (router && (model.startsWith("openai/") || model.startsWith("google/") || model.startsWith("meta/")))
+    body += ",\"reasoning\":{\"effort\":\"low\"}";
   else if (!router && model.startsWith("gpt-5")) body += ",\"reasoning_effort\":\"low\"";
   if (web) body += ",\"tools\":[{\"type\":\"openrouter:web_search\"}]";
   body += "}";
