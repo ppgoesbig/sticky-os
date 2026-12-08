@@ -169,12 +169,116 @@ static void measureMark(int cx, int cy) {
   for (int k = 0; k < 5; k++) canvas->drawFastVLine(cx - 8 + 4 * k, cy - 5, k % 2 ? 3 : 6, INK);
 }
 
+// ---- fork: a measurement's diagram (measure.h reads the sizes from its words)
+
+static void boldLine(int x0, int y0, int x1, int y1) {
+  canvas->drawLine(x0, y0, x1, y1, INK);
+  if (abs(x1 - x0) > abs(y1 - y0)) canvas->drawLine(x0, y0 + 1, x1, y1 + 1, INK);
+  else canvas->drawLine(x0 + 1, y0, x1 + 1, y1, INK);
+}
+
+// The edges at the back, which the front hides: dashes about 5 pixels long.
+static void dashLine(int x0, int y0, int x1, int y1) {
+  int n = max(1, (int)(hypotf(x1 - x0, y1 - y0) / 5));
+  for (int k = 0; k < n; k += 2) {
+    int k1 = min(k + 1, n);
+    canvas->drawLine(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, x0 + (x1 - x0) * k1 / n, y0 + (y1 - y0) * k1 / n, INK);
+  }
+}
+
+// Half an ellipse round cx, cy: the front (lower) half, or the back half.
+static void ellipseHalf(int cx, int cy, int rx, int ry, bool front, bool dashed, bool bold) {
+  const int N = 24;
+  int px = 0, py = 0;
+  for (int k = 0; k <= N; k++) {
+    float a = (front ? 0 : PI) + PI * k / N;
+    int x = cx + lroundf(rx * cosf(a)), y = cy + lroundf(ry * sinf(a));
+    if (k && (!dashed || k % 2)) {
+      canvas->drawLine(px, py, x, y, INK);
+      if (bold) canvas->drawLine(px, py + 1, x, y + 1, INK);
+    }
+    px = x, py = y;
+  }
+}
+
+// Each size at least a fifth of the largest, so a thin shelf or a long pipe still reads as one.
+static void measureProportions(const Measure &m, int count, float *out) {
+  float top = 0;
+  for (int i = 0; i < count; i++) top = max(top, m.mm[i]);
+  for (int i = 0; i < count; i++) out[i] = max(m.mm[i], top / 5);
+}
+
+// The box, cylinder or rectangle, as large as fits the area x, y, w, h with its
+// sizes written beside its edges. Box: oblique, its depth going back up to the right.
+static void drawMeasure(const Measure &m, int x, int y, int w, int h) {
+  const GFXfont *f = &FreeSans12pt7b;
+  float d[3];
+  measureProportions(m, m.shape == MS_BOX ? 3 : 2, d);
+  if (m.shape == MS_CYLINDER) {
+    int right = textW(f, m.label[1]) + 30, top = 36, aw = w - right - 10, ah = h - top - 6;
+    float s = min(aw / d[0], ah / (d[1] + 0.36f * d[0]));
+    int rx = d[0] * s / 2, ry = max(4, (int)(0.18f * d[0] * s)), ch = d[1] * s;
+    int cx = x + 10 + aw / 2, ty = y + top + ry + (ah - ch - 2 * ry) / 2, by = ty + ch;
+    for (int k = 0; k < 2; k++) canvas->drawEllipse(cx, ty, rx - k, ry - k, INK);
+    boldLine(cx - rx, ty, cx - rx, by);
+    boldLine(cx + rx - 1, ty, cx + rx - 1, by);
+    ellipseHalf(cx, by, rx, ry, true, false, true);
+    ellipseHalf(cx, by, rx, ry, false, true, false);
+    // The diameter across the top, the height up the right side.
+    dashLine(cx - rx, ty, cx + rx, ty);
+    String dia = String("\xc3\x98 ") + m.label[0];
+    textCentre(cx, ty - ry - 10, f, dia.c_str());
+    int hx = cx + rx + 14;
+    canvas->drawFastVLine(hx, ty, ch, INK);
+    canvas->drawFastHLine(hx - 5, ty, 11, INK), canvas->drawFastHLine(hx - 5, by, 11, INK);
+    text(hx + 10, ty + ch / 2 + 8, f, m.label[1]);
+    return;
+  }
+  int iw = m.shape == MS_BOX ? 2 : 1;  // which size is the height
+  int left = textW(f, m.label[iw]) + 18, bottom = 36, right = m.shape == MS_BOX ? textW(f, m.label[1]) + 16 : 10;
+  int aw = w - left - right, ah = h - bottom - 10;
+  float depth = m.shape == MS_BOX ? d[1] : 0;
+  float s = min(aw / (d[0] + 0.5f * depth), ah / (d[iw] + 0.35f * depth));
+  int fw = d[0] * s, fh = d[iw] * s, ox = 0.5f * depth * s, oy = -(int)(0.35f * depth * s);
+  int bx = x + left + (aw - fw - ox) / 2, by = y + 10 + (ah - fh + oy) / 2 + fh - oy;
+  if (m.shape == MS_BOX) {
+    dashLine(bx + ox, by + oy, bx, by);  // the three edges at the back corner, hidden
+    dashLine(bx + ox, by + oy, bx + ox, by - fh + oy);
+    dashLine(bx + ox, by + oy, bx + fw + ox, by + oy);
+    boldLine(bx, by - fh, bx + ox, by - fh + oy);  // the top, and the right side
+    boldLine(bx + fw, by - fh, bx + fw + ox, by - fh + oy);
+    boldLine(bx + ox, by - fh + oy, bx + fw + ox, by - fh + oy);
+    boldLine(bx + fw, by, bx + fw + ox, by + oy);
+    boldLine(bx + fw + ox, by - fh + oy, bx + fw + ox, by + oy);
+    text(bx + fw + ox / 2 + 10, by + oy / 2 + 22, f, m.label[1]);  // the depth, by the edge going back
+  }
+  for (int k = 0; k < 2; k++) canvas->drawRect(bx + k, by - fh + k, fw - 2 * k, fh - 2 * k + 1, INK);  // the front
+  textCentre(bx + fw / 2, by + 30, f, m.label[0]);
+  textRight(bx - 12, by - fh / 2 + 8, f, m.label[iw]);
+}
+
+// A measurement's mark in a list: a small box or cylinder, else a ruler (28 x 28 at x, y).
+static void measureIcon(const NoteItem &it, int x, int y) {
+  Measure m;
+  measureParse(it.text.c_str(), m);
+  if (m.shape == MS_BOX) {
+    canvas->drawRect(x + 2, y + 10, 16, 16, INK), canvas->drawRect(x + 3, y + 11, 14, 14, INK);
+    canvas->drawLine(x + 2, y + 10, x + 10, y + 2, INK), canvas->drawLine(x + 18, y + 10, x + 26, y + 2, INK);
+    canvas->drawLine(x + 18, y + 25, x + 26, y + 17, INK);
+    canvas->drawFastHLine(x + 10, y + 2, 17, INK), canvas->drawFastVLine(x + 26, y + 2, 16, INK);
+  } else if (m.shape == MS_CYLINDER) {
+    canvas->drawEllipse(x + 14, y + 6, 10, 4, INK);
+    canvas->drawFastVLine(x + 4, y + 6, 16, INK), canvas->drawFastVLine(x + 24, y + 6, 16, INK);
+    ellipseHalf(x + 14, y + 22, 10, 4, true, false, true);
+  } else measureMark(x + 14, y + 14);
+}
+
 // Fork: an item's mark, in the 28 x 28 square whose top-left is x, y: a tick
-// box (tasks and shopping), a bulb, a ruler, or a dot for a note.
+// box (tasks and shopping), a bulb, a box, cylinder or ruler (a measurement), or a dot for a note.
 static void kindMark(const NoteItem &it, int x, int y) {
   if (it.task) checkBox(x, y, it.done);
   else if (it.kind == NK_FEATURE) featureMark(x + 14, y + 16);
-  else if (it.kind == NK_MEASURE) measureMark(x + 14, y + 14);
+  else if (it.kind == NK_MEASURE) measureIcon(it, x, y);
   else canvas->fillCircle(x + 14, y + 14, 5, INK);
 }
 
@@ -399,6 +503,33 @@ static void drawNoteSubnotes(const NoteItem &it, int top, int bottom) {
   }
 }
 
+// The open measurement: its words and volume, and the diagram (sideways: the
+// words on the left, the diagram on the right; upright: one over the other).
+static void drawMeasureOpen(const NoteItem &it, const Measure &m, int top, int bottom) {
+  char vol[24], line[48] = "";
+  if (measureVolume(m, vol, sizeof vol)) snprintf(line, sizeof line, T(S_NOTE_VOLUME), vol);
+  bool wide = W > H;
+  int width = wide ? W / 2 - 60 : W - 60;
+  int room = wide ? bottom - top - (*line ? 40 : 0) : 2 * 40;
+  const GFXfont *font = &FreeSansBold18pt7b;
+  int lineH = 40;
+  std::vector<String> lines = wrapped(font, it.text, width);
+  if ((int)lines.size() * lineH > room) font = &FreeSans12pt7b, lineH = 30, lines = wrapped(font, it.text, width);
+  int n = min((int)lines.size(), max(1, room / lineH));
+  for (int i = 0; i < n; i++) {
+    String shown = i == n - 1 && (int)lines.size() > n ? fitted(font, lines[i] + " " + lines[i + 1], width) : lines[i];
+    text(30, top + lineH * (i + 1) - 8, font, shown.c_str());
+  }
+  int below = top + n * lineH;
+  if (wide) {
+    if (*line) text(30, below + 34, &FreeSans12pt7b, line);
+    drawMeasure(m, W / 2, top, W / 2 - 30, bottom - top);
+  } else {
+    if (*line) text(30, bottom - 6, &FreeSans12pt7b, line);
+    drawMeasure(m, 30, below + 10, W - 60, bottom - below - 10 - (*line ? 36 : 0));
+  }
+}
+
 static void drawNoteOpen() {
   std::vector<NoteItem> &items = notesItems();
   if (noteOpen < 0 || noteOpen >= (int)items.size()) {
@@ -436,7 +567,9 @@ static void drawNoteOpen() {
   canvas->drawFastHLine(30, y + 48, W - 60, INK);
 
   int top = y + 62, bottom = H - NOTE_BUTTON_H - 24, width = W - 60;
+  Measure measure;
   if (notesChildCount(noteOpen)) drawNoteSubnotes(it, top, bottom);
+  else if (it.kind == NK_MEASURE && measureParse(it.text.c_str(), measure)) drawMeasureOpen(it, measure, top, bottom);  // fork
   else {
     // The words, as large as fits: big and bold when they're short.
     const GFXfont *fonts[] = {&FreeSansBold24pt7b, &FreeSans18pt7b, &FreeSans12pt7b, &FreeSans9pt7b};

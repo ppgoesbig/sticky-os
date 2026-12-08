@@ -25,6 +25,8 @@ jobs:
         run: firmware/test/subway/run.sh
       - name: AI Notes spoken commands
         run: firmware/test/voicecmd/run.sh
+      - name: Notes' measurements (box, cylinder)
+        run: firmware/test/measure/run.sh
       - name: Notes' import (backups and lists)
         run: firmware/test/notesimport/run.sh
       - name: Translations
