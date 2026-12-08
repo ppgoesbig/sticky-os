@@ -30,7 +30,7 @@ static int cpuMhz = 240;
 static int wifiPs = -1;      // the power save asked for last: WIFI_PS_MIN_MODEM or WIFI_PS_MAX_MODEM
 
 static bool powerInUse() {
-  return millis() - lastActivity < POWER_BUSY_MS || aiOnNetwork() || updState() == UPD_INSTALLING || setupMode || filesServer;
+  return millis() - lastActivity < POWER_BUSY_MS || netFastHeld() > 0 || aiOnNetwork() || updState() == UPD_INSTALLING || setupMode || filesServer;
 }
 
 // show() calls this after each refresh.
@@ -42,7 +42,8 @@ static void powerShown(bool full) {
 // The loop, each pass (cheap: it only acts on a change).
 static void powerTick() {
   int want = powerInUse() ? 240 : 80;
-  if (want != cpuMhz && setCpuFrequencyMhz(want)) {
+  cpuMhz = getCpuFrequencyMhz();  // v1.17.1: the network task may have raised it (NetFast)
+  if (want != cpuMhz && netCpuMhz(want)) {
     cpuMhz = want;
     Serial.printf("power: CPU %d MHz\n", want);
   }

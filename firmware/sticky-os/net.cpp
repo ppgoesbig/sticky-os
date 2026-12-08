@@ -94,6 +94,36 @@ void netTrust(WiFiClientSecure &tls, bool own) {
   tls.setHandshakeTimeout(NET_HANDSHAKE_S);  // the core's default is 120 s
 }
 
+static volatile int fastHeld;
+static SemaphoreHandle_t cpuLock;
+static portMUX_TYPE fastMux = portMUX_INITIALIZER_UNLOCKED;
+
+bool netCpuMhz(int mhz) {
+  if (!cpuLock) {  // the first call: setup()'s loop task, before the network task starts
+    portENTER_CRITICAL(&fastMux);
+    static StaticSemaphore_t buf;
+    if (!cpuLock) cpuLock = xSemaphoreCreateMutexStatic(&buf);
+    portEXIT_CRITICAL(&fastMux);
+  }
+  xSemaphoreTake(cpuLock, portMAX_DELAY);
+  bool ok = (int)getCpuFrequencyMhz() == mhz || setCpuFrequencyMhz(mhz);
+  xSemaphoreGive(cpuLock);
+  return ok;
+}
+
+NetFast::NetFast() {
+  portENTER_CRITICAL(&fastMux);
+  fastHeld = fastHeld + 1;
+  portEXIT_CRITICAL(&fastMux);
+  if (getCpuFrequencyMhz() < 240 && netCpuMhz(240)) Serial.println("power: CPU 240 MHz for the network");
+}
+NetFast::~NetFast() {
+  portENTER_CRITICAL(&fastMux);
+  fastHeld = fastHeld - 1;
+  portEXIT_CRITICAL(&fastMux);
+}
+int netFastHeld() { return fastHeld; }
+
 static volatile int tlsOpen, tlsPeak;
 static volatile uint32_t tlsLowest = UINT32_MAX;
 static portMUX_TYPE tlsMux = portMUX_INITIALIZER_UNLOCKED;

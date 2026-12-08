@@ -238,6 +238,7 @@ static void netTask(void *) {
         fetchAsk[which] = false;
         bool ok = false;
         String error;
+        NetFast fast;  // fork (v1.17.1): full speed for this fetch, its handshake and a calendar's expansion (net.h)
         if (which == APP_WEATHER) {
           Weather fresh;
           ok = fetchWeather(fresh, error);

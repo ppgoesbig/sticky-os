@@ -121,13 +121,29 @@ bool netReadBody(HTTPClient &http, String &out, size_t max);
 // sleeps one tick once 100 ms have gone by without one.
 void netBreathe();
 
+// Fork (v1.17.1): the CPU at full speed while the network works. v1.16 runs the
+// CPU at 80 MHz when nobody's using the board; a TLS handshake's key exchange
+// (software elliptic-curve maths that never yields) then took the network task
+// past the task watchdog's 5 s on core 0, and the board restarted every 30
+// minutes, at the weather's refresh. A NetTls holds one of these, and the
+// network task holds one around each round of fetches (a calendar's expansion
+// runs after its TLS session has closed).
+struct NetFast {
+  NetFast();
+  ~NetFast();
+};
+int netFastHeld();                // NetFasts held now: fork_power.ino keeps the CPU at 240 MHz while any is
+bool netCpuMhz(int mhz);          // the CPU's speed, set from either task (one at a time); true when it is that now
+
 // TLS sessions open now, for telemetry: each costs 40-50 KB of internal
 // RAM. Hold a NetTls while one is open.
 struct NetTls {
   NetTls();
   ~NetTls();
+  struct NetFast fast;  // fork (v1.17.1): full speed for the handshake
 };
 int netTlsPeak();                 // the most open at once since the last call (then reset)
+
 int netTlsOpen();  // fork (v1.16): TLS sessions open now (fork_power.ino keeps WiFi's light power save while any is)
 uint32_t netTlsLowestBlock();     // the smallest largest-free-internal-block seen as one opened (then reset)
 
