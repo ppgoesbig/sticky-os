@@ -415,6 +415,8 @@ static int askMode;               // fork, Ask: the chat, or one of its lists (t
 static String restartLine;        // fork, About: "power dip (brownout) at 10:23, Dec 8", the last start not from sleep (fork_crash.ino)
 static String crashLine;          // fork, About: "net @ 0x4201abcd < 0x42...", the last crash (fork_crash.ino); "" with none
 static void askVoice(bool byTouch);  // fork, Ask: listen (OK held, or the microphone tapped), then ask
+static void action();                          // fork (v1.16.1): declared here, as Arduino makes no prototype for a function declared anywhere
+static void keyDo(int what, const char *why);  // fork (v1.16.1): a button's set up done (a11_main.ino)
 static void askArrived(const String &say, const String &heard, const String &answer);
 static HassBoard *hassBoard;         // fork, Smart home (homeapp.ino): the states, in PSRAM, under dataLock
 static String hassError;             // fork, Smart home: why the last read failed, "" when it worked; under dataLock
