@@ -1051,11 +1051,15 @@ static int wholeTemp(float t) {
 }
 
 // The fonts have no degree sign: a small ring stands in. Returns where the text ended.
-static int tempText(int x, int y, const GFXfont *font, float value, int decimals, const char *unit, int ring = 4) {
-  char number[12];
-  snprintf(number, sizeof number, "%.*f", decimals, value);
+static void tempNumber(char *number, size_t size, float value, int decimals) {
+  snprintf(number, size, "%.*f", decimals, value);
   if (number[0] == '-' && strspn(number + 1, "0.") == strlen(number + 1)) memmove(number, number + 1, strlen(number));  // "-0" -> "0"
   decimalFix(number);
+}
+
+static int tempText(int x, int y, const GFXfont *font, float value, int decimals, const char *unit, int ring = 4) {
+  char number[12];
+  tempNumber(number, sizeof number, value, decimals);
   text(x, y, font, number);
   int at = canvas->getCursorX() + ring + 2;
   int top = y - font->yAdvance * (ring > 4 ? 2 : 1) * 6 / 10;  // about the top of the digits
@@ -1064,6 +1068,13 @@ static int tempText(int x, int y, const GFXfont *font, float value, int decimals
   canvas->setCursor(at + ring + 3, y);
   canvas->print(unit);
   return canvas->getCursorX();
+}
+
+// Fork: how wide tempText() draws, to centre it (the home screen's weather).
+static int tempTextW(const GFXfont *font, float value, int decimals, const char *unit, int ring = 4) {
+  char number[12];
+  tempNumber(number, sizeof number, value, decimals);
+  return textW(font, number) + 2 * ring + 5 + textW(font, unit);
 }
 
 static void batteryIcon(int x, int y) {  // 40 x 18, top-left at x, y; fork: charging, the bolt inside it
@@ -1185,7 +1196,7 @@ static void drawBar() {
   else if (updScreen) utf8Copy(line, T(S_BAR_UPDATING), sizeof line);
   else if (screen == SCREEN_QUICK) utf8Copy(line, T(TALL ? S_BAR_QUICK_SHORT : S_BAR_QUICK), sizeof line);
   else if (screen == SCREEN_WELCOME) utf8Copy(line, T(S_BAR_WELCOME), sizeof line);
-  else if (screen == SCREEN_HOME) utf8Copy(line, T(S_BAR_HOME), sizeof line);
+  else if (screen == SCREEN_HOME) line[0] = 0;  // fork: no "Home" over the big clock
   else if (app == APP_PHOTOS && photoTotal()) {  // which album, and where in it
     bool board = photoIndex < photoStoreCount();
     int n = board ? photoStoreCount() : photoTotal() - photoStoreCount(), at = board ? photoIndex : photoIndex - photoStoreCount();
@@ -1234,6 +1245,14 @@ static int bigTime(const GFXfont *f, const char *s, int cx, int top) {
   return height;
 }
 
+// The time as the big digits show it: 12-hour (Settings) without a leading zero
+// and without AM/PM, as phones do. The Clock and, fork, the home screen.
+static void clockDigitsText(char *out, size_t size, const struct tm &tm) {
+  int hour = tm.tm_hour;
+  if (settings.clock12) hour = hour % 12 ? hour % 12 : 12;
+  snprintf(out, size, settings.clock12 ? "%d:%02d" : "%02d:%02d", hour, tm.tm_min);
+}
+
 static void drawClock() {
   // Fork: real digits (bigTime), the big ones across, the smaller ones upright;
   // 12-hour time (Settings) without a leading zero and without AM/PM, as phones do.
@@ -1241,10 +1260,8 @@ static void drawClock() {
   time_t t = time(nullptr);
   struct tm tm = *localtime(&t);
   char line[64];
-  int hour = tm.tm_hour;
-  if (settings.clock12) hour = hour % 12 ? hour % 12 : 12;
   if (!known) strlcpy(line, "--:--", sizeof line);
-  else snprintf(line, sizeof line, settings.clock12 ? "%d:%02d" : "%02d:%02d", hour, tm.tm_min);
+  else clockDigitsText(line, sizeof line, tm);
   int y = BODY_Y + (TALL ? 150 : 46);
   int below = y + bigTime(TALL ? &ClockDigits120 : &ClockDigits178, line, W / 2, y);
   if (!known) {

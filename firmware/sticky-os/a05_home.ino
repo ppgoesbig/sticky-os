@@ -211,9 +211,20 @@ static std::vector<int> homeApps() {
   return out;
 }
 
+// Fork: the top of home, over the icons: the time in the Clock's big digits and
+// the weather under it, both centred. Where they go, from the top of the body.
+struct HomeHero { int clockTop, weatherY, height; };  // weatherY: the middle of the weather's row
+static HomeHero homeHero() {
+  HomeHero t;
+  t.clockTop = BODY_Y + (TALL ? 20 : 8);
+  t.weatherY = t.clockTop + ClockDigits120.yAdvance + (TALL ? 44 : 34);
+  t.height = t.weatherY + (TALL ? 50 : 36) - BODY_Y;
+  return t;
+}
+
 static HomeLayout homeLayout() {
   HomeLayout L;
-  L.widgetH = TALL ? 220 : 116;
+  L.widgetH = homeHero().height;
   L.cols = TALL ? 3 : 4;
   L.cellW = (W - 32) / L.cols;
   L.cellH = TALL ? 165 : 150;
@@ -247,53 +258,38 @@ static bool homeCell(int slot, int &x, int &y, int &w, int &h) {  // false: scro
   return true;
 }
 
-static const CalEvent *nextEvent() {
-  uint32_t t = time(nullptr);
-  for (const CalEvent &e : events)
-    if (e.allDay ? e.start + 86400 > t : e.end > t) return &e;
-  return nullptr;
-}
-
-// The widget: the time and date, the weather outside and the next event.
+// The widget: the time, big, and the weather outside under it. Fork: no date
+// and no next event; the Calendar's icon has the day.
 static void drawHomeWidget() {
-  char line[80];
-  time_t t = time(nullptr);
-  struct tm tm = *localtime(&t);
   HomeLayout L = homeLayout();
-  int x = 24, y = BODY_Y;
+  HomeHero hero = homeHero();
   if (timeKnown()) {
-    tStrftime(line, sizeof line, "%H:%M", &tm);
-    text(x, y + 56, &FreeSansBold24pt7b, line);
-    tStrftime(line, sizeof line, T(S_FMT_WEEKDAY_DAY_MONTH), &tm);
-    text(x, y + 92, &FreeSans12pt7b, line);
+    char line[16];
+    time_t t = time(nullptr);
+    clockDigitsText(line, sizeof line, *localtime(&t));
+    bigTime(&ClockDigits120, line, W / 2, hero.clockTop);
   } else {
-    text(x, y + 56, &FreeSansBold18pt7b, T(netUp() ? S_CLOCK_SETTING_TIME : S_NO_WIFI_YET));
+    textCentre(W / 2, hero.clockTop + 74, &FreeSansBold18pt7b, T(netUp() ? S_CLOCK_SETTING_TIME : S_NO_WIFI_YET));
   }
 
-  int wx = TALL ? 24 : W / 2 + 30, wy = TALL ? y + 116 : y + 12;  // the weather's corner
+  // The sky, the temperature and the place, centred as one row.
+  int y = hero.weatherY;
   if (weather.ok) {
-    skyIcon(wx + 30, wy + 32, 58, weather.code);
-    int end = tempText(wx + 74, wy + 44, &FreeSansBold18pt7b, shownTemp(weather.temp), 0, tempUnit());
-    text(end + 14, wy + 44, &FreeSans12pt7b, fitted(&FreeSans12pt7b, weatherPlace(), W - end - 30).c_str());
+    const int SKY = TALL ? 58 : 52, GAP = 14;
+    float temp = shownTemp(weather.temp);
+    int tempW = tempTextW(&FreeSansBold18pt7b, temp, 0, tempUnit());
+    int room = W - 48 - SKY - GAP - tempW - GAP;
+    String place = room > 40 ? fitted(&FreeSans12pt7b, weatherPlace(), room) : String();
+    int width = SKY + GAP + tempW + (place.length() ? GAP + textW(&FreeSans12pt7b, place.c_str()) : 0);
+    int x = (W - width) / 2;
+    skyIcon(x + SKY / 2, y, SKY, weather.code);
+    int end = tempText(x + SKY + GAP, y + 13, &FreeSansBold18pt7b, temp, 0, tempUnit());
+    if (place.length()) text(end + GAP, y + 13, &FreeSans12pt7b, place.c_str());
   } else {
-    text(wx, wy + 44, &FreeSans12pt7b, fitted(&FreeSans12pt7b, T(!weatherConfigured() ? S_HOME_WEATHER_SETUP
-                                                                   : netUp()              ? S_HOME_WEATHER_COMING
-                                                                                          : S_HOME_NO_WEATHER), W - wx - 20).c_str());
-  }
-
-  const CalEvent *e = nextEvent();
-  int ey = TALL ? y + 196 : y + 104;
-  int ex = TALL ? 24 : wx;
-  if (e) {
-    time_t st = e->start;
-    struct tm s = *localtime(&st);
-    bool today = s.tm_yday == tm.tm_yday && s.tm_year == tm.tm_year;
-    if (e->allDay) tStrftime(line, sizeof line, today ? T(S_TODAY) : "%a", &s);
-    else tStrftime(line, sizeof line, today ? "%H:%M" : T(S_FMT_DAY_HM), &s);
-    String row = TF(S_HOME_NEXT, line, e->title);
-    text(ex, ey, &FreeSans9pt7b, fitted(&FreeSans9pt7b, row, W - ex - 24).c_str());
-  } else if (calendarOk) {
-    text(ex, ey, &FreeSans9pt7b, T(S_HOME_NOTHING));
+    String why = fitted(&FreeSans12pt7b, T(!weatherConfigured() ? S_HOME_WEATHER_SETUP
+                                           : netUp()              ? S_HOME_WEATHER_COMING
+                                                                  : S_HOME_NO_WEATHER), W - 48);
+    textCentre(W / 2, y + 8, &FreeSans12pt7b, why.c_str());
   }
   canvas->drawFastHLine(16, L.gridTop - 6, W - 32, INK);
 }
@@ -375,9 +371,8 @@ static void homeMove(int move) {
 static void homeTap(int x, int y) {
   HomeLayout L = homeLayout();
   if (y < L.gridTop - 6) {  // the widget: the part tapped opens its app
-    // Fork: the time opens the Timer (there's no Clock app now).
-    if (TALL) openApp(y < BODY_Y + 106 ? APP_TIMER : y < BODY_Y + 176 ? APP_WEATHER : APP_CALENDAR);
-    else openApp(x < W / 2 ? APP_TIMER : y < BODY_Y + 84 ? APP_WEATHER : APP_CALENDAR);
+    // Fork: the time opens the Timer (there's no Clock app now), the weather under it the Weather.
+    openApp(y < homeHero().weatherY - 34 ? APP_TIMER : APP_WEATHER);
     return;
   }
   auto apps = homeApps();
