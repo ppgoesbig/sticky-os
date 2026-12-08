@@ -200,9 +200,8 @@ Turned on (or restarted), the board shows the Sticky OS logo and
 sleep goes straight back to where it was. The home screen is much like a
 simplified Android phone's:
 
-- **A widget** at the top: the time and date, the weather outside, and the
-  next calendar event. Tap the time for Clock, the weather for Weather, the
-  event for Calendar.
+- **A big clock** at the top, with the weather outside under it (the status
+  bar has no title here). Tap the time for Timer, the weather for Weather.
 - **An icon for every app** below it, in a grid (four across in landscape,
   three in portrait). Some icons are live: the clock's hands show the time,
   the calendar shows today's date, the weather icon shows the sky now, and the
@@ -210,7 +209,7 @@ simplified Android phone's:
   Notes and minutes left on Timer. Quote is a speech bubble, Recipes a
   chef's hat, Games a folder showing four of its games small. Tapped, Games
   opens its own grid of games (see Games below).
-- **More apps than fit** (landscape shows two rows): swipe up for the next
+- **More apps than fit** (landscape shows one row, portrait three): swipe up for the next
   rows, down to go back. A scroll bar on the right and an arrow at the bottom
   show there is more.
 - **Buttons:** UP / DOWN move a ring from icon to icon (scrolling as needed),
