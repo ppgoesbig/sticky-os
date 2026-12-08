@@ -34,3 +34,33 @@ static void crashReport() {
   }
   free(s);
 }
+
+// Fork: the last start that wasn't a wake from sleep, kept in NVS with its
+// time. esp_reset_reason() alone, as About's "Running" row shows it, says 8
+// (a wake) again after the next sleep, so a restart away from a computer was
+// lost by the time anyone looked. A brownout or a watchdog leaves no core dump.
+// restartLine (About's row) is declared in sticky-os.ino.
+
+static void restartRecord() {
+  esp_reset_reason_t r = esp_reset_reason();
+  if (r != ESP_RST_DEEPSLEEP) {
+    prefs.putInt("rst_why", (int)r);
+    prefs.putULong("rst_at", timeKnown() ? (uint32_t)time(nullptr) : 0);
+  }
+  if (!prefs.isKey("rst_why")) return;
+  int why = prefs.getInt("rst_why", 0);
+  StrId id = why == ESP_RST_BROWNOUT ? S_RST_BROWNOUT
+           : why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT ? S_RST_WATCHDOG
+           : why == ESP_RST_PANIC ? S_RST_CRASH
+           : why == ESP_RST_SW ? S_RST_RESTART
+           : why == ESP_RST_POWERON ? S_RST_POWER_ON
+           : S_RST_OTHER;
+  restartLine = id == S_RST_OTHER ? TF(S_RST_OTHER, (long)why) : String(T(id));
+  time_t at = (time_t)prefs.getULong("rst_at", 0);
+  if (at) {
+    char when[40];
+    tStrftime(when, sizeof when, T(S_RST_AT), localtime(&at));
+    restartLine += when;
+  }
+  Serial.printf("sticky: last restart: %s\n", restartLine.c_str());
+}
