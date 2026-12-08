@@ -145,6 +145,36 @@ static void appIcon(int a, int cx, int cy, int s) {
   }
 }
 
+// Fork (v1.16.1): an app's icon at a list's size (Settings, 30-34 px), as it
+// looks on home. appIcon()'s lines, gaps and fonts are in pixels for home's
+// 54, so drawn small it came out different (a date too big for its page,
+// lines run together). Drawn at 54 off screen, then shrunk: a pixel is ink
+// where 40% of what it covers is.
+static void appIconSmall(int a, int cx, int cy, int s) {
+  static const int HOME = 54, SIDE = 100;  // room for the icons that reach past their square (Games, Calendar's rings)
+  static TextCanvas *big;
+  if (s >= HOME) return appIcon(a, cx, cy, s);
+  if (!big) big = new TextCanvas(SIDE, SIDE);
+  if (!big || !big->getBuffer()) return appIcon(a, cx, cy, s);
+  TextCanvas *screenCanvas = canvas;
+  canvas = big;
+  big->fillScreen(PAPER);
+  big->setTextColor(INK);
+  appIcon(a, SIDE / 2, SIDE / 2, HOME);
+  canvas = screenCanvas;
+  canvas->setTextColor(INK);
+  int d = (SIDE * s + HOME / 2) / HOME, x0 = cx - d / 2, y0 = cy - d / 2;
+  for (int dy = 0; dy < d; dy++) {
+    int sy0 = dy * SIDE / d, sy1 = max(sy0 + 1, (dy + 1) * SIDE / d);
+    for (int dx = 0; dx < d; dx++) {
+      int sx0 = dx * SIDE / d, sx1 = max(sx0 + 1, (dx + 1) * SIDE / d), inked = 0;
+      for (int y = sy0; y < sy1; y++)
+        for (int x = sx0; x < sx1; x++) inked += big->getPixel(x, y) == INK;
+      if (inked * 10 >= (sx1 - sx0) * (sy1 - sy0) * 4) canvas->drawPixel(x0 + dx, y0 + dy, INK);
+    }
+  }
+}
+
 // A number in a black disc at the icon's corner: open tasks, minutes left.
 static void badge(int cx, int cy, int number) {
   char n[6];

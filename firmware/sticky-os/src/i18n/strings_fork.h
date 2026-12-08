@@ -144,6 +144,26 @@ S(S_SUB_FIND, "Find a station")  // the keyboard's label
 S(S_SUB_FIND_HINT, "Its name, like Bedford Av")  // the empty field
 S(S_SUB_FOUND_NONE, "No station by that name. Tap to try again")  // 12pt
 S(S_SUB_SEARCH_AGAIN, "Search again")  // a button under the results, bold 12pt
+S(S_ABOUT_LAST_RESTART, "Last restart")  // About: why the board last started other than from sleep, and when
+S(S_RST_BROWNOUT, "power dip (brownout)")  // About's Last restart: the reason, then " at 10:23"
+S(S_RST_WATCHDOG, "watchdog")
+S(S_RST_CRASH, "crash")
+S(S_RST_RESTART, "restart by the software")
+S(S_RST_POWER_ON, "power on")
+S(S_RST_OTHER, "reason %ld")
+S(S_RST_AT, " at %H:%M, %b %e")  // after the reason: when (a time format)
+S(S_SET_OK_PRESS, "Press OK")  // v1.16.1, Settings > Buttons: what a press of the top button does
+S(S_SET_OK_HOLD, "Hold OK")  // and holding it
+S(S_KA_SLEEP, "Sleep")  // a button's choices (Settings > Buttons), bold 12pt, ~330 px
+S(S_KA_ACTION, "The app's own action")
+S(S_KA_ACTION_HINT, "Next page, refresh, OK on a card")
+S(S_KA_HOME, "Home screen")
+S(S_KA_ASK, "Ask the AI")
+S(S_KA_ASK_HINT, "Say a question while you hold it")
+S(S_KA_NOTE, "Voice note")
+S(S_KA_NOTE_HINT, "Say a note while you hold it")
+S(S_KA_OPEN, "Or open an app")  // a header over the apps
+S(S_BUTTONS_SUM, "OK: %s, hold: %s")  // under Buttons, 9pt, ~260 px
 S(S_APP_ARTICLES, "Articles")  // the app's name: under its icon (12pt, ~180 px), the status bar
 S(S_ART_ADD, "Add from your phone")  // Articles: the button on top of the list (bold 12pt)
 S(S_ART_SCAN, "Scan with your phone's camera, then paste a link or pick a file. Keep this screen open while it sends.")
