@@ -55,3 +55,7 @@ int subwayFeeds(int station, const char **paths, int max);
 // it are added to `b` (each way the soonest SUBWAY_ARR_MAX, none due before
 // now - 30 s). False when `buf` isn't a feed.
 bool subwayParseFeed(const uint8_t *buf, size_t n, int station, time_t now, SubwayBoard &b);
+
+// Fork (v1.17): the stations nearest a place (degrees), nearest first, with
+// how far each is in metres (straight line). How many went into `out`.
+int subwayNearest(double lat, double lon, int *out, int *metres, int max);

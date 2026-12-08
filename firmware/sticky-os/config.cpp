@@ -36,6 +36,8 @@ static const CfgKey KEYS[] = {
   {"mqtt.password",       "mq_pass",     CFG_STR,    true,  CHK_TEXT,   0,    128,   "",                       "MQTT password"},
   {"claude.topic",        "claude_topic",CFG_STR,    false, CHK_TOPIC,  0,    128,   "",                       "MQTT topic prefix of the Claude usage numbers"},
   {"subway.stations",     "sub_stations",CFG_STR,    false, CHK_TEXT,   0,    200,   "",                       "Subway stations, up to 2: names or stop ids, separated by ;"},
+  {"bus.key",             "mtabus_key",  CFG_STR,    true,  CHK_TOKEN,  0,    64,    "",                       "MTA Bus Time API key"},
+  {"bus.stops",           "mtabus_stops",CFG_STR,    false, CHK_TEXT,   0,    200,   "",                       "Bus stops, up to 2: stop codes, separated by ;"},
   {"calendar.ics",      "cal_ics",     CFG_STR,    true,  CHK_ICS,    0,    1300,  "",                       "Calendar links (iCal), one a line: [label ]https://..."},
   {"influx.url",          "ifx_url",     CFG_STR,    false, CHK_URL,    0,    200,   "",                       "InfluxDB URL (calendar)"},
   {"influx.org",          "ifx_org",     CFG_STR,    false, CHK_TEXT,   0,    64,    "",                       "InfluxDB organisation"},

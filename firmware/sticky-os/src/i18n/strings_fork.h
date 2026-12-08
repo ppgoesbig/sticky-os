@@ -128,7 +128,7 @@ S(S_VQ_QUEUED, "Saved: it goes in after the note on its way now.")
 S(S_VQ_FULL, "No WiFi, and no room to keep the recording.")
 S(S_VQ_WAITING, "%ld voice note waits for WiFi|%ld voice notes wait for WiFi")  // plural forms: Notes' strip
 S(S_ABOUT_LAST_CRASH, "Last crash")  // About: the task and addresses of the last crash, from the core dump
-S(S_APP_SUBWAY, "Subway")  // v1.16: the NYC subway app's name, in Bus's place: under its icon (12pt, ~180 px), the status bar
+S(S_APP_SUBWAY, "Transit")  // v1.16: the NYC subway app's name, in Bus's place (v1.17: Transit, with buses): under its icon (12pt, ~180 px), the status bar
 S(S_SUB_NORTH, "Northbound")  // a heading over one direction's trains, bold 12pt, ~330 px
 S(S_SUB_SOUTH, "Southbound")
 S(S_SUB_NOW, "Now")  // a train under a minute away, bold 18pt
@@ -136,14 +136,41 @@ S(S_SUB_MIN, "%ld min")  // minutes until a train, bold 18pt
 S(S_SUB_NONE, "No trains due")  // a direction with none in the feed, 12pt
 S(S_SUB_GETTING, "Getting the trains...")  // bold 12pt, before the first reply
 S(S_SUB_CANT, "Can't get the trains")  // bold 12pt
-S(S_SUB_FOOT, "Live from the MTA. Tap the name to change station")  // 9pt, along the bottom
-S(S_SUB_FOOT_TWO, "Swipe up or down: your other station. Tap the name to change it")  // 9pt, with two stations
+S(S_SUB_FOOT, "Live from the MTA  ·  tap the name to change")  // 9pt, along the bottom
+S(S_SUB_FOOT_TWO, "Swipe for your other stops  ·  tap the name to change")  // 9pt, with two stations
 S(S_SUB_PICK_TITLE, "Pick your station")  // bold 18pt
-S(S_SUB_PICK, "Subway shows the next trains at your station, both ways, from the MTA's live feeds. Tap here and type its name.")  // the card with no station
+S(S_SUB_PICK, "Transit shows the next trains and buses near you, live from the MTA. Tap here to see the stations and stops around you.")  // the card with no station
 S(S_SUB_FIND, "Find a station")  // the keyboard's label
 S(S_SUB_FIND_HINT, "Its name, like Bedford Av")  // the empty field
 S(S_SUB_FOUND_NONE, "No station by that name. Tap to try again")  // 12pt
 S(S_SUB_SEARCH_AGAIN, "Search again")  // a button under the results, bold 12pt
+S(S_SUB_NEAR_BTN, "What's near me")  // v1.17: the button on the card with no station, bold 12pt
+S(S_NEAR_TITLE, "Near you")  // bold 18pt, over the nearest stations and bus stops
+S(S_NEAR_SUBWAY, "Subway")  // bold 12pt, the stations' heading
+S(S_NEAR_BUS, "Bus")  // bold 12pt, the bus stops' heading
+S(S_NEAR_LOCATING, "Finding where you are...")  // 9pt, in place of the lists
+S(S_NEAR_CANT, "Can't tell where you are: %s")  // 9pt; %s why
+S(S_NEAR_WIFI, "From the WiFi around you, within about %d m. Tap one to add it")  // 9pt
+S(S_NEAR_SET, "From your weather location. Tap one to add it")  // 9pt
+S(S_NEAR_ADDRESS, "Rough guess from your internet address. Tap one to add it")  // 9pt
+S(S_NEAR_WALK, "%d min")  // walking minutes to a stop, 9pt
+S(S_NEAR_BUS_KEY, "Buses need a free MTA Bus Time key (setup app)")  // 9pt, in place of the bus stops
+S(S_NEAR_BUS_GETTING, "Finding bus stops...")  // 9pt
+S(S_NEAR_BUS_NONE, "No bus stops close by")  // 9pt
+S(S_NEAR_TYPE, "Type a name")  // a button, bold 12pt
+S(S_NEAR_AGAIN, "Locate again")  // a button, bold 12pt
+S(S_TBUS_GETTING, "Getting the buses...")  // bold 12pt, before the first reply
+S(S_TBUS_CANT, "Can't get the buses")  // bold 12pt
+S(S_TBUS_NONE, "No buses due")  // bold 12pt
+S(S_TBUS_FOOT, "Live from MTA Bus Time  ·  tap the name to change")  // 9pt, along the bottom
+S(S_TBUS_DIR_N, "Northbound")  // which way a stop's buses go, 12pt
+S(S_TBUS_DIR_S, "Southbound")
+S(S_TBUS_DIR_E, "Eastbound")
+S(S_TBUS_DIR_W, "Westbound")
+S(S_TBUS_DIR_NE, "Northeast")
+S(S_TBUS_DIR_NW, "Northwest")
+S(S_TBUS_DIR_SE, "Southeast")
+S(S_TBUS_DIR_SW, "Southwest")
 S(S_ABOUT_LAST_RESTART, "Last restart")  // About: why the board last started other than from sleep, and when
 S(S_RST_BROWNOUT, "power dip (brownout)")  // About's Last restart: the reason, then " at 10:23"
 S(S_RST_WATCHDOG, "watchdog")
