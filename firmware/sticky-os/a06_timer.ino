@@ -89,7 +89,7 @@ static void timerKey(int i, int &x, int &y, int &w, int &h) {
   if (i == 12) {  // under the digits
     w = 200, h = 56;
     x = (TALL ? W / 2 : 24 + 448 / 2) - w / 2;
-    y = BODY_Y + (TALL ? 230 : 300);
+    y = BODY_Y + (TALL ? 244 : 300);
     return;
   }
   int left = TALL ? 24 : 496, top = TALL ? BODY_Y + 320 : BODY_Y + 24, gap = 12;
