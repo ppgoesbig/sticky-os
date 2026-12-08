@@ -17,7 +17,7 @@
 
 // New games go at the end: Settings keeps hidden games as one bit each, by this number.
 enum GameId : uint8_t { GAME_2048, GAME_MEMORY, GAME_MATHS, GAME_DAILY, GAME_QUIZ, GAME_ADVENTURE, GAME_XO, GAME_TUTOR7,
-                        GAME_SOLITAIRE, GAME_MINES, GAME_FOUR, GAME_CHESS, GAME_COUNT };
+                        GAME_SOLITAIRE, GAME_MINES, GAME_FOUR, GAME_CHESS, GAME_EIGHTBALL, GAME_COUNT };  // fork: 8 Ball
 extern const char *const GAME_NAMES[GAME_COUNT];  // English, for the serial port's lines
 const char *gameName(int g);  // in the board's language, for the screen
 

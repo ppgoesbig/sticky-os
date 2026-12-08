@@ -46,6 +46,10 @@ static void nonogramOpen(); static void drawNonogram(); static void actNonogram(
 static void nonogramForget(); static void nonogramPause(); static String nonogramLine(); static void nonogramPeek(String &s);
 static bool nonogramAnswer(bool right); static void nonogramIcon(int cx, int cy, int s); static bool nonoSolvedToday(int size);
 static String sdkTime(int secs); static void sdkCheckMark(int x, int y, int s, uint16_t ink);
+// Fork: the 8 Ball (games_eightball.ino): the same entry points, and what the keyboard and the notes task hand it.
+static void eightballOpen(); static void drawEightball(); static void actEightball(int id); static String eightballLine();
+static void eightballPeek(String &s); static bool eightballOk(); static void eightballIcon(int cx, int cy, int s);
+static void eightballTyped(const String &typed); static void eightballArrived(const String &say, const String &heard, const String &raw);
 
 
 // Everything the games hold while the board runs, in one place in PSRAM
@@ -297,6 +301,7 @@ static void gameIcon(int g, int cx, int cy, int s) {
     case GAME_MINES: minesIcon(cx, cy, s, t); break;
     case GAME_FOUR: fourIcon(cx, cy, s, t); break;
     case GAME_CHESS: chessIcon(cx, cy, s, t); break;
+    case GAME_EIGHTBALL: eightballIcon(cx, cy, s); break;  // fork
     case GAME_TUTOR7: {  // a right triangle with its right angle marked
       int x0 = cx - r + s / 8, x1 = cx + r - s / 8, y0 = cy + r - s / 8, y1 = cy - r + s / 8, m = max(6, s / 5);
       thickLine(x0, y0, x1, y0, t + 1);
@@ -346,6 +351,7 @@ static bool gAiReady() { return !demoMode && gAiWhyNot().length() == 0; }
 
 static void gStartTyping(int forGame) {
   if (forGame == GAME_QUIZ) keyboardBegin(noteKb, "", T(S_G_KB_QUIZ), T(S_G_KB_QUIZ_EG), 60);
+  else if (forGame == GAME_EIGHTBALL) keyboardBegin(noteKb, "", T(S_8B_KB), T(S_8B_KB_EG), 120);  // fork
   else keyboardBegin(noteKb, "", T(S_G_KB_ADV), T(S_G_KB_ADV_EG), 80);
   gs->gTyping = true;
   gs->gTypingFor = forGame;
@@ -1688,6 +1694,7 @@ static String launcherLine(int g) {
     case GAME_MINES: return minesLine();
     case GAME_FOUR: return fourLine();
     case GAME_CHESS: return chessLine();
+    case GAME_EIGHTBALL: return eightballLine();  // fork
   }
   return "";
 }
@@ -1700,7 +1707,8 @@ static void drawLauncher() {
   }
   // As many columns and rows as the games need: 3 wide upright, up to 6 sideways; rows shrink
   // (to no less than the tile, its name and its line) so twelve games still fit on one page.
-  int n = games.size(), cols = TALL ? 3 : constrain((n + 1) / 2, 4, 6), rows = (n + cols - 1) / cols;
+  // Fork: more than twelve (the 8 Ball) take 4 upright and up to 7 sideways, still one page.
+  int n = games.size(), cols = TALL ? (n > 12 ? 4 : 3) : constrain((n + 1) / 2, 4, 7), rows = (n + cols - 1) / cols;
   int top = BODY_Y + (TALL ? 30 : 22), cellW = (W - 32) / cols;
   int cellH = constrain((BODY_Y + BODY_H - top - 8) / max(rows, 1), 162, TALL ? 196 : 186);
   const int TILE = 96;
@@ -1750,6 +1758,7 @@ static void gameOpen(int g) {
     case GAME_MINES: minesOpen(); break;
     case GAME_FOUR: fourOpen(); break;
     case GAME_CHESS: chessOpen(); break;
+    case GAME_EIGHTBALL: eightballOpen(); break;  // fork
   }
   render(true);
 }
@@ -1789,6 +1798,7 @@ static void drawGames() {
     case GAME_MINES: drawMines(); break;
     case GAME_FOUR: drawFour(); break;
     case GAME_CHESS: drawChess(); break;
+    case GAME_EIGHTBALL: drawEightball(); break;  // fork
     case GAME_DAILY: drawDaily(); break;
     default: drawLauncher(); break;
   }
@@ -1811,6 +1821,7 @@ static void gamesActivate(int id) {
     case GAME_MINES: return actMines(id);
     case GAME_FOUR: return actFour(id);
     case GAME_CHESS: return actChess(id);
+    case GAME_EIGHTBALL: return actEightball(id);  // fork
     case GAME_DAILY: return actDaily(id);
     default:
       if (id >= 0 && id < GAME_COUNT) gameOpen(id);
@@ -1833,7 +1844,10 @@ static void gamesTypeResult(int r) {
   typed.trim();
   gs->gTyping = false;
   if (!typed.length()) return render(false);
-  if (gs->gTypingFor == GAME_QUIZ) {
+  if (gs->gTypingFor == GAME_EIGHTBALL) {  // fork
+    gs->gGame = GAME_EIGHTBALL;
+    eightballTyped(typed);
+  } else if (gs->gTypingFor == GAME_QUIZ) {
     gs->gGame = GAME_QUIZ;
     quizAsk(typed, -1);
   } else {
@@ -1864,6 +1878,7 @@ static void gamesOk() {
   if (gs->gGame == GAME_MINES && minesOk()) return;
   if (gs->gGame == GAME_FOUR && fourOk()) return;
   if (gs->gGame == GAME_CHESS && chessOk()) return;
+  if (gs->gGame == GAME_EIGHTBALL && eightballOk()) return;  // fork
   if (gs->gGame == GAME_DAILY && dailyOk()) return;
   for (int id : {ID_NEXT, ID_AGAIN, ID_PLAY, ID_OFFLINE, ID_NEW})  // an end screen: its main button
     if (gHas(id)) return gamesActivate(id);
@@ -1909,17 +1924,20 @@ static void gamesAiArrived(const String &say, const String &raw) {
   else if (forWhat == AI_ADVENTURE) advArrived(say, raw);
 }
 
+// Fork: a decision model's answer, for the 8 Ball (notesPoll()).
+static void gamesDecideArrived(const String &say, const String &heard, const String &raw) { eightballArrived(say, heard, raw); }
+
 // ======================================================================== the serial port's game commands
 
 // game                  the launcher
 // game <n>              open game n (0 2048, 1 Memory, 2 Maths Quest, 3 Daily (Daily maths, Sudoku, Nonogram), 4 Quiz, 5 Adventure, 6 X and O, 7 Tutor,
-//                       8 Solitaire, 9 Mines, 10 Four in a Row, 11 Chess)
+//                       8 Solitaire, 9 Mines, 10 Four in a Row, 11 Chess, 12 8 Ball)
 // game peek             what's on the screen, as text: the board, the cards, the right answer
 // game right / wrong    answer the question on screen right (or wrong): Maths, Quiz; Memory: a pair (or a miss);
 //                       Sudoku: the next square's number (or a wrong one); Nonogram: the next square's mark (or the other)
 // game slide <0-3>      2048: left, right, up, down
 // game pick <n>         press target n (a card, an answer, a choice, a level, a square)
-// game type <words>     Quiz or Adventure: <words> as if typed for "Your own theme" / "Your own idea"
+// game type <words>     Quiz or Adventure: <words> as if typed for "Your own theme" / "Your own idea"; 8 Ball: the question
 static void gamesCommand(const String &arg) {
   screen = SCREEN_APP;
   if (app != APP_GAMES) app = APP_GAMES, gamesOpenApp();
@@ -1969,6 +1987,8 @@ static void gamesCommand(const String &arg) {
       chessPeek(s);
     } else if (gs->gGame == GAME_DAILY) {
       dailyPeek(s);
+    } else if (gs->gGame == GAME_EIGHTBALL) {
+      eightballPeek(s);
     } else {
       s += String("screen of ") + (gs->gGame < 0 ? "the launcher" : GAME_NAMES[gs->gGame]);
     }
@@ -1979,7 +1999,7 @@ static void gamesCommand(const String &arg) {
   }
   if (arg.startsWith("slide ")) return move2048(constrain(arg.substring(6).toInt(), 0, 3));
   if (arg.startsWith("pick ")) return gamesActivate(arg.substring(5).toInt());
-  if (arg.startsWith("type ") && (gs->gGame == GAME_QUIZ || gs->gGame == GAME_ADVENTURE)) {
+  if (arg.startsWith("type ") && (gs->gGame == GAME_QUIZ || gs->gGame == GAME_ADVENTURE || gs->gGame == GAME_EIGHTBALL)) {
     keyboardBegin(noteKb, arg.substring(5), "", "", 80);
     gs->gTyping = true, gs->gTypingFor = gs->gGame;
     return gamesTypeResult(KB_DONE);

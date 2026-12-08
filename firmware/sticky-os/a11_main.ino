@@ -400,6 +400,7 @@ static void notesPoll() {
   if (notesJobIsRecipe(kind)) return recipeArrived(say, heard, raw);
   if (kind == JOB_GAME) return gamesAiArrived(say, raw);
   if (notesJobIsAsk(kind)) return askArrived(say, heard, raw);  // fork
+  if (notesJobIsDecide(kind)) return gamesDecideArrived(say, heard, raw);  // fork: the 8 Ball
   VoiceCmd cmd;
   if ((kind == JOB_NOTE || kind == JOB_TYPED) && notesTakeCommand(cmd)) {  // fork: "5 minute timer" and the like
     if (serialVoice) Serial.printf("voice: command \"%s\"\n", heard.c_str()), serialVoice = false;

@@ -440,6 +440,20 @@ static int askJson(const char *name, const String &instructions, const String &s
   return code;
 }
 
+// Fork, 8 Ball: a decision model (OpenRouter's Decisions API, POST /api/alpha/decisions), on the job's
+// task: `state` the situation in words, `questions` the typed questions as JSON. The HTTP status (0: no
+// AI, no WiFi) and the reply whole in `out`, for the game's own parser (eightball.h) on the loop.
+static int askDecide(const String &model, const String &state, const String &questions, String &out, String &reply) {
+  out = "";
+  if (!notesAiConfigured() || !netUp()) return 0;
+  String body = "{\"model\":\"" + jsonEscape(model) + "\",\"state\":\"" + jsonEscape(state) + "\",\"questions\":" + questions + "}";
+  uint32_t start = millis();
+  int code = post("/alpha/decisions", "application/json", (const uint8_t *)body.c_str(), body.length(), reply, 20000);
+  if (code == 200) out = reply;
+  Serial.printf("decide: %s answered %d in %lu ms\n", model.c_str(), code, (unsigned long)(millis() - start));
+  return code;
+}
+
 // Fork, Ask: the instructions, in English; the answer in the board's language.
 static String askInstructions(bool web) {
   String lang = LANGS[i18nLang()].english;
@@ -636,7 +650,8 @@ static void workerTask(void *) {
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     if (jobState != J_RUNNING) continue;
-    bool typed = job.kind == JOB_TYPED || job.kind == JOB_RECIPE_TYPED || job.kind == JOB_GAME || job.kind == JOB_ASK_TYPED;
+    bool typed = job.kind == JOB_TYPED || job.kind == JOB_RECIPE_TYPED || job.kind == JOB_GAME || job.kind == JOB_ASK_TYPED ||
+                 job.kind == JOB_DECIDE_TYPED;
     job.heardOk = typed;
     if (!typed) job.heardOk = hear(job.pcm, job.samples, job.heard, job.error);
     free(job.pcm);
@@ -657,6 +672,13 @@ static void workerTask(void *) {
         else if (job.code != 200) job.error = failure(job.code, job.reply);
         else if (!job.out.length()) job.error = T(S_N_GAME_NOTHING);
         if (job.code != 200) Serial.printf("ask: %s\n", logSafe(job.reply, 160).c_str());
+      }
+    } else if (notesJobIsDecide(job.kind)) {  // fork, 8 Ball
+      if (job.heardOk && !cancelled) {
+        job.code = askDecide(job.model, job.instructions + job.heard, job.schema, job.out, job.reply);
+        if (job.code == 0) job.error = T(!notesAiConfigured() ? S_N_GAME_NO_KEY : S_N_GAME_NO_WIFI);
+        else if (job.code != 200) job.error = failure(job.code, job.reply);
+        if (job.code != 200) Serial.printf("decide: %s\n", logSafe(job.reply, 160).c_str());
       }
     } else if (notesJobIsRecipe(job.kind)) {
       if (job.heardOk && !cancelled) {
@@ -754,6 +776,31 @@ bool notesStartAsk(int16_t *pcm, size_t samples, const String &typed, const Stri
   return true;
 }
 
+bool notesDecideReady() { return !viaRelay() && aiBase().indexOf("openrouter.ai") >= 0; }
+
+bool notesStartDecide(int16_t *pcm, size_t samples, const String &typed, const String &model, const String &intro, const String &questions,
+                      String &why) {
+  if (!worker || jobState == J_RUNNING) {
+    free(pcm);
+    why = T(worker ? S_N_STILL_FINISHING : S_N_NO_MEMORY_RESTART);
+    return false;
+  }
+  job.kind = pcm ? JOB_DECIDE_VOICE : JOB_DECIDE_TYPED;
+  job.pcm = pcm;
+  job.samples = samples;
+  job.heard = pcm ? String() : typed;
+  job.list = "";
+  job.instructions = intro;
+  job.schema = questions;
+  job.model = model;
+  job.error = job.out = job.reply = "";
+  cancelled = false;
+  __sync_synchronize();
+  jobState = J_RUNNING;
+  xTaskNotifyGive(worker);
+  return true;
+}
+
 NotesJob notesKind() { return job.kind; }
 
 bool notesPending() { return jobState != J_IDLE && !cancelled; }
@@ -780,7 +827,7 @@ bool notesFinish(String &say, String &heard, NotesJob &kind, String *raw) {
   if (!job.heardOk) say = job.error;
   else if (job.cmd.kind != VC_NONE) heardCmd = job.cmd, say = "";  // fork: the loop runs it (notesTakeCommand)
   else if (job.kind == JOB_DICTATE) say = "";
-  else if (notesJobIsRecipe(job.kind) || job.kind == JOB_GAME) {
+  else if (notesJobIsRecipe(job.kind) || job.kind == JOB_GAME || notesJobIsDecide(job.kind)) {
     say = job.error;
     if (raw) *raw = job.out;
   }

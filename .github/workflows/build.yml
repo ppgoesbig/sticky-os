@@ -31,6 +31,8 @@ jobs:
         run: firmware/test/ebook/run.sh
       - name: "Games (CrossPlay's rules: Solitaire, Mines, Four in a Row, Chess)"
         run: firmware/test/games/run.sh
+      - name: 8 Ball (its answers, and how the decision model's reply is read)
+        run: firmware/test/eightball/run.sh
       - name: Tutor (exercises and lessons, in every language)
         run: firmware/test/tutor7/run.sh
       - name: Build
