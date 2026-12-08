@@ -1,5 +1,7 @@
 #include "notes.h"
 
+#include <algorithm>
+
 #include <ESP_I2S.h>
 #include <HTTPClient.h>
 #include <LittleFS.h>
@@ -131,6 +133,24 @@ void notesDelete(int index) {
   if (index < 0 || index >= (int)items.size()) return;
   items.erase(items.begin() + index);
   save();
+}
+
+int notesDeletePicked() {
+  size_t before = items.size();
+  items.erase(std::remove_if(items.begin(), items.end(), [](const NoteItem &i) { return i.picked; }), items.end());
+  int gone = before - items.size();
+  if (gone) save();
+  return gone;
+}
+
+int notesPickedCount() {
+  int n = 0;
+  for (const NoteItem &i : items) n += i.picked;
+  return n;
+}
+
+void notesClearPicks() {
+  for (NoteItem &i : items) i.picked = false;
 }
 
 

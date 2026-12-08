@@ -30,8 +30,48 @@ static void typeButton(int cx, int cy) {
 static int noteStripY() { return NOTE_TOP + ((H - NOTE_TOP - 52) / NOTE_ROW) * NOTE_ROW + 4; }
 static bool onMicButton(int x, int y) { return x > W - 2 * MIC_R - 34 && y > noteStripY() - 6; }
 static bool onTypeButton(int x, int y) { return x > W - 4 * MIC_R - 66 && x <= W - 2 * MIC_R - 34 && y > noteStripY() - 6; }
+// Fork: the Select button, left of the keyboard one (shown when there's something to select).
+static bool onSelectButton(int x, int y) {
+  return !notesItems().empty() && x > W - 6 * MIC_R - 98 && x <= W - 4 * MIC_R - 66 && y > noteStripY() - 6;
+}
 static bool notesTyping;  // the keyboard is up for a typed note
-#define NOTE_ROWS ((H - NOTE_TOP - 52) / NOTE_ROW)  // 7 wide, 14 tall
+#define NOTE_ROWS ((H - NOTE_TOP - 52) / NOTE_ROW)  // 8 wide, 15 tall
+// Fork: Select mode. Tapping rows ticks them; the bottom strip then has
+// All / None, Delete (tap twice) and Done. Leaving Notes ends it.
+static bool notesSelecting;
+static bool notesSelDeleteArmed;  // Delete was tapped once: the next tap on it deletes them
+
+// A round button with a small ticked list in it: Select.
+static void selectButton(int cx, int cy) {
+  canvas->drawCircle(cx, cy, MIC_R, INK);
+  canvas->drawCircle(cx, cy, MIC_R - 1, INK);
+  for (int r = 0; r < 3; r++) {
+    int y = cy - 9 + r * 9;
+    canvas->drawRect(cx - 12, y - 3, 7, 7, INK);
+    if (r < 2) canvas->fillRect(cx - 10, y - 1, 3, 3, INK);  // the first two ticked
+    canvas->fillRect(cx - 1, y - 1, 13, 3, INK);
+  }
+}
+
+// Fork: a round pick mark, 28 across, top-left at x, y: filled with a tick when picked.
+static void pickMark(int x, int y, bool on) {
+  int cx = x + 14, cy = y + 14;
+  if (on) {
+    canvas->fillCircle(cx, cy, 14, INK);
+    for (int k = 0; k < 3; k++) {
+      canvas->drawLine(cx - 7, cy + k, cx - 2, cy + 5 + k, PAPER);
+      canvas->drawLine(cx - 2, cy + 5 + k, cx + 7, cy - 5 + k, PAPER);
+    }
+  } else {
+    canvas->drawCircle(cx, cy, 14, INK);
+    canvas->drawCircle(cx, cy, 13, INK);
+  }
+}
+
+static void notesSelectEnd() {
+  notesSelecting = notesSelDeleteArmed = false;
+  notesClearPicks();
+}
 static int noteRowItem[16];  // which item each row on screen shows, -1: none
 
 // Open tasks first, then notes, then feature requests (fork), then finished
@@ -121,6 +161,7 @@ static void notesMarksTick() {
   static bool wasIn;
   bool in = screen == SCREEN_APP && app == APP_NOTES;
   if (wasIn && !in && notesMarked()) notesClearMarks();
+  if (wasIn && !in && notesSelecting) notesSelectEnd();  // fork: Select mode ends with Notes
   wasIn = in;
   if (notesMarked() && millis() - notesMarkedAt() > 120000UL) {
     notesClearMarks();
@@ -261,6 +302,98 @@ static void noteOpenTap(int x, int y) {
 
 // ---- the list
 
+// Fork: Select mode's buttons in the bottom strip, right to left: Done,
+// Delete (its count), All / None. Their boxes, for drawing and for taps.
+enum { SEL_DONE, SEL_DELETE, SEL_ALL, SEL_BUTTONS };
+static const char *selLabel(int b, char *buf, size_t n) {
+  int picked = notesPickedCount();
+  switch (b) {
+    case SEL_DONE: return T(S_NOTE_DONE);
+    case SEL_DELETE:
+      if (!picked) return T(S_NOTE_DELETE);
+      snprintf(buf, n, T(notesSelDeleteArmed ? S_NOTE_DELETE_N_SURE : S_NOTE_DELETE_N), picked);
+      return buf;
+    default: return T(picked == (int)notesItems().size() ? S_NOTE_SEL_NONE : S_NOTE_SEL_ALL);
+  }
+}
+
+static void selBox(int b, int stripY, int &x, int &y, int &w, int &h) {
+  char buf[32];
+  int right = W - 24;
+  h = 44, y = stripY + (H - stripY - h) / 2;
+  for (int i = 0; i <= b; i++) {
+    const char *label = selLabel(i, buf, sizeof buf);
+    w = max(textW(&FreeSansBold12pt7b, label) + 28, 80);
+    if (i == SEL_DELETE) w = max(w, textW(&FreeSansBold12pt7b, T(S_NOTE_DELETE_N_SURE)) + 28);  // steady when it arms
+    x = right - w;
+    right = x - 10;
+  }
+}
+
+static void drawSelectStrip(int stripY, int pages) {
+  char buf[32];
+  int left = W;
+  for (int b = 0; b < SEL_BUTTONS; b++) {
+    int x, y, w, h;
+    selBox(b, stripY, x, y, w, h);
+    left = x;
+    bool filled = b == SEL_DELETE && notesSelDeleteArmed;
+    bool dim = b == SEL_DELETE && !notesPickedCount();
+    if (filled) canvas->fillRoundRect(x, y, w, h, 10, INK);
+    else {
+      canvas->drawRoundRect(x, y, w, h, 10, INK);
+      if (!dim) canvas->drawRoundRect(x + 1, y + 1, w - 2, h - 2, 9, INK);
+    }
+    canvas->setTextColor(filled ? PAPER : INK);
+    textCentre(x + w / 2, y + h / 2 + 8, dim ? &FreeSans12pt7b : &FreeSansBold12pt7b, selLabel(b, buf, sizeof buf));
+    canvas->setTextColor(INK);
+  }
+  // Left of them: how many are picked (and the page), as room allows.
+  String said = notesPickedCount() ? TP(S_NOTE_N_SELECTED, notesPickedCount()) : String(T(S_NOTE_SELECT_HINT));
+  if (pages > 1) said += "  " + String(notesPage + 1) + " / " + String(pages);
+  int width = left - 16 - 30;
+  if (width < 40) return;
+  const GFXfont *font = &FreeSans12pt7b;
+  if (textW(font, said.c_str()) > width) font = &FreeSans9pt7b;
+  std::vector<String> lines = wrapped(font, said, width);
+  for (size_t i = 0; i < lines.size() && i < 2; i++)
+    text(30, stripY + (lines.size() > 1 ? 22 + 22 * i : 34), font, lines[i].c_str());
+}
+
+// Fork: a tap in Select mode. A row ticks or unticks its item; the strip's buttons act.
+static void notesSelectTap(int x, int y) {
+  int stripY = noteStripY();
+  if (y > stripY - 6) {
+    for (int b = 0; b < SEL_BUTTONS; b++) {
+      int bx, by, bw, bh;
+      selBox(b, stripY, bx, by, bw, bh);
+      if (x < bx - 5 || x > bx + bw + 5) continue;
+      if (b != SEL_DELETE) notesSelDeleteArmed = false;
+      if (b == SEL_DONE) notesSelectEnd();
+      else if (b == SEL_ALL) {
+        bool all = notesPickedCount() == (int)notesItems().size();
+        for (NoteItem &it : notesItems()) it.picked = !all;
+      } else if (notesPickedCount()) {
+        if (!notesSelDeleteArmed) notesSelDeleteArmed = true;
+        else {
+          int gone = notesDeletePicked();
+          notesSelectEnd();
+          notesPage = 0;
+          notesSay = TP(S_NOTE_N_DELETED, gone);
+        }
+      }
+      return render(false);
+    }
+    return;
+  }
+  if (y < NOTE_TOP || y >= NOTE_TOP + NOTE_ROWS * NOTE_ROW) return;
+  int item = noteRowItem[(y - NOTE_TOP) / NOTE_ROW];
+  if (item < 0) return;
+  notesItems()[item].picked = !notesItems()[item].picked;
+  notesSelDeleteArmed = false;
+  render(false);
+}
+
 static void drawNotes(const char *busy = nullptr) {
   if (notesTyping && !busy) return keyboardDraw(noteKb, BODY_Y + 4);
   if (!busy && noteJobPending()) busy = T(S_THINKING_CANCEL);  // OK cancels too
@@ -281,7 +414,8 @@ static void drawNotes(const char *busy = nullptr) {
     const NoteItem &it = items[order[at]];
     noteRowItem[row] = order[at];
     int y = NOTE_TOP + row * NOTE_ROW;
-    if (it.task) checkBox(30, y + 8, it.done);
+    if (notesSelecting) pickMark(30, y + 8, it.picked);  // fork: Select mode
+    else if (it.task) checkBox(30, y + 8, it.done);
     else if (it.feature) featureMark(44, y + 24);
     else canvas->fillCircle(44, y + 22, 5, INK);
     const GFXfont *font = it.task && !it.done ? &FreeSansBold12pt7b : &FreeSans12pt7b;
@@ -306,9 +440,14 @@ static void drawNotes(const char *busy = nullptr) {
   // and the microphone button on the right.
   int stripY = NOTE_TOP + NOTE_ROWS * NOTE_ROW + 4;
   canvas->drawFastHLine(30, stripY, W - 60, INK);
+  if (notesSelecting && !busy) return drawSelectStrip(stripY, pages);
   micButton(W - MIC_R - 24, stripY + (H - stripY) / 2, notesListening);
   typeButton(W - 3 * MIC_R - 44, stripY + (H - stripY) / 2);
   int textRightEdge = W - 4 * MIC_R - 64;
+  if (!order.empty()) {  // fork: Select, to delete several at once
+    selectButton(W - 5 * MIC_R - 64, stripY + (H - stripY) / 2);
+    textRightEdge -= 2 * MIC_R + 20;
+  }
   if (pages > 1) {
     char page[24];
     snprintf(page, sizeof page, "%d / %d", notesPage + 1, pages);
