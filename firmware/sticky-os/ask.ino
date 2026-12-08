@@ -43,13 +43,15 @@ static int askQuestionEnd, askPillEnd;    // as drawn: the question's foot, the 
 // The models offered on OpenRouter, the first the default: quick and cheap first.
 // Muse Ember, GPT-6.1 Terra, Gemini 4 Neon and GPT-6.2 Sol were the cheap and
 // fast end of Artificial Analysis's cost and speed frontier on Dec 8, 2026.
+// Muse Ember is the default: about as smart as Claude Haiku 5.5 there, and
+// about a third of the cost per task.
 static const int ASK_MODEL_COUNT = 8;
 static const char *const ASK_MODEL_IDS[ASK_MODEL_COUNT] = {
-    "anthropic/claude-haiku-5.5", "meta/muse-ember",         "openai/gpt-6.1-terra",    "google/gemini-4-neon",
-    "openai/gpt-6.2-sol",         "openai/gpt-5.4-mini",     "google/gemini-3.8-flash", "anthropic/claude-sonnet-5.5"};
-static const char *const ASK_MODEL_NAMES[ASK_MODEL_COUNT] = {"Claude Haiku 5.5", "Muse Ember",   "GPT-6.1 Terra",    "Gemini 4 Neon",
-                                                             "GPT-6.2 Sol",      "GPT-5.4 mini", "Gemini 3.8 Flash", "Claude Sonnet 5.5"};
-static const StrId ASK_MODEL_HINTS[ASK_MODEL_COUNT] = {S_ASK_M_HAIKU, S_ASK_M_EMBER,  S_ASK_M_TERRA,  S_ASK_M_NEON,
+    "meta/muse-ember",    "anthropic/claude-haiku-5.5", "openai/gpt-6.1-terra",    "google/gemini-4-neon",
+    "openai/gpt-6.2-sol", "openai/gpt-5.4-mini",        "google/gemini-3.8-flash", "anthropic/claude-sonnet-5.5"};
+static const char *const ASK_MODEL_NAMES[ASK_MODEL_COUNT] = {"Muse Ember",  "Claude Haiku 5.5", "GPT-6.1 Terra",    "Gemini 4 Neon",
+                                                             "GPT-6.2 Sol", "GPT-5.4 mini",     "Gemini 3.8 Flash", "Claude Sonnet 5.5"};
+static const StrId ASK_MODEL_HINTS[ASK_MODEL_COUNT] = {S_ASK_M_EMBER, S_ASK_M_HAIKU,  S_ASK_M_TERRA,  S_ASK_M_NEON,
                                                        S_ASK_M_SOL,   S_ASK_M_GPT,    S_ASK_M_GEMINI, S_ASK_M_SONNET};
 static const int ASK_ROW_NEW = -2, ASK_ROW_CLEAR = -3;  // the Chats page's own rows
 
