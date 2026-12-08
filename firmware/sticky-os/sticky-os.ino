@@ -285,7 +285,7 @@ enum Screen { SCREEN_HOME, SCREEN_APP, SCREEN_QUICK, SCREEN_WELCOME };
 // Settings, like Android's: a main list and a page for each choice. WiFi
 // has three: the saved networks, a scan to add one, and one saved network.
 enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE, SP_CLEAN, SP_KEY_UP, SP_KEY_DOWN, SP_SLEEP_FACE, SP_AMBIENT, SP_OK_MODE, SP_BATTERY, SP_FILES,
-                   SP_DISPLAY, SP_POWER, SP_BUTTONS, SP_AI };  // fork: from SP_BATTERY on
+                   SP_DISPLAY, SP_POWER, SP_BUTTONS, SP_AI, SP_OK_HOLD };  // fork: from SP_BATTERY on
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
 // ROW_BRAND: About's first page, a page of its own (drawAboutHome()).
@@ -327,11 +327,14 @@ struct Settings {
   int ambientChoice = 1;    // fork: index into AMBIENT_MIN (fork_sleep.ino), how often the clock redraws asleep: every minute
   bool batteryPct = true;   // fork: the battery's percentage in the status bar
   bool clock12 = true;      // fork: 12-hour time ("2:30 PM") everywhere a time is shown
-  int okMode = 0;           // fork: OK_SLEEP_ASK, or OK_UPSTREAM (a press is the app's action, held a voice note)
+  int okPressDo = 90;       // fork: what a press of OK does: a KeyAction, or an app (Settings > Buttons)
+  int okHoldDo = 93;        // fork: what holding OK does, the same way
 };
-enum { OK_SLEEP_ASK, OK_UPSTREAM };  // fork: what the OK button does (Settings > OK button)
+enum { OK_SLEEP_ASK, OK_UPSTREAM };  // fork: before v1.16.1, the OK button's two set ups ("okmode")
+// Fork: what a button does (Settings > Buttons), besides opening an app (0..APP_COUNT-1).
+enum KeyAction { KA_SLEEP = 90, KA_ACTION, KA_HOME, KA_ASK, KA_NOTE };
 static const int KEY_HOLD_MS = 900;  // fork: how long UP or DOWN alone is held to open its app
-static const int KEY_NONE = 99;      // fork: the "Nothing" row on the shortcut pages
+static const int KEY_NONE = 99;      // fork: the "Nothing" row on the shortcut pages (in okPressDo / okHoldDo too)
 // Fork: the ghosting budget show() allows before a full refresh (upstream: 60).
 static const int CLEAN_BUDGET[] = {30, 60, 120};
 static const StrId CLEAN_LABELS[] = {S_CLEAN_OFTEN, S_CLEAN_NORMAL, S_CLEAN_RARELY};
@@ -887,10 +890,16 @@ static void settingsLoad() {
   settings.ambientChoice = constrain(prefs.getInt("amb2", 1), 0, AMBIENT_CHOICES - 1);  // v1.16: a new key, every minute to start
   settings.batteryPct = prefs.getBool("batpct", true);
   settings.clock12 = prefs.getBool("clk12", true);
-  settings.okMode = constrain(prefs.getInt("okmode", OK_SLEEP_ASK), 0, 1);
+  // Fork (v1.16.1): OK's press and hold set apart; before, one choice of two set both ("okmode").
+  bool upstreamOk = prefs.getInt("okmode", OK_SLEEP_ASK) == OK_UPSTREAM;
+  settings.okPressDo = prefs.getInt("okpress", upstreamOk ? KA_ACTION : KA_SLEEP);
+  settings.okHoldDo = prefs.getInt("okhold", upstreamOk ? KA_NOTE : KA_ASK);
+  auto known = [](int v) { return v == KEY_NONE || (v >= 0 && v < APP_COUNT) || (v >= KA_SLEEP && v <= KA_NOTE); };
+  if (!known(settings.okPressDo)) settings.okPressDo = KA_SLEEP;
+  if (!known(settings.okHoldDo)) settings.okHoldDo = KA_ASK;
   i18nClock12(settings.clock12);
-  if (settings.upApp >= APP_COUNT) settings.upApp = -1;
-  if (settings.downApp >= APP_COUNT) settings.downApp = -1;
+  if (settings.upApp >= APP_COUNT && settings.upApp != KA_SLEEP && settings.upApp != KA_HOME) settings.upApp = -1;
+  if (settings.downApp >= APP_COUNT && settings.downApp != KA_SLEEP && settings.downApp != KA_HOME) settings.downApp = -1;
   settings.hidden = prefs.getUInt("hidden", 0) & ~(1u << APP_SETTINGS);
   // Fork (v1.16): Subway takes Bus's place (and number). Bus started hidden
   // (it was for the UK): shown once now, for a station to be picked.
@@ -929,7 +938,8 @@ static void settingsSave() {
   prefs.putInt("amb2", settings.ambientChoice);
   prefs.putBool("batpct", settings.batteryPct);
   prefs.putBool("clk12", settings.clock12);
-  prefs.putInt("okmode", settings.okMode);
+  prefs.putInt("okpress", settings.okPressDo);
+  prefs.putInt("okhold", settings.okHoldDo);
   i18nClock12(settings.clock12);
   prefs.putUInt("hidden", settings.hidden);
   prefs.putUInt("ghidden", settings.gamesHidden);

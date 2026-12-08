@@ -544,16 +544,35 @@ static void okPress() {
                           (app == APP_HABITS && habitsTyping) || (app == APP_ASK && askTyping) || (app == APP_SUBWAY && subwayMode != SUB_VIEW) ||
                           (app == APP_RECIPES && recipeMode == RM_TYPING) || (app == APP_GAMES && gamesTyping()));
   bool waiting = inApp && notesPending() && (app == APP_NOTES || app == APP_ASK || app == APP_RECIPES || app == APP_GAMES);
-  if (settings.okMode != OK_SLEEP_ASK || setupMode || revertNotice || screen == SCREEN_WELCOME || typing || waiting) return action();
-  if (timerRunning) {
-    if (!(inApp && app == APP_TIMER)) openApp(APP_TIMER);
-    return;
-  }
-  Serial.println("buttons: OK pressed: sleep");
-  beep(1300, 80);
-  deepSleep();
+  if (settings.okPressDo == KA_ACTION || setupMode || revertNotice || screen == SCREEN_WELCOME || typing || waiting) return action();
+  keyDo(settings.okPressDo, "OK pressed");
 }
 
+// Fork (v1.16.1): what a button was set to do (Settings > Buttons): an app, or a KeyAction.
+// Sleep with a timer running shows the timer instead (asleep, it couldn't ring).
+static void keyDo(int what, const char *why) {
+  if (what == KEY_NONE || what < 0) return;
+  if (what >= 0 && what < APP_COUNT) {
+    Serial.printf("buttons: %s, %s\n", why, APP_NAMES[what]);
+    return openApp(what);
+  }
+  switch (what) {
+    case KA_SLEEP:
+      if (timerRunning) {
+        if (!(screen == SCREEN_APP && app == APP_TIMER)) openApp(APP_TIMER);
+        return;
+      }
+      Serial.printf("buttons: %s: sleep\n", why);
+      beep(1300, 80);
+      return deepSleep();
+    case KA_HOME: return goHome();
+    case KA_ACTION: return action();
+    case KA_ASK: return askVoice(false);
+    case KA_NOTE: return voiceNote();
+  }
+}
+
+static void keyDo(int what, const char *why);
 static void action() {  // OK, or a tap in the middle of the screen
   if (setupMode) return bleProvStop();  // OK leaves setup mode
   if (revertNotice) return dismissRevertNotice();
@@ -1386,11 +1405,10 @@ void loop() {
     if (one != oneWas) { oneAt = millis(); oneFired = false; }
     oneWas = one;
     int target = one == 1 ? settings.upApp : one == 2 ? settings.downApp : -1;
-    if (one && !oneFired && !bothWas && target >= 0 && !setupMode && millis() - oneAt > KEY_HOLD_MS) {
+    if (one && !oneFired && !bothWas && target >= 0 && target != KEY_NONE && !setupMode && millis() - oneAt > KEY_HOLD_MS) {
       oneFired = true;
       beep(1800, 60);
-      Serial.printf("buttons: %s held, %s\n", one == 1 ? "UP" : "DOWN", APP_NAMES[target]);
-      openApp(target);
+      keyDo(target, one == 1 ? "UP held" : "DOWN held");  // fork (v1.16.1): an app, sleep or home
     }
   }
 
@@ -1404,8 +1422,8 @@ void loop() {
     beep(2600, 40);
     if (screen == SCREEN_APP && app == APP_RECIPES && recipeMode == RM_LIST) recipeVoice(false);  // hold OK and say a dish
     else if (screen == SCREEN_APP && app == APP_NOTES) voiceNote();  // in Notes, a note, as its hint says
-    else if (settings.okMode == OK_SLEEP_ASK || (screen == SCREEN_APP && app == APP_ASK)) askVoice(false);
-    else voiceNote();
+    else if (screen == SCREEN_APP && app == APP_ASK) askVoice(false);
+    else keyDo(settings.okHoldDo, "OK held");  // fork (v1.16.1): Settings > Buttons > Hold OK
     okPresses = 0;
     ok = digitalRead(PIN_BTN_OK) == LOW;
   }

@@ -108,6 +108,7 @@ static void ring(int cx, int cy, int r, int t) {
 }
 
 static void appIcon(int a, int cx, int cy, int s);
+static void appIconSmall(int a, int cx, int cy, int s);
 static bool appShown(int a);
 static std::vector<int> homeApps();
 static void openApp(int next);
@@ -120,8 +121,21 @@ static const int ICON_GAME = 400;  // + GameId: a game's icon
 
 // Fork: where a hint says "press OK" and OK puts the board to sleep instead, it says what to tap.
 static StrId okHint(StrId id) {
-  if (settings.okMode != OK_SLEEP_ASK) return id;
+  if (settings.okPressDo == KA_ACTION) return id;
   return id == S_PRESS_OK_RETRY ? S_TAP_RETRY : id == S_Q_CLOSE ? S_Q_CLOSE_SWIPE : id == S_HOURS_BACK ? S_HOURS_BACK_TAP : id;
+}
+
+// Fork (v1.16.1): a button's set up in words (Settings > Buttons): an app's name, or a KeyAction.
+static const char *keyActionName(int v) {
+  if (v >= 0 && v < APP_COUNT) return appName(v);
+  switch (v) {
+    case KA_SLEEP: return T(S_KA_SLEEP);
+    case KA_ACTION: return T(S_KA_ACTION);
+    case KA_HOME: return T(S_KA_HOME);
+    case KA_ASK: return T(S_KA_ASK);
+    case KA_NOTE: return T(S_KA_NOTE);
+    default: return T(S_KEY_NOTHING);
+  }
 }
 
 static void settingsIcon(int which, int cx, int cy) {  // about 32 x 32
@@ -155,7 +169,7 @@ static void settingsIcon(int which, int cx, int cy) {  // about 32 x 32
     case SI_APPS:  // four little tiles
       for (int i = 0; i < 4; i++) canvas->fillRoundRect(cx - 13 + (i % 2) * 15, cy - 13 + (i / 2) * 15, 11, 11, 3, INK);
       break;
-    case SI_ABOUT: appIcon(APP_ABOUT, cx, cy, 28); break;
+    case SI_ABOUT: appIconSmall(APP_ABOUT, cx, cy, 28); break;
     case SI_SETUP:  // a laptop, for the setup app
       canvas->drawRoundRect(cx - 12, cy - 11, 24, 16, 2, INK);
       canvas->drawRoundRect(cx - 11, cy - 10, 22, 14, 1, INK);
@@ -336,7 +350,7 @@ static void drawList(const std::vector<ListRow> &rows) {
       int cy = y + h / 2;
       if (r.icon >= ICON_GAME) gameIcon(r.icon - ICON_GAME, LIST_LEFT + 22, cy, 34);
       else if (r.icon >= ICON_SIGNAL) signalIcon(LIST_LEFT + 22, cy, (r.icon - ICON_SIGNAL) / 2, (r.icon - ICON_SIGNAL) & 1);
-      else if (r.icon >= 100) appIcon(r.icon - 100, LIST_LEFT + 22, cy, 34);
+      else if (r.icon >= 100) appIconSmall(r.icon - 100, LIST_LEFT + 22, cy, 34);
       else if (r.icon >= 0) settingsIcon(r.icon, LIST_LEFT + 22, cy);
       const GFXfont *titleFont = info ? &FreeSans12pt7b : &FreeSansBold12pt7b;
       int titleY = r.summary.length() ? y + 30 : cy + 8;  // alone, the title sits level with its switch or circle
@@ -455,7 +469,7 @@ static void drawInset(const std::vector<ListRow> &rows) {
     int cy = p.y + p.h / 2, right = p.x + p.w - 14, ix = p.x + 30;
     if (r.icon >= ICON_GAME) gameIcon(r.icon - ICON_GAME, ix, cy, 30);
     else if (r.icon >= ICON_SIGNAL) signalIcon(ix, cy, (r.icon - ICON_SIGNAL) / 2, (r.icon - ICON_SIGNAL) & 1);
-    else if (r.icon >= 100) appIcon(r.icon - 100, ix, cy, 30);
+    else if (r.icon >= 100) appIconSmall(r.icon - 100, ix, cy, 30);
     else if (r.icon >= 0) settingsIcon(r.icon, ix, cy);
     int tx = r.icon >= 0 ? p.x + 58 : p.x + 18;
     int control = r.kind == ROW_SWITCH ? 56 : r.kind == ROW_RADIO ? 28 : r.kind == ROW_LINK ? 12 : 0;
@@ -506,6 +520,7 @@ static int settingsParent(int page) {
     case SP_SLEEP_FACE:
     case SP_AMBIENT: return SP_POWER;
     case SP_OK_MODE:
+    case SP_OK_HOLD:
     case SP_KEY_UP:
     case SP_KEY_DOWN: return SP_BUTTONS;
     default: return SP_MAIN;
@@ -588,18 +603,27 @@ static std::vector<ListRow> settingsRows() {
         add(ROW_RADIO, i, -1, v, AMBIENT_MIN[i] == 1 ? T(S_AMBIENT_NIGHT_HINT) : i ? T(S_AMBIENT_HINT) : "", settings.ambientChoice == i);
       }
       return rows;
-    case SP_OK_MODE:  // fork
-      add(ROW_BACK, -1, -1, T(S_SET_OK_BUTTON), "");
-      add(ROW_RADIO, OK_SLEEP_ASK, -1, T(S_OK_SLEEP_ASK), T(S_OK_SLEEP_ASK_HINT), settings.okMode == OK_SLEEP_ASK);
-      add(ROW_RADIO, OK_UPSTREAM, -1, T(S_OK_UPSTREAM), "", settings.okMode == OK_UPSTREAM);
-      return rows;
+    case SP_OK_MODE:  // fork: what a press of OK does
+    case SP_OK_HOLD:  // fork (v1.16.1): and holding it
     case SP_KEY_UP:
     case SP_KEY_DOWN: {
-      int now = settingsPage == SP_KEY_UP ? settings.upApp : settings.downApp;
-      add(ROW_BACK, -1, -1, T(settingsPage == SP_KEY_UP ? S_SET_KEY_UP : S_SET_KEY_DOWN), "");
-      add(ROW_RADIO, KEY_NONE, -1, T(S_KEY_NOTHING), "", now < 0);
+      bool okPage = settingsPage == SP_OK_MODE || settingsPage == SP_OK_HOLD;
+      int now = settingsPage == SP_OK_MODE ? settings.okPressDo : settingsPage == SP_OK_HOLD ? settings.okHoldDo
+              : settingsPage == SP_KEY_UP ? settings.upApp : settings.downApp;
+      if (now < 0) now = KEY_NONE;
+      add(ROW_BACK, -1, -1, T(settingsPage == SP_OK_MODE ? S_SET_OK_PRESS : settingsPage == SP_OK_HOLD ? S_SET_OK_HOLD
+                              : settingsPage == SP_KEY_UP ? S_SET_KEY_UP : S_SET_KEY_DOWN), "");
+      auto choice = [&](int v, StrId hint) { add(ROW_RADIO, v, -1, keyActionName(v), hint == S_COUNT ? "" : T(hint), now == v); };
+      if (settingsPage == SP_OK_MODE) choice(KA_SLEEP, S_OK_SLEEP_ASK_HINT), choice(KA_ACTION, S_KA_ACTION_HINT);
+      if (settingsPage == SP_OK_HOLD) choice(KA_ASK, S_KA_ASK_HINT), choice(KA_NOTE, S_KA_NOTE_HINT);
+      if (!okPage) choice(KA_SLEEP, S_COUNT);
+      if (settingsPage == SP_OK_HOLD) choice(KA_SLEEP, S_COUNT);
+      choice(KA_HOME, S_COUNT);
+      choice(KEY_NONE, S_COUNT);
+      add(ROW_HEADER, -1, -1, T(S_KA_OPEN), "");
       for (int k = 0; k < APP_COUNT; k++)
-        if (APP_ORDER[k] != APP_CLOCK) add(ROW_RADIO, APP_ORDER[k], -1, appName(APP_ORDER[k]), "", now == APP_ORDER[k]);  // fork: no Clock app
+        if (APP_ORDER[k] != APP_CLOCK)  // fork: no Clock app
+          add(ROW_RADIO, APP_ORDER[k], 100 + APP_ORDER[k], appName(APP_ORDER[k]), "", now == APP_ORDER[k]);
       return rows;
     }
     case SP_APPS:
@@ -708,9 +732,10 @@ static std::vector<ListRow> settingsRows() {
       return rows;
     case SP_BUTTONS:
       add(ROW_BACK, -1, -1, T(S_SET_BUTTONS), "");
-      add(ROW_LINK, SP_OK_MODE, SI_OK_BUTTON, T(S_SET_OK_BUTTON), T(settings.okMode == OK_SLEEP_ASK ? S_OK_SLEEP_ASK : S_OK_UPSTREAM));
-      add(ROW_LINK, SP_KEY_UP, SI_KEY_UP, T(S_SET_KEY_UP), settings.upApp < 0 ? T(S_KEY_NOTHING) : appName(settings.upApp));
-      add(ROW_LINK, SP_KEY_DOWN, SI_KEY_DOWN, T(S_SET_KEY_DOWN), settings.downApp < 0 ? T(S_KEY_NOTHING) : appName(settings.downApp));
+      add(ROW_LINK, SP_OK_MODE, SI_OK_BUTTON, T(S_SET_OK_PRESS), keyActionName(settings.okPressDo));
+      add(ROW_LINK, SP_OK_HOLD, SI_OK_BUTTON, T(S_SET_OK_HOLD), keyActionName(settings.okHoldDo));
+      add(ROW_LINK, SP_KEY_UP, SI_KEY_UP, T(S_SET_KEY_UP), keyActionName(settings.upApp));
+      add(ROW_LINK, SP_KEY_DOWN, SI_KEY_DOWN, T(S_SET_KEY_DOWN), keyActionName(settings.downApp));
       add(ROW_HEADER, -1, -1, "", "");
       add(ROW_SWITCH, 100, SI_SOUND, T(S_BUTTON_SOUNDS), T(settings.sound ? S_SOUND_ON : S_SOUND_OFF), settings.sound);
       return rows;
@@ -776,7 +801,7 @@ static std::vector<ListRow> settingsRows() {
   if (SLEEP_MINUTES[settings.sleepChoice]) snprintf(v, sizeof v, T(S_SLEEP_AFTER_SHORT), SLEEP_MINUTES[settings.sleepChoice]);
   else utf8Copy(v, T(S_SLEEP_NEVER_SHORT), sizeof v);
   add(ROW_LINK, SP_POWER, SI_SLEEP, T(S_SET_POWER), v);
-  add(ROW_LINK, SP_BUTTONS, SI_OK_BUTTON, T(S_SET_BUTTONS), T(settings.okMode == OK_SLEEP_ASK ? S_BUTTONS_SLEEP_ASK : S_BUTTONS_APP));
+  add(ROW_LINK, SP_BUTTONS, SI_OK_BUTTON, T(S_SET_BUTTONS), TF(S_BUTTONS_SUM, keyActionName(settings.okPressDo), keyActionName(settings.okHoldDo)));
   add(ROW_HEADER, -1, -1, "", "");
   {
     UpdInfo u = updInfo();
@@ -927,7 +952,8 @@ static void settingsTap(int x, int y) {
       else if (settingsPage == SP_AMBIENT) settings.ambientChoice = r.id;
       else if (settingsPage == SP_KEY_UP) settings.upApp = r.id == KEY_NONE ? -1 : r.id;
       else if (settingsPage == SP_KEY_DOWN) settings.downApp = r.id == KEY_NONE ? -1 : r.id;
-      else if (settingsPage == SP_OK_MODE) settings.okMode = r.id;
+      else if (settingsPage == SP_OK_MODE) settings.okPressDo = r.id;
+      else if (settingsPage == SP_OK_HOLD) settings.okHoldDo = r.id;
       settingsSave();
       setRotation(wantedRotation());
       Serial.printf("settings: rotation %s, fahrenheit %d, sleep %d min\n", TURN_NAMES[settings.turn], settings.fahrenheit,
