@@ -88,6 +88,7 @@ S(S_N_NOTES_ADDED_SHOP, " Added it to shopping.")  // follows S_N_NOTES_NO_KEY a
 S(S_NOTE_SHOP, "Shopping")  // Notes: what the open item is, bold 12pt
 S(S_NOTE_SHOP_DONE, "Shopping, bought")
 S(S_NOTE_MEASURE, "Measurement")
+S(S_NOTE_VOLUME, "Volume: %s")  // under a measurement's diagram; %s is like "432 L" or "35 in³"
 S(S_NOTE_CHIP_ALL, "All")  // Notes: the filter buttons over the list, bold 12pt: every kind
 S(S_NOTE_CHIP_TASK, "To do")  // only tasks
 S(S_NOTE_CHIP_SHOP, "Shopping")

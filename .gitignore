@@ -3,6 +3,7 @@ firmware/sticky-os/build/
 firmware/test/ebook/build/
 firmware/test/subway/build/
 firmware/test/voicecmd/build/
+firmware/test/measure/build/
 site/dist/
 node_modules/
 *.bin
