@@ -2,6 +2,7 @@
 #include "subway.h"
 
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -307,4 +308,22 @@ bool subwayParseFeed(const uint8_t *buf, size_t n, int station, time_t now, Subw
     } else r.skip(w);
   }
   return header && !r.bad;
+}
+
+// ---------------------------------------------------------------- near a place (fork, v1.17)
+
+int subwayNearest(double lat, double lon, int *out, int *metres, int max) {
+  int n = 0;
+  const double d = M_PI / 180, k = cos(lat * d);
+  for (int i = 0; i < STATIONS; i++) {
+    double x = (SUBWAY_STATIONS[i].lon / 1e5 - lon) * d * k, y = (SUBWAY_STATIONS[i].lat / 1e5 - lat) * d;
+    int m = (int)lround(6371000 * sqrt(x * x + y * y));
+    int j = n < max ? n++ : max;  // where it goes: at the end, or nowhere when farther than all kept
+    while (j > 0 && metres[j - 1] > m) {
+      if (j < max) out[j] = out[j - 1], metres[j] = metres[j - 1];
+      j--;
+    }
+    if (j < max) out[j] = i, metres[j] = m;
+  }
+  return n;
 }

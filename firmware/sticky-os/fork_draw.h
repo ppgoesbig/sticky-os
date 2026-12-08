@@ -398,6 +398,185 @@ static void subwayScreen(Adafruit_GFX &g, int w, int h, int top, const SubwayVie
   }
 }
 
+// Text cut to fit `room` pixels, at a word's end when it can (into out).
+static void fitText(Adafruit_GFX &g, const GFXfont *f, const char *s, int room, char *out, size_t cap) {
+  snprintf(out, cap, "%s", s);
+  bool cut = false;
+  while (out[0] && textWidth(g, f, out) > room) {
+    size_t l = strlen(out);
+    while (l > 0 && (out[l - 1] & 0xC0) == 0x80) l--;
+    out[l - 1] = 0;
+    cut = true;
+  }
+  if (cut) {
+    char *b = strrchr(out, ' ');
+    if (b && b - out > (long)strlen(out) / 2) *b = 0;
+  }
+}
+
+// ------------------------------------------------------------ Transit (v1.17): buses, and what's near
+
+// A bus route's label: a black box with the route in white ("M15-SBS"). Its width.
+static int busRoute(Adafruit_GFX &g, int x, int cy, int h, const char *route, const GFXfont *f) {
+  int16_t x1, y1;
+  uint16_t w, th;
+  g.setFont(f);
+  g.getTextBounds(route, 0, 0, &x1, &y1, &w, &th);
+  g.setFont(nullptr);
+  int bw = textWidth(g, f, route) + h * 2 / 3;
+  g.fillRoundRect(x, cy - h / 2, bw, h, h / 4, INK);
+  textAt(g, x + h / 3, cy - y1 - (int)th / 2, f, route, PAPER);
+  return bw;
+}
+
+struct BusRow {
+  char route[10];
+  char dest[40];
+  char when[20];  // "4 min", "Now", "2 stops away"
+};
+struct BusView {
+  const char *stop;      // "7 Av/W 44 St"
+  const char *sub;       // "Southbound  ·  M7 M20"
+  const char *updated;
+  const char *none;      // no buses: "No buses due"
+  const char *foot;
+  const char *centre;    // nothing to show yet
+  int n;
+  BusRow rows[8];
+};
+
+// The bus screen below the status bar: the stop, then its buses, soonest first.
+static void busScreen(Adafruit_GFX &g, int w, int h, int top, const BusView &v, const GFXfont *name, const GFXfont *head,
+                      const GFXfont *dest, const GFXfont *mins, const GFXfont *small, const GFXfont *label) {
+  char t[48];
+  int uw = textWidth(g, small, v.updated);
+  fitText(g, name, v.stop, w - 32 - uw - 16, t, sizeof t);
+  textAt(g, 16, top + 38, name, t);
+  textAt(g, 16, top + 70, dest, v.sub);
+  textAt(g, w - 16 - uw, top + 30, small, v.updated);
+  g.fillRect(16, top + 88, w - 32, 2, INK);
+  int body = top + 98, foot = h - 34;
+  if (v.foot && v.foot[0]) textAt(g, 16, h - 12, small, v.foot);
+  if (v.centre) return textMid(g, w / 2, (body + foot) / 2, head, v.centre);
+  if (!v.n) return textMid(g, w / 2, (body + foot) / 2, head, v.none);
+  const int rowH = 54;
+  int rows = std::min(v.n, (foot - body) / rowH);
+  for (int r = 0; r < rows; r++) {
+    const BusRow &row = v.rows[r];
+    int cy = body + r * rowH + rowH / 2;
+    int lw = std::max(busRoute(g, 16, cy, 34, row.route, label), 84);
+    int mw = textWidth(g, mins, row.when);
+    textAt(g, w - 16 - mw, cy + 9, mins, row.when);
+    fitText(g, dest, row.dest, w - 32 - lw - 16 - mw - 12, t, sizeof t);
+    textAt(g, 16 + lw + 14, cy + 8, dest, t);
+    if (r < rows - 1) g.drawFastHLine(16, body + (r + 1) * rowH, w - 32, INK);
+  }
+}
+
+// What's near: the nearest stations and bus stops, to pick from.
+struct NearRow {
+  char name[44];
+  char sub[48];               // a bus stop: "SW  ·  B63 B103"
+  const char *routes[12];     // a station: its lines' labels
+  int routeCount;
+  char walk[12];              // "4 min"
+};
+struct NearbyView {
+  const char *title;          // "Near you"
+  const char *where;          // "From WiFi, within about 40 m"
+  const char *subHead, *busHead;
+  const char *subNote, *busNote;  // in place of rows: "Finding where you are...", "Add a Bus Time key..."
+  int nSub, nBus;
+  NearRow sub[4], bus[4];
+  const char *typeBtn, *againBtn;
+};
+
+// Where things go on that screen, for drawing and for taps.
+struct NearbyLayout {
+  int rowH, rows;             // rows each list can show
+  int subX, subY, busX, busY, colW;  // each list's first row (under its heading)
+  int btnY, btnH, btnW, btn2X;
+};
+static NearbyLayout nearbyLayout(int w, int h, int top) {
+  NearbyLayout L = {};
+  L.rowH = 60, L.btnH = 52, L.btnY = h - 64;
+  int y0 = top + 114;
+  if (w > h) {
+    L.colW = (w - 32 - 24) / 2;
+    L.subX = 16, L.busX = 16 + L.colW + 24;
+    L.subY = L.busY = y0;
+    L.rows = std::min(4, (L.btnY - 8 - y0) / L.rowH);
+  } else {
+    L.colW = w - 32;
+    L.subX = L.busX = 16;
+    L.rows = std::min(4, (L.btnY - 8 - y0 - 44) / 2 / L.rowH);
+    L.subY = y0;
+    L.busY = y0 + L.rows * L.rowH + 44;
+  }
+  L.btnW = (w - 32 - 16) / 2;
+  L.btn2X = 16 + L.btnW + 16;
+  return L;
+}
+
+static void pill(Adafruit_GFX &g, int x, int y, int w, int h, const char *label, bool filled, const GFXfont *f) {
+  if (filled) g.fillRoundRect(x, y, w, h, h / 2, INK);
+  else
+    for (int k = 0; k < 2; k++) g.drawRoundRect(x + k, y + k, w - 2 * k, h - 2 * k, h / 2 - k, INK);
+  int16_t x1, y1;
+  uint16_t tw, th;
+  g.setFont(f);
+  g.getTextBounds(label, 0, 0, &x1, &y1, &tw, &th);
+  g.setFont(nullptr);
+  textAt(g, x + (w - textWidth(g, f, label)) / 2, y + h / 2 - y1 - (int)th / 2, f, label, filled ? PAPER : INK);
+}
+
+static void nearbyList(Adafruit_GFX &g, int x, int y, int w, int rows, int rowH, const char *headText, const char *note, const NearRow *list, int n,
+                       bool bus, const GFXfont *head, const GFXfont *nameF, const GFXfont *small, const GFXfont *bulletF) {
+  textAt(g, x, y - 16, head, headText);
+  g.fillRect(x, y - 8, w, 2, INK);
+  if (!n) {
+    char t[64];
+    fitText(g, small, note ? note : "", w, t, sizeof t);
+    textAt(g, x, y + 30, small, t);
+    return;
+  }
+  for (int r = 0; r < std::min(n, rows); r++) {
+    const NearRow &row = list[r];
+    int ry = y + r * rowH;
+    int ww = textWidth(g, small, row.walk);
+    textAt(g, x + w - ww, ry + 24, small, row.walk);
+    char t[48];
+    fitText(g, nameF, row.name, w - ww - 12, t, sizeof t);
+    textAt(g, x, ry + 24, nameF, t);
+    if (bus) {
+      fitText(g, small, row.sub, w, t, sizeof t);
+      textAt(g, x, ry + 46, small, t);
+    } else {
+      int bx = x + 10;
+      for (int k = 0; k < row.routeCount && bx < x + w - 20; k++) {
+        bool wide = strlen(row.routes[k]) > 1;
+        if (wide) bx += 6;
+        routeBullet(g, bx, ry + 41, 10, row.routes[k], false, bulletF);
+        bx += wide ? 38 : 25;
+      }
+    }
+    g.drawFastHLine(x, ry + rowH - 4, w, INK);
+  }
+}
+
+static void nearbyScreen(Adafruit_GFX &g, int w, int h, int top, const NearbyView &v, const GFXfont *title, const GFXfont *head,
+                         const GFXfont *nameF, const GFXfont *small, const GFXfont *bulletF, const GFXfont *btn) {
+  NearbyLayout L = nearbyLayout(w, h, top);
+  textAt(g, 16, top + 38, title, v.title);
+  char t[80];
+  fitText(g, small, v.where ? v.where : "", w - 32, t, sizeof t);
+  textAt(g, 16, top + 62, small, t);
+  nearbyList(g, L.subX, L.subY, L.colW, L.rows, L.rowH, v.subHead, v.subNote, v.sub, v.nSub, false, head, nameF, small, bulletF);
+  nearbyList(g, L.busX, L.busY, L.colW, L.rows, L.rowH, v.busHead, v.busNote, v.bus, v.nBus, true, head, nameF, small, bulletF);
+  pill(g, 16, L.btnY, L.btnW, L.btnH, v.typeBtn, false, btn);
+  pill(g, L.btn2X, L.btnY, L.btnW, L.btnH, v.againBtn, false, btn);
+}
+
 // The app's icon: a train from the front, its windows, lights and the rails' ends.
 static void subwayIcon(Adafruit_GFX &g, int cx, int cy, int s, int t) {
   int w = s * 64 / 100, h = s * 76 / 100, x = cx - w / 2, y = cy - h / 2 - s / 16;
