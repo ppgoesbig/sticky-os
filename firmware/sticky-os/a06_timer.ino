@@ -51,7 +51,7 @@ static void timerRestore() {
   int pomo = prefs.getInt("tmr_pomo", 0);
   pomoOn = pomo > 0, pomoRound = constrain(pomo / 2, 1, POMO_ROUNDS), pomoBreak = pomo & 1;
   timerMinutes = prefs.getInt("tmr_min", timerMinutes);
-  timerTotalS = max(1, prefs.getInt("tmr_tot", 1));
+  timerTotalS = max<int>(1, prefs.getInt("tmr_tot", 1));
   timerRunning = true;
   timerRingsAt = millis() + (uint32_t)max(0L, left) * 1000UL;  // 0 left: the loop rings it at once
   timerSay = "";
