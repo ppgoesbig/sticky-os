@@ -31,6 +31,10 @@ void notesClearMarks();
 // answered it ("TASK: ...", "NOTE: ...", "DONE: 2", "SAY: ..." lines) about
 // the list as it is now. `say` is its SAY line.
 void notesApplyAi(const String &out, String &say);
+// Fork: the note just finished (notesFinish) was a spoken command, matched on
+// the board or sent back by the AI as a TIMER: or OPEN: line: the loop runs it. Taken once.
+struct VoiceCmd;
+bool notesTakeCommand(VoiceCmd &cmd);
 
 // Records from the microphone while keepGoing() is true (30 s at most).
 // The caller frees *pcm. Returns the number of samples, 16 kHz mono; 0 and
@@ -62,7 +66,8 @@ static inline bool notesJobIsAsk(NotesJob k) { return k == JOB_ASK_VOICE || k ==
 void notesWorkerBegin();  // in setup(), once: the task that does the network part
 // Starts one. `pcm` (from micRecord) is handed over: the job frees it.
 // False, and `why` for the screen, when the last one is still finishing.
-bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed, String &why);
+// Fork: `commands` false for a note kept from offline: no spoken command runs late.
+bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed, String &why, bool commands = true);
 // A game's request (Quiz, Adventure): the AI answers `input` under
 // `instructions` as strict JSON (`schema`, called `name`), waiting `waitMs`
 // at most. It comes back as a recipe does: `say` is why it failed ("" when

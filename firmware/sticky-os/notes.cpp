@@ -17,6 +17,7 @@
 #include "pins.h"
 #include "recipes.h"
 #include "settings.h"
+#include "voicecmd.h"
 
 // An error reply for the log: its first n characters, with any API key in it
 // ("Incorrect API key provided: sk-proj-abc...xyz") cut to "sk-...", so a
@@ -36,6 +37,8 @@ static const size_t MAX_ITEMS = 40;
 static const char *FILE_PATH = "/notes.txt";
 static std::vector<NoteItem> items;
 static bool storage;
+static VoiceCmd heardCmd;  // fork: the last finished note's command (VC_NONE: none), for notesTakeCommand()
+static bool commandsOn;    // fork: applyAnswer() may take TIMER: and OPEN: lines (a note said just now)
 static uint32_t listGen;  // bumps on every change: an AI answer about an older list mustn't renumber it
 static bool demoActive;   // demo mode: the made-up list lives in RAM only, never written to the flash
 
@@ -345,8 +348,14 @@ static bool hear(const int16_t *pcm, size_t samples, String &heard, String &erro
 // The AI's instructions, in English; what it writes for the person is in
 // the board's language (built for each request: the language can change).
 // The line words (TASK:, NOTE:...) stay English: applyAnswer() reads them.
-static String instructions() {
+static String instructions(bool commands) {
   String lang = LANGS[i18nLang()].english;
+  // Fork: spoken commands the board's own matching (voicecmd.cpp) didn't catch.
+  String cmds = commands ? String("TIMER: seconds, to start a timer (the person asks for a timer, or to be reminded in some time: "
+                                  "then also a TASK); TIMER: stop; TIMER: focus (a Pomodoro); TIMER: add seconds\n"
+                                  "OPEN: one of weather, calendar, notes, ask, habits, timer, photos, books, transit, smarthome, "
+                                  "quote, recipes, games, settings, about, home; only when the person asks to open or see an app\n")
+                         : String();
   return "You keep a to-do list and notes shown on a small e-paper screen. You get the numbered list as it is "
          "now and what the person just said. It is often speech turned into text, so it may have small errors. "
          "Reply with lines only, each starting with one of these words, written exactly like this, in English:\n"
@@ -356,7 +365,8 @@ static String instructions() {
          "DONE: the number of a task that is now finished\n"
          "UNDONE: the number of a task to open again\n"
          "REMOVE: the number of an item to delete\n"
-         "SAY: one short sentence for the person, 150 characters at most\n"
+         "SAY: one short sentence for the person, 150 characters at most\n" +
+         cmds +
          "Write the text after TASK:, NOTE:, FEATURE: and SAY: in " + lang + ", with " + lang + "'s proper letters and "
          "diacritics, and no emoji. "
          "Several things to do become several TASK lines. Something to remember that isn't an action is a NOTE. "
@@ -376,7 +386,7 @@ static String listText() {
 }
 
 // The AI's turn, on the job's task: the HTTP status (0: no AI, no WiFi) and its text.
-static int askAi(const String &list, const String &heard, String &out, String &reply) {
+static int askAi(const String &list, const String &heard, bool commands, String &out, String &reply) {
   out = "";
   if (!notesAiConfigured() || !netUp()) return 0;
   String input = "The list now:\n" + (list.length() ? list : String("(empty)\n")) + "\nThe person said: " + heard;
@@ -384,7 +394,7 @@ static int askAi(const String &list, const String &heard, String &out, String &r
   // Reasoning models take an effort; the older GPT-4 and 3.5 ones refuse the field.
   bool reasons = !model.startsWith("gpt-4") && !model.startsWith("gpt-3");
   String body = "{\"model\":\"" + jsonEscape(model) + "\"," + (reasons ? "\"reasoning\":{\"effort\":\"low\"}," : "") +
-                "\"max_output_tokens\":2000,\"store\":false,\"instructions\":\"" + jsonEscape(instructions()) +
+                "\"max_output_tokens\":2000,\"store\":false,\"instructions\":\"" + jsonEscape(instructions(commands)) +
                 "\",\"input\":\"" + jsonEscape(input) + "\"}";
   uint32_t start = millis();
   int code = post("/v1/responses", "application/json", (const uint8_t *)body.c_str(), body.length(), reply);
@@ -558,6 +568,8 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
     }
     else if (word == "REMOVE" && valid) remove.push_back(number);
     else if (word == "SAY") say = textFold(rest);
+    else if ((word == "TIMER" || word == "OPEN") && heardCmd.kind == VC_NONE && commandsOn)  // fork: the first one only
+      voiceCmdFromAi(word.c_str(), rest.c_str(), heardCmd);
   }
   std::sort(remove.begin(), remove.end());
   remove.erase(std::unique(remove.begin(), remove.end()), remove.end());
@@ -570,7 +582,18 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
   if (skipped) say = T(S_N_NOTES_CHANGED);
 }
 
-void notesApplyAi(const String &out, String &say) { applyAnswer("", 200, out, "", true, say); }
+void notesApplyAi(const String &out, String &say) {
+  heardCmd = VoiceCmd();
+  commandsOn = true;
+  applyAnswer("", 200, out, "", true, say);
+  commandsOn = false;
+}
+
+bool notesTakeCommand(VoiceCmd &cmd) {
+  cmd = heardCmd;
+  heardCmd = VoiceCmd();
+  return cmd.kind != VC_NONE;
+}
 
 // ---------------------------------------------------------------- the job
 
@@ -587,6 +610,8 @@ static struct {
   uint32_t gen;
   int code;
   bool heardOk;
+  bool commands;                          // fork: a spoken command may run (not a note kept from offline)
+  VoiceCmd cmd;                           // fork: the command matched on the board (VC_NONE: none)
 } job;
 enum : uint8_t { J_IDLE, J_RUNNING, J_DONE };
 static volatile uint8_t jobState = J_IDLE;
@@ -626,7 +651,11 @@ static void workerTask(void *) {
         else if (!job.out.length()) job.error = T(S_N_RECIPE_NONE);
         if (job.code != 200) Serial.printf("recipes: %s\n", logSafe(job.reply, 160).c_str());
       }
-    } else if (job.kind != JOB_DICTATE && job.heardOk && !cancelled) job.code = askAi(job.list, job.heard, job.out, job.reply);
+    } else if (job.kind != JOB_DICTATE && job.heardOk && !cancelled) {
+      // Fork: a short command ("5 minute timer") runs without the AI; the rest goes to it.
+      if (job.commands && voiceCmdParse(job.heard.c_str(), job.cmd)) Serial.printf("notes: \"%s\" is a command\n", job.heard.c_str());
+      else job.code = askAi(job.list, job.heard, job.commands, job.out, job.reply);
+    }
     Serial.printf("notes: the job's stack has %u bytes to spare\n", (unsigned)uxTaskGetStackHighWaterMark(nullptr));
     __sync_synchronize();
     jobState = J_DONE;
@@ -642,7 +671,7 @@ void notesWorkerBegin() {
   }
 }
 
-bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed, String &why) {
+bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed, String &why, bool commands) {
   if (!worker || jobState == J_RUNNING) {
     free(pcm);
     why = T(worker ? S_N_STILL_FINISHING : S_N_NO_MEMORY_RESTART);
@@ -654,6 +683,8 @@ bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed
   job.heard = kind == JOB_TYPED || kind == JOB_RECIPE_TYPED ? typed : String();
   job.list = kind == JOB_DICTATE || notesJobIsRecipe(kind) ? String() : listText();
   job.gen = listGen;
+  job.commands = commands && (kind == JOB_NOTE || kind == JOB_TYPED);
+  job.cmd = VoiceCmd();
   job.error = job.out = job.reply = "";
   cancelled = false;
   __sync_synchronize();
@@ -730,7 +761,9 @@ bool notesFinish(String &say, String &heard, NotesJob &kind, String *raw) {
   }
   kind = job.kind;
   heard = job.heard;
+  heardCmd = VoiceCmd();
   if (!job.heardOk) say = job.error;
+  else if (job.cmd.kind != VC_NONE) heardCmd = job.cmd, say = "";  // fork: the loop runs it (notesTakeCommand)
   else if (job.kind == JOB_DICTATE) say = "";
   else if (notesJobIsRecipe(job.kind) || job.kind == JOB_GAME) {
     say = job.error;
@@ -741,7 +774,11 @@ bool notesFinish(String &say, String &heard, NotesJob &kind, String *raw) {
     String answer = say.length() ? String() : askApply(job.out);
     if (raw) *raw = answer;
   }
-  else applyAnswer(job.heard, job.code, job.out, job.reply, job.gen == listGen, say);
+  else {
+    commandsOn = job.commands;
+    applyAnswer(job.heard, job.code, job.out, job.reply, job.gen == listGen, say);
+    commandsOn = false;
+  }
   job.heard = job.list = job.out = job.reply = job.instructions = job.schema = job.model = "";
   jobState = J_IDLE;
   return true;

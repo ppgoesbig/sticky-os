@@ -23,6 +23,8 @@ jobs:
         run: firmware/test/ics/run.sh
       - name: Subway app (stations, GTFS-realtime parser)
         run: firmware/test/subway/run.sh
+      - name: AI Notes spoken commands
+        run: firmware/test/voicecmd/run.sh
       - name: Translations
         run: firmware/test/i18n/run.sh
       - name: Books (readers, pager, library, fonts)

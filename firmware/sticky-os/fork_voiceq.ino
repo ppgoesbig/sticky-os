@@ -106,7 +106,7 @@ static void voiceQueueTick() {
     return;
   }
   String why;
-  if (!notesStart(JOB_NOTE, pcm, bytes / 2, "", why)) {  // the job frees pcm either way
+  if (!notesStart(JOB_NOTE, pcm, bytes / 2, "", why, false)) {  // the job frees pcm either way; no timer runs late
     vqNextTry = millis() + 30000;
     return;
   }
