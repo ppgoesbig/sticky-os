@@ -50,6 +50,14 @@ S(S_Q_CLOSE_SWIPE, "Swipe up to close")
 S(S_HOURS_BACK_TAP, "Tap the day again to go back")
 S(S_TIMER_ENDS, "> %H:%M")  // Timer, under the bar: when it rings, "> 2:30 PM"
 S(S_APP_ASK, "Ask")  // the AI chat app's name: under its icon (12pt, ~180 px), the status bar
+S(S_APP_ARTICLES, "Articles")  // the app's name: under its icon (12pt, ~180 px), the status bar
+S(S_ART_ADD, "Add from your phone")  // Articles: the button on top of the list (bold 12pt)
+S(S_ART_SCAN, "Scan with your phone's camera, then paste a link or pick a file. Keep this screen open while it sends.")
+S(S_ART_GETTING, "Getting %d...")  // Articles: links being fetched
+S(S_ART_ADDED, "Added: %s")  // Articles: a new article's file name
+S(S_ART_FAILED, "Couldn't get it: %s")
+S(S_ART_NONE, "No articles yet")  // Articles, empty: the title (bold 18pt)
+S(S_ART_NONE_1, "Send a link or a file from your phone: tap below and scan the code.")
 S(S_ASK_EMPTY, "Ask anything")  // Ask with no chat yet, bold 24pt
 S(S_ASK_EMPTY_HINT, "Hold OK and speak, or tap the keyboard")
 S(S_ASK_TYPE, "Ask")  // the keyboard's label
@@ -164,11 +172,8 @@ S(S_KA_NOTE, "Voice note")
 S(S_KA_NOTE_HINT, "Say a note while you hold it")
 S(S_KA_OPEN, "Or open an app")  // a header over the apps
 S(S_BUTTONS_SUM, "OK: %s, hold: %s")  // under Buttons, 9pt, ~260 px
-S(S_APP_ARTICLES, "Articles")  // the app's name: under its icon (12pt, ~180 px), the status bar
-S(S_ART_ADD, "Add from your phone")  // Articles: the button on top of the list (bold 12pt)
-S(S_ART_SCAN, "Scan with your phone's camera, then paste a link or pick a file. Keep this screen open while it sends.")
-S(S_ART_GETTING, "Getting %d...")  // Articles: links being fetched
-S(S_ART_ADDED, "Added: %s")  // Articles: a new article's file name
-S(S_ART_FAILED, "Couldn't get it: %s")
-S(S_ART_NONE, "No articles yet")  // Articles, empty: the title (bold 18pt)
-S(S_ART_NONE_1, "Send a link or a file from your phone: tap below and scan the code.")
+S(S_TIMER_CUSTOM, "Custom")  // Timer: the button that opens the keypad for any length (bold 12pt, ~200 px)
+S(S_TIMER_PAD_HINT, "hours : minutes")  // under the typed length, 12pt
+S(S_TIMER_START, "Start")  // the keypad's start key, bold 12pt, ~90 px
+S(S_TIMER_DEL, "Del")  // the keypad's delete key, bold 12pt, ~90 px
+S(S_TIMER_CANCEL, "Cancel")  // back to the lengths, bold 12pt
