@@ -301,6 +301,8 @@ struct ListRow {
 struct HomeLayout {
   int widgetH, cols, cellW, cellH, gridTop, rowsVisible;
 };
+// Fork: the home screen's big clock and the weather under it (homeHero()).
+struct HomeHero { int clockTop, weatherY, height; };  // weatherY: the middle of the weather's row
 
 // Settings, kept in the board's flash.
 enum Turn { TURN_AUTO, TURN_LANDSCAPE, TURN_LANDSCAPE_FLIPPED, TURN_PORTRAIT, TURN_PORTRAIT_FLIPPED, TURN_COUNT };

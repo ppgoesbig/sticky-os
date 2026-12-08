@@ -213,7 +213,6 @@ static std::vector<int> homeApps() {
 
 // Fork: the top of home, over the icons: the time in the Clock's big digits and
 // the weather under it, both centred. Where they go, from the top of the body.
-struct HomeHero { int clockTop, weatherY, height; };  // weatherY: the middle of the weather's row
 static HomeHero homeHero() {
   HomeHero t;
   t.clockTop = BODY_Y + (TALL ? 20 : 8);
