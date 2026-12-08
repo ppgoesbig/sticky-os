@@ -539,6 +539,7 @@ static void dismissRevertNotice() {
 // the screen (a keyboard's Done, setup mode, a notice, a job to cancel) it
 // does that; with a timer running it shows the timer (asleep, it couldn't ring).
 static void keyDo(int what, const char *why);
+static void action();
 static void okPress() {
   bool inApp = screen == SCREEN_APP;
   bool typing = inApp && ((app == APP_NOTES && notesTyping) || (app == APP_SETTINGS && (wifiTyping || wifiJoining)) ||
