@@ -497,3 +497,4 @@ S(S_KB_ABC, "ABC")  // the key back to the letters, ~110 px, bold 12pt (Russian:
 #include "strings_books.h"  // the Books app
 #include "strings_bus.h"  // the Bus app
 #include "strings_fork.h"  // This fork: its own settings and apps (English; other languages fall back to it)
+#include "strings_eightball.h"  // This fork: the 8 Ball game (games_eightball.ino), English too

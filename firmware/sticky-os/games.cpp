@@ -13,9 +13,9 @@
 #include "recipes.h"  // aiText(), aiJsonObject()
 
 const char *const GAME_NAMES[GAME_COUNT] = {"2048", "Memory", "Maths Quest", "Daily", "Quiz", "Adventure", "X and O", "Tutor",
-                                           "Solitaire", "Mines", "Four in a Row", "Chess"};
+                                           "Solitaire", "Mines", "Four in a Row", "Chess", "8 Ball"};
 static const StrId GAME_STR[GAME_COUNT] = {S_G_2048, S_G_MEMORY, S_G_MATHS, S_G_DAILY_TILE, S_G_QUIZ, S_G_ADVENTURE, S_G_XO, S_G_TUTOR7,
-                                           S_G_SOLITAIRE, S_G_MINES, S_G_FOUR, S_G_CHESS};
+                                           S_G_SOLITAIRE, S_G_MINES, S_G_FOUR, S_G_CHESS, S_G_EIGHTBALL};
 const char *gameName(int g) { return g >= 0 && g < GAME_COUNT ? T(GAME_STR[g]) : ""; }
 
 // ---------------------------------------------------------------- random numbers

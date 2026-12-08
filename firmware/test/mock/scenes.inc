@@ -100,7 +100,36 @@ static void transitShots() {
     busScreen(c, 480, 800, 44, b, &FreeSansBold18pt7b, &FreeSansBold12pt7b, &FreeSans12pt7b, &FreeSansBold12pt7b, &FreeSans9pt7b, &FreeSansBold12pt7b);
     save(c, "bus_port.pbm"); }
 }
+// The 8 Ball (eightball_draw.h): its screen upright and sideways, before a question, thinking, an answer.
+static void eightballShot(int W, int H, const char *answer, bool waiting, const char *question, const char *note, const char *file) {
+  GFXcanvas1 c(W, H); c.fillScreen(PAPER);
+  bar(c, W, "8 Ball", true);
+  int top = 44 + 64, bw = H > W ? 104 : 116;
+  pill(c, 16, 54, bw, 48, "Back", false, &FreeSansBold12pt7b);
+  textAt(c, 16 + bw + 18, 54 + 35, &FreeSansBold18pt7b, "8 Ball");
+  eightball::Layout L = eightball::layout(W, H, top);
+  eightball::ballDraw(c, L.cx, L.cy, L.R, answer, waiting, &FreeSansBold12pt7b, &FreeSansBold9pt7b, &ClockDigits120);
+  textMid(c, L.px + L.pw / 2, L.questionY, question[0] == '"' ? &FreeSans12pt7b : &FreeSansBold12pt7b, question);
+  if (note[0]) textMid(c, L.px + L.pw / 2, L.noteY, &FreeSans9pt7b, note);
+  if (answer) pill(c, L.px, L.againY, L.pw, L.againH, "Ask again", false, &FreeSansBold12pt7b);
+  for (int i = 0; i < 2; i++) {
+    int x = i ? L.typeX : L.speakX;
+    c.drawCircle(x, L.buttonsY, 24, INK); c.drawCircle(x, L.buttonsY, 23, INK);
+    if (!i) { c.fillRoundRect(x - 5, L.buttonsY - 12, 10, 16, 5, INK); thick(c, x, L.buttonsY + 8, x, L.buttonsY + 12, 2); }
+    else for (int r = 0; r < 2; r++) for (int k = 0; k < 4; k++) c.fillRect(x - 11 + k * 6, L.buttonsY - 6 + r * 6, 4, 4, INK);
+    textMid(c, x, L.buttonsY + 24 + 22, &FreeSans9pt7b, i ? "Type" : "Speak");
+  }
+  save(c, file);
+}
+static void eightballShots() {
+  eightballShot(480, 800, nullptr, false, "Ask a yes-or-no question", "", "eightball_port_start.pbm");
+  eightballShot(480, 800, nullptr, true, "\"Will it snow on Saturday?\"", "The 8 ball is thinking...", "eightball_port_wait.pbm");
+  eightballShot(480, 800, "I wouldn't bet on it.", false, "\"Will it snow on Saturday?\"", "Picked by d1.3-ultra", "eightball_port_answer.pbm");
+  eightballShot(800, 480, "Can't tell yet. Ask again.", false, "\"Should I paint the door red?\"", "Picked at random", "eightball_land_answer.pbm");
+  eightballShot(800, 480, "Absolutely, yes.", false, "\"Is pizza for dinner a good idea?\"", "Picked by d1.3-ultra", "eightball_land_yes.pbm");
+}
 int main() {
+  eightballShots();
   subwayShots();
   transitShots();
   { // status bar: before / after

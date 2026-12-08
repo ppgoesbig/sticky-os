@@ -60,9 +60,12 @@ enum NotesJob : uint8_t {
   JOB_GAME,          // a game (games.h): its words to the AI, with its own instructions and JSON schema
   JOB_ASK_VOICE,     // fork, Ask: speech to text, then a question to the AI with the chat so far
   JOB_ASK_TYPED,     // fork, Ask: typed words to the AI
+  JOB_DECIDE_VOICE,  // fork, 8 Ball: speech to text, then a decision model picks an answer (OpenRouter's Decisions API)
+  JOB_DECIDE_TYPED,  // fork, 8 Ball: typed words to the decision model
 };
 static inline bool notesJobIsRecipe(NotesJob k) { return k == JOB_RECIPE_VOICE || k == JOB_RECIPE_TYPED; }
 static inline bool notesJobIsAsk(NotesJob k) { return k == JOB_ASK_VOICE || k == JOB_ASK_TYPED; }
+static inline bool notesJobIsDecide(NotesJob k) { return k == JOB_DECIDE_VOICE || k == JOB_DECIDE_TYPED; }
 void notesWorkerBegin();  // in setup(), once: the task that does the network part
 // Starts one. `pcm` (from micRecord) is handed over: the job frees it.
 // False, and `why` for the screen, when the last one is still finishing.
@@ -81,6 +84,13 @@ bool notesStartGame(const char *name, const String &instructions, const String &
 // are added to the notes list (and taken out of `raw`).
 bool notesStartAsk(int16_t *pcm, size_t samples, const String &typed, const String &about, const String &history, const String &model,
                    bool web, String &why);
+// Fork, 8 Ball: a decision (OpenRouter's /alpha/decisions, only when ai.base_url is OpenRouter's) by
+// `model`: the state is `intro` followed by the words (`pcm` spoken, or `typed`), and `questions` the
+// request's questions, as JSON. It comes back as a recipe does: `say` is why it failed ("" when it
+// worked), `heard` the words, `raw` the reply for the game's own parser.
+bool notesStartDecide(int16_t *pcm, size_t samples, const String &typed, const String &model, const String &intro, const String &questions,
+                      String &why);
+bool notesDecideReady();  // the AI service is OpenRouter's, straight (no relay): a decision can be asked
 NotesJob notesKind();  // the kind of the job on now (or the last one)
 bool notesPending();  // a job is on and not cancelled: the screen says "Thinking..."
 bool notesBusy();     // the network part is still running (perhaps a cancelled one)

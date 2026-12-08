@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Adafruit_GFX.h>
 #include "fork_draw.h"
+#include "eightball_draw.h"
 #include "src/fonts/fonts.h"
 #include "src/fonts/ClockDigits.h"
 #include <vector>
