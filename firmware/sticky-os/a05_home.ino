@@ -211,23 +211,39 @@ static std::vector<int> homeApps() {
   return out;
 }
 
-// Fork: the top of home, over the icons: the time in the Clock's big digits and
-// the weather under it, both centred. Where they go, from the top of the body.
-static HomeHero homeHero() {
-  HomeHero t;
-  t.clockTop = BODY_Y + (TALL ? 20 : 8);
-  t.weatherY = t.clockTop + ClockDigits120.yAdvance + (TALL ? 44 : 34);
-  t.height = t.weatherY + (TALL ? 50 : 36) - BODY_Y;
-  return t;
+// Fork: no status bar over home (only its icons, top right), and a bigger widget,
+// still on the left: the time in the Clock's digits, then the date, the weather
+// and the next event. Portrait: one under another, the time under the icons.
+// Landscape: the time alone on the left, the rest beside it, under the icons;
+// low enough to keep two rows of apps.
+static HomeWidget homeWidget() {
+  HomeWidget w;
+  const int digits = ClockDigits120.yAdvance;  // 120 px
+  if (TALL) {
+    w.timeX = 10, w.timeTop = 50;  // the time is nearly as wide as the screen
+    w.dateX = 24, w.dateY = w.timeTop + digits + 42;
+    w.colX = 24;
+    w.weatherY = w.dateY + 50;
+    w.eventY = w.weatherY + 70;
+    w.height = w.eventY + 18;
+  } else {
+    w.height = 166;  // (480 - 166 - 12) / 150: two rows
+    w.timeX = 16, w.timeTop = (w.height - 6 - digits) / 2;
+    w.colX = w.timeX + bigTimeW(&ClockDigits120, "00:00") + 32;
+    w.dateX = w.colX, w.dateY = 66;  // clear of the icons
+    w.weatherY = 100;
+    w.eventY = 150;
+  }
+  return w;
 }
 
 static HomeLayout homeLayout() {
   HomeLayout L;
-  L.widgetH = homeHero().height;
+  L.widgetH = homeWidget().height;
   L.cols = TALL ? 3 : 4;
   L.cellW = (W - 32) / L.cols;
   L.cellH = TALL ? 165 : 150;
-  L.gridTop = BODY_Y + L.widgetH;
+  L.gridTop = L.widgetH;  // fork: no bar above it
   L.rowsVisible = max(1, (H - L.gridTop - 12) / L.cellH);
   return L;
 }
@@ -257,38 +273,53 @@ static bool homeCell(int slot, int &x, int &y, int &w, int &h) {  // false: scro
   return true;
 }
 
-// The widget: the time, big, and the weather outside under it. Fork: no date
-// and no next event; the Calendar's icon has the day.
+static const CalEvent *nextEvent() {
+  uint32_t t = time(nullptr);
+  for (const CalEvent &e : events)
+    if (e.allDay ? e.start + 86400 > t : e.end > t) return &e;
+  return nullptr;
+}
+
+// The widget: the time and date, the weather outside and the next event.
 static void drawHomeWidget() {
+  char line[80];
+  time_t t = time(nullptr);
+  struct tm tm = *localtime(&t);
   HomeLayout L = homeLayout();
-  HomeHero hero = homeHero();
+  HomeWidget w = homeWidget();
   if (timeKnown()) {
-    char line[16];
-    time_t t = time(nullptr);
-    clockDigitsText(line, sizeof line, *localtime(&t));
-    bigTime(&ClockDigits120, line, W / 2, hero.clockTop);
+    clockDigitsText(line, sizeof line, tm);
+    bigTime(&ClockDigits120, line, w.timeX + bigTimeW(&ClockDigits120, line) / 2, w.timeTop);
+    tStrftime(line, sizeof line, T(S_FMT_WEEKDAY_DAY_MONTH), &tm);
+    const GFXfont *f = TALL ? &FreeSans18pt7b : &FreeSans12pt7b;  // landscape: beside the time, less room
+    text(w.dateX, w.dateY, f, fitted(f, line, W - 24 - w.dateX).c_str());
   } else {
-    textCentre(W / 2, hero.clockTop + 74, &FreeSansBold18pt7b, T(netUp() ? S_CLOCK_SETTING_TIME : S_NO_WIFI_YET));
+    text(24, w.timeTop + 70, &FreeSansBold18pt7b, fitted(&FreeSansBold18pt7b, T(netUp() ? S_CLOCK_SETTING_TIME : S_NO_WIFI_YET), w.colX - 40).c_str());
   }
 
-  // The sky, the temperature and the place, centred as one row.
-  int y = hero.weatherY;
+  int x = w.colX, room = W - 24 - x;
   if (weather.ok) {
-    const int SKY = TALL ? 58 : 52, GAP = 14;
-    float temp = shownTemp(weather.temp);
-    int tempW = tempTextW(&FreeSansBold18pt7b, temp, 0, tempUnit());
-    int room = W - 48 - SKY - GAP - tempW - GAP;
-    String place = room > 40 ? fitted(&FreeSans12pt7b, weatherPlace(), room) : String();
-    int width = SKY + GAP + tempW + (place.length() ? GAP + textW(&FreeSans12pt7b, place.c_str()) : 0);
-    int x = (W - width) / 2;
-    skyIcon(x + SKY / 2, y, SKY, weather.code);
-    int end = tempText(x + SKY + GAP, y + 13, &FreeSansBold18pt7b, temp, 0, tempUnit());
-    if (place.length()) text(end + GAP, y + 13, &FreeSans12pt7b, place.c_str());
+    int sky = TALL ? 58 : 52;  // landscape: between the date and the event
+    skyIcon(x + sky / 2, w.weatherY, sky, weather.code);
+    int end = tempText(x + sky + 14, w.weatherY + 17, &FreeSansBold24pt7b, shownTemp(weather.temp), 0, tempUnit());
+    text(end + 14, w.weatherY + 17, &FreeSans12pt7b, fitted(&FreeSans12pt7b, weatherPlace(), W - end - 38).c_str());
   } else {
-    String why = fitted(&FreeSans12pt7b, T(!weatherConfigured() ? S_HOME_WEATHER_SETUP
-                                           : netUp()              ? S_HOME_WEATHER_COMING
-                                                                  : S_HOME_NO_WEATHER), W - 48);
-    textCentre(W / 2, y + 8, &FreeSans12pt7b, why.c_str());
+    text(x, w.weatherY + 8, &FreeSans12pt7b, fitted(&FreeSans12pt7b, T(!weatherConfigured() ? S_HOME_WEATHER_SETUP
+                                                                    : netUp()              ? S_HOME_WEATHER_COMING
+                                                                                           : S_HOME_NO_WEATHER), room).c_str());
+  }
+
+  const CalEvent *e = nextEvent();
+  if (e) {
+    time_t st = e->start;
+    struct tm s = *localtime(&st);
+    bool today = s.tm_yday == tm.tm_yday && s.tm_year == tm.tm_year;
+    if (e->allDay) tStrftime(line, sizeof line, today ? T(S_TODAY) : "%a", &s);
+    else tStrftime(line, sizeof line, today ? "%H:%M" : T(S_FMT_DAY_HM), &s);
+    String row = TF(S_HOME_NEXT, line, e->title);
+    text(x, w.eventY, &FreeSans12pt7b, fitted(&FreeSans12pt7b, row, room).c_str());
+  } else if (calendarOk) {
+    text(x, w.eventY, &FreeSans12pt7b, T(S_HOME_NOTHING));
   }
   canvas->drawFastHLine(16, L.gridTop - 6, W - 32, INK);
 }
@@ -370,8 +401,10 @@ static void homeMove(int move) {
 static void homeTap(int x, int y) {
   HomeLayout L = homeLayout();
   if (y < L.gridTop - 6) {  // the widget: the part tapped opens its app
-    // Fork: the time opens the Timer (there's no Clock app now), the weather under it the Weather.
-    openApp(y < homeHero().weatherY - 34 ? APP_TIMER : APP_WEATHER);
+    // Fork: the time opens the Timer (there's no Clock app now).
+    HomeWidget w = homeWidget();
+    if (TALL) openApp(y < w.dateY + 14 ? APP_TIMER : y < w.weatherY + 40 ? APP_WEATHER : APP_CALENDAR);
+    else openApp(x < w.colX - 12 || y < w.dateY + 8 ? APP_TIMER : y < w.weatherY + 30 ? APP_WEATHER : APP_CALENDAR);
     return;
   }
   auto apps = homeApps();

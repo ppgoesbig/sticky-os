@@ -301,8 +301,8 @@ struct ListRow {
 struct HomeLayout {
   int widgetH, cols, cellW, cellH, gridTop, rowsVisible;
 };
-// Fork: the home screen's big clock and the weather under it (homeHero()).
-struct HomeHero { int clockTop, weatherY, height; };  // weatherY: the middle of the weather's row
+// Fork: where the home widget's parts go (homeWidget()). Baselines, but weatherY: the middle of the sky.
+struct HomeWidget { int timeX, timeTop, dateX, dateY, colX, weatherY, eventY, height; };
 
 // Settings, kept in the board's flash.
 enum Turn { TURN_AUTO, TURN_LANDSCAPE, TURN_LANDSCAPE_FLIPPED, TURN_PORTRAIT, TURN_PORTRAIT_FLIPPED, TURN_COUNT };
@@ -1053,15 +1053,11 @@ static int wholeTemp(float t) {
 }
 
 // The fonts have no degree sign: a small ring stands in. Returns where the text ended.
-static void tempNumber(char *number, size_t size, float value, int decimals) {
-  snprintf(number, size, "%.*f", decimals, value);
-  if (number[0] == '-' && strspn(number + 1, "0.") == strlen(number + 1)) memmove(number, number + 1, strlen(number));  // "-0" -> "0"
-  decimalFix(number);
-}
-
 static int tempText(int x, int y, const GFXfont *font, float value, int decimals, const char *unit, int ring = 4) {
   char number[12];
-  tempNumber(number, sizeof number, value, decimals);
+  snprintf(number, sizeof number, "%.*f", decimals, value);
+  if (number[0] == '-' && strspn(number + 1, "0.") == strlen(number + 1)) memmove(number, number + 1, strlen(number));  // "-0" -> "0"
+  decimalFix(number);
   text(x, y, font, number);
   int at = canvas->getCursorX() + ring + 2;
   int top = y - font->yAdvance * (ring > 4 ? 2 : 1) * 6 / 10;  // about the top of the digits
@@ -1070,13 +1066,6 @@ static int tempText(int x, int y, const GFXfont *font, float value, int decimals
   canvas->setCursor(at + ring + 3, y);
   canvas->print(unit);
   return canvas->getCursorX();
-}
-
-// Fork: how wide tempText() draws, to centre it (the home screen's weather).
-static int tempTextW(const GFXfont *font, float value, int decimals, const char *unit, int ring = 4) {
-  char number[12];
-  tempNumber(number, sizeof number, value, decimals);
-  return textW(font, number) + 2 * ring + 5 + textW(font, unit);
 }
 
 static void batteryIcon(int x, int y) {  // 40 x 18, top-left at x, y; fork: charging, the bolt inside it
@@ -1149,11 +1138,15 @@ static void moonIcon(int x, int y, uint16_t ink, uint16_t paper) {
 // Inside an app: the house (tap the bar to go home), the time and the app's
 // name. Card, Bluetooth, WiFi, USB power and battery on the right. A running
 // timer shows its minutes left when there's room.
+// Fork: no bar over home, only its icons in the top right corner (homeWidget()).
 static void drawBar() {
   char line[40];
-  canvas->fillRect(0, 0, W, BAR_H, PAPER);
-  canvas->drawFastHLine(0, BAR_H - 2, W, INK);
-  canvas->drawFastHLine(0, BAR_H - 1, W, INK);
+  bool bare = screen == SCREEN_HOME && !setupMode && !updScreen;
+  if (!bare) {
+    canvas->fillRect(0, 0, W, BAR_H, PAPER);
+    canvas->drawFastHLine(0, BAR_H - 2, W, INK);
+    canvas->drawFastHLine(0, BAR_H - 1, W, INK);
+  }
 
   int right = W - 16;
   batteryIcon(right - 40, 12);
@@ -1182,6 +1175,7 @@ static void drawBar() {
     moonIcon(right - 20, 10, INK, PAPER);
     right -= 32;
   }
+  if (bare) return;
 
   // Fork: no house (upstream draws one in an app); a tap on the bar still goes home.
   int x = 16;
@@ -1198,7 +1192,7 @@ static void drawBar() {
   else if (updScreen) utf8Copy(line, T(S_BAR_UPDATING), sizeof line);
   else if (screen == SCREEN_QUICK) utf8Copy(line, T(TALL ? S_BAR_QUICK_SHORT : S_BAR_QUICK), sizeof line);
   else if (screen == SCREEN_WELCOME) utf8Copy(line, T(S_BAR_WELCOME), sizeof line);
-  else if (screen == SCREEN_HOME) line[0] = 0;  // fork: no "Home" over the big clock
+  else if (screen == SCREEN_HOME) utf8Copy(line, T(S_BAR_HOME), sizeof line);
   else if (app == APP_PHOTOS && photoTotal()) {  // which album, and where in it
     bool board = photoIndex < photoStoreCount();
     int n = board ? photoStoreCount() : photoTotal() - photoStoreCount(), at = board ? photoIndex : photoIndex - photoStoreCount();
@@ -1221,6 +1215,14 @@ static void drawBar() {
 
 // ---------------------------------------------------------------- clock
 
+// Fork: how wide bigTime() draws `s`, to line the time up on the left (home).
+static int bigTimeW(const GFXfont *f, const char *s) {
+  int cell = 0, total = 0;
+  for (char c = '0'; c <= '9'; c++) cell = max<int>(cell, f->glyph[c - f->first].xAdvance);
+  for (const char *p = s; *p; p++) total += *p == ':' ? f->glyph[':' - f->first].xAdvance * 115 / 100 : cell;
+  return total;
+}
+
 // Fork: the Clock's and the Timer's digits in Inter Display Bold (ClockDigits.h), in
 // place of upstream's seven segments. Each digit sits in a cell as wide as the widest,
 // so the time doesn't shift as it changes. `s`: digits, ':' and '-'. The digits'
@@ -1230,8 +1232,7 @@ static int bigTime(const GFXfont *f, const char *s, int cx, int top) {
   auto g = [f](char c) -> const GFXglyph & { return f->glyph[c - f->first]; };
   int cell = 0;
   for (char c = '0'; c <= '9'; c++) cell = max<int>(cell, g(c).xAdvance);
-  int colon = g(':').xAdvance * 115 / 100, total = 0;
-  for (const char *p = s; *p; p++) total += *p == ':' ? colon : cell;
+  int colon = g(':').xAdvance * 115 / 100, total = bigTimeW(f, s);
   int height = f->yAdvance, base = top + height - height / 2, x = cx - total / 2;
   canvas->setFont(f);
   canvas->setTextColor(INK);
