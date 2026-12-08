@@ -301,6 +301,8 @@ struct ListRow {
 struct HomeLayout {
   int widgetH, cols, cellW, cellH, gridTop, rowsVisible;
 };
+// Fork: where the home widget's parts go (homeWidget()). Baselines, but weatherY: the middle of the sky.
+struct HomeWidget { int timeX, timeTop, dateX, dateY, colX, weatherY, eventY, height; };
 
 // Settings, kept in the board's flash.
 enum Turn { TURN_AUTO, TURN_LANDSCAPE, TURN_LANDSCAPE_FLIPPED, TURN_PORTRAIT, TURN_PORTRAIT_FLIPPED, TURN_COUNT };
@@ -1136,11 +1138,15 @@ static void moonIcon(int x, int y, uint16_t ink, uint16_t paper) {
 // Inside an app: the house (tap the bar to go home), the time and the app's
 // name. Card, Bluetooth, WiFi, USB power and battery on the right. A running
 // timer shows its minutes left when there's room.
+// Fork: no bar over home, only its icons in the top right corner (homeWidget()).
 static void drawBar() {
   char line[40];
-  canvas->fillRect(0, 0, W, BAR_H, PAPER);
-  canvas->drawFastHLine(0, BAR_H - 2, W, INK);
-  canvas->drawFastHLine(0, BAR_H - 1, W, INK);
+  bool bare = screen == SCREEN_HOME && !setupMode && !updScreen;
+  if (!bare) {
+    canvas->fillRect(0, 0, W, BAR_H, PAPER);
+    canvas->drawFastHLine(0, BAR_H - 2, W, INK);
+    canvas->drawFastHLine(0, BAR_H - 1, W, INK);
+  }
 
   int right = W - 16;
   batteryIcon(right - 40, 12);
@@ -1169,6 +1175,7 @@ static void drawBar() {
     moonIcon(right - 20, 10, INK, PAPER);
     right -= 32;
   }
+  if (bare) return;
 
   // Fork: no house (upstream draws one in an app); a tap on the bar still goes home.
   int x = 16;
@@ -1208,6 +1215,14 @@ static void drawBar() {
 
 // ---------------------------------------------------------------- clock
 
+// Fork: how wide bigTime() draws `s`, to line the time up on the left (home).
+static int bigTimeW(const GFXfont *f, const char *s) {
+  int cell = 0, total = 0;
+  for (char c = '0'; c <= '9'; c++) cell = max<int>(cell, f->glyph[c - f->first].xAdvance);
+  for (const char *p = s; *p; p++) total += *p == ':' ? f->glyph[':' - f->first].xAdvance * 115 / 100 : cell;
+  return total;
+}
+
 // Fork: the Clock's and the Timer's digits in Inter Display Bold (ClockDigits.h), in
 // place of upstream's seven segments. Each digit sits in a cell as wide as the widest,
 // so the time doesn't shift as it changes. `s`: digits, ':' and '-'. The digits'
@@ -1217,8 +1232,7 @@ static int bigTime(const GFXfont *f, const char *s, int cx, int top) {
   auto g = [f](char c) -> const GFXglyph & { return f->glyph[c - f->first]; };
   int cell = 0;
   for (char c = '0'; c <= '9'; c++) cell = max<int>(cell, g(c).xAdvance);
-  int colon = g(':').xAdvance * 115 / 100, total = 0;
-  for (const char *p = s; *p; p++) total += *p == ':' ? colon : cell;
+  int colon = g(':').xAdvance * 115 / 100, total = bigTimeW(f, s);
   int height = f->yAdvance, base = top + height - height / 2, x = cx - total / 2;
   canvas->setFont(f);
   canvas->setTextColor(INK);
@@ -1234,6 +1248,14 @@ static int bigTime(const GFXfont *f, const char *s, int cx, int top) {
   return height;
 }
 
+// The time as the big digits show it: 12-hour (Settings) without a leading zero
+// and without AM/PM, as phones do. The Clock and, fork, the home screen.
+static void clockDigitsText(char *out, size_t size, const struct tm &tm) {
+  int hour = tm.tm_hour;
+  if (settings.clock12) hour = hour % 12 ? hour % 12 : 12;
+  snprintf(out, size, settings.clock12 ? "%d:%02d" : "%02d:%02d", hour, tm.tm_min);
+}
+
 static void drawClock() {
   // Fork: real digits (bigTime), the big ones across, the smaller ones upright;
   // 12-hour time (Settings) without a leading zero and without AM/PM, as phones do.
@@ -1241,10 +1263,8 @@ static void drawClock() {
   time_t t = time(nullptr);
   struct tm tm = *localtime(&t);
   char line[64];
-  int hour = tm.tm_hour;
-  if (settings.clock12) hour = hour % 12 ? hour % 12 : 12;
   if (!known) strlcpy(line, "--:--", sizeof line);
-  else snprintf(line, sizeof line, settings.clock12 ? "%d:%02d" : "%02d:%02d", hour, tm.tm_min);
+  else clockDigitsText(line, sizeof line, tm);
   int y = BODY_Y + (TALL ? 150 : 46);
   int below = y + bigTime(TALL ? &ClockDigits120 : &ClockDigits178, line, W / 2, y);
   if (!known) {
