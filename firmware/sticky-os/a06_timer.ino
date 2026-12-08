@@ -14,12 +14,49 @@ static int pomoRound;    // 1..4: which focus this is (or the break after it)
 static bool pomoBreak;   // in a break
 static const int POMO_FOCUS_MIN = 25, POMO_BREAK_MIN = 5, POMO_LONG_MIN = 15, POMO_ROUNDS = 4;
 static int timerTotalS = 1;  // fork: the running timer's whole length, +1 and +5 included: its bar
+static void timerSave();
 static void pomoPhase(int minutes) {
   timerMinutes = minutes;
   timerTotalS = minutes * 60;
   timerRingsAt = millis() + minutes * 60000UL;
   timerRunning = true;
   timerSay = "";
+  timerSave();
+}
+
+// Fork: a running timer survives a restart. millis() starts again from 0 at
+// every start, so the ring time is kept as clock time in NVS, written only
+// when it changes (start, +1, +5, Stop, each Focus phase, the ring).
+static void timerSave() {
+  if (!timerRunning || !timeKnown()) {
+    if (prefs.isKey("tmr_end")) prefs.remove("tmr_end");
+    return;
+  }
+  prefs.putULong("tmr_end", (uint32_t)(time(nullptr) + timerSecondsLeft()));
+  prefs.putInt("tmr_tot", timerTotalS);
+  prefs.putInt("tmr_min", timerMinutes);
+  prefs.putInt("tmr_pomo", pomoOn ? pomoRound * 2 + (pomoBreak ? 1 : 0) : 0);
+}
+
+// setup(), once the clock chip has given the time: a timer that was running
+// carries on, on screen. One that ran out while the board was down rings now
+// (if that was under an hour ago).
+static void timerRestore() {
+  if (!prefs.isKey("tmr_end")) return;
+  long left = (long)prefs.getULong("tmr_end", 0) - (long)time(nullptr);
+  if (!timeKnown() || left < -3600 || left > 100 * 3600L) {
+    prefs.remove("tmr_end");
+    return;
+  }
+  int pomo = prefs.getInt("tmr_pomo", 0);
+  pomoOn = pomo > 0, pomoRound = constrain(pomo / 2, 1, POMO_ROUNDS), pomoBreak = pomo & 1;
+  timerMinutes = prefs.getInt("tmr_min", timerMinutes);
+  timerTotalS = max(1, prefs.getInt("tmr_tot", 1));
+  timerRunning = true;
+  timerRingsAt = millis() + (uint32_t)max(0L, left) * 1000UL;  // 0 left: the loop rings it at once
+  timerSay = "";
+  screen = SCREEN_APP, app = APP_TIMER;
+  Serial.printf("timer: carried on after a restart, %ld s left\n", left);
 }
 
 static int timerButtonCount() { return timerRunning ? 3 : 6; }
@@ -98,6 +135,7 @@ static void timerTap(int x, int y) {
       timerTotalS = max(timerTotalS + (i == 0 ? 1 : 5) * 60, timerSecondsLeft());
     }
     else timerRunning = false, pomoOn = false, timerSay = T(S_TIMER_STOPPED);
+    timerSave();
     Serial.printf("timer: %s, %d s left\n", timerRunning ? "running" : "stopped", timerSecondsLeft());
     beep(2600, 30);
     render(false);
@@ -131,6 +169,7 @@ static void timerRing() {
     return;
   }
   timerRunning = false;
+  timerSave();
   time_t t = time(nullptr);
   char line[64];
   tStrftime(line, sizeof line, T(timeKnown() ? S_TIMER_UP_AT : S_TIMER_UP), localtime(&t));

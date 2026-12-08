@@ -409,6 +409,7 @@ static bool askTyping;            // fork, Ask (ask.ino): the keyboard is up for
 enum AskMode { ASK_CHAT, ASK_MODELS, ASK_CHATS };
 static int batteryRange = 24;     // fork, Settings > Battery: the hours its graph shows, 24 or 168 (fork_battery.ino)
 static int askMode;               // fork, Ask: the chat, or one of its lists (the model, the saved chats)
+static String restartLine;        // fork, About: "power dip (brownout) at 10:23, Dec 8", the last start not from sleep (fork_crash.ino)
 static String crashLine;          // fork, About: "net @ 0x4201abcd < 0x42...", the last crash (fork_crash.ino); "" with none
 static void askVoice(bool byTouch);  // fork, Ask: listen (OK held, or the microphone tapped), then ask
 static void askArrived(const String &say, const String &heard, const String &answer);

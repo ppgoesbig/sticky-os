@@ -1185,8 +1185,10 @@ void setup() {
   Serial.printf("touch: %s\n", touchOk ? "ok" : "FAILED");
   settingsLoad();
   if (sensorBus) rtcChipLoad();  // fork: the time from the clock chip, more exact than the ESP32's after deep sleep
+  restartRecord();  // fork: About's Last restart (fork_crash.ino)
   bool ambient = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER && sleepSwapApp >= 0;  // fork
   if (!ambient) sleepFaceRestore();
+  if (!ambient) timerRestore();  // fork: a timer that was running carries on (a06_timer.ino)
   setupMode = prefs.getBool("setup_next", false);
   if (setupMode) prefs.remove("setup_next");  // once: a failed start doesn't come back to it
   if (screen == SCREEN_QUICK || screen == SCREEN_WELCOME || (screen == SCREEN_APP && !appShown(app))) screen = SCREEN_HOME;

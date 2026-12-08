@@ -144,3 +144,11 @@ S(S_SUB_FIND, "Find a station")  // the keyboard's label
 S(S_SUB_FIND_HINT, "Its name, like Bedford Av")  // the empty field
 S(S_SUB_FOUND_NONE, "No station by that name. Tap to try again")  // 12pt
 S(S_SUB_SEARCH_AGAIN, "Search again")  // a button under the results, bold 12pt
+S(S_ABOUT_LAST_RESTART, "Last restart")  // About: why the board last started other than from sleep, and when
+S(S_RST_BROWNOUT, "power dip (brownout)")  // About's Last restart: the reason, then " at 10:23"
+S(S_RST_WATCHDOG, "watchdog")
+S(S_RST_CRASH, "crash")
+S(S_RST_RESTART, "restart by the software")
+S(S_RST_POWER_ON, "power on")
+S(S_RST_OTHER, "reason %ld")
+S(S_RST_AT, " at %H:%M, %b %e")  // after the reason: when (a time format)
