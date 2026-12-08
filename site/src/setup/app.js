@@ -570,7 +570,7 @@ export const KEY_INFO = {
   'openai.relay_host': { label: 'Relay host', advanced: true, placeholder: 'e.g. homeserver.local', help: 'A relay on your own network that passes requests on. Empty: the board talks to OpenAI directly.' },
   'openai.relay_port': { label: 'Relay port', advanced: true },
   'voice.stt_local':   { label: 'Speech to text through the relay', advanced: true, help: 'Asks your relay to use its own speech-to-text engine instead of OpenAI’s. Only for a relay and a firmware build that agree on how to ask; release builds leave the choice to the relay.' },
-  'notes.stt_model':   { label: 'Speech-to-text model', advanced: true, help: 'The OpenAI model that turns your voice into text. Leave it unless you want another.' },
+  'notes.stt_model':   { label: 'Speech-to-text model', advanced: true, help: 'The model that turns your voice into text. Leave it unless you want another: with OpenRouter, the stock model is swapped for Microsoft’s MAI-Transcribe 2.5.' },
   'notes.ai_model':    { label: 'List model', advanced: true, help: 'The OpenAI model that turns the text into tasks and notes.' },
   'mqtt.host':         { label: 'Broker host', placeholder: 'e.g. broker.local or mqtt.example.com' },
   'mqtt.port':         { label: 'Port', help: '8883 is the usual port for TLS, 1883 for plain MQTT.' },

@@ -229,7 +229,7 @@ static bool viaRelay() { return testHost.length() || cfg::str("openai.relay_host
 // Fork: another OpenAI-compatible service instead of OpenAI (ai.base_url),
 // e.g. https://api.groq.com/openai or https://openrouter.ai/api. It must
 // answer /v1/responses (and /v1/audio/transcriptions for voice); the models
-// are notes.ai_model and notes.stt_model, the key openai.api_key.
+// are notes.ai_model and notes.stt_model (see sttModel()), the key openai.api_key.
 static String aiBase() {
   String b = cfg::str("ai.base_url");
   while (b.endsWith("/")) b.remove(b.length() - 1);
@@ -237,6 +237,20 @@ static String aiBase() {
   return b.startsWith("https://") ? b : String("https://api.openai.com");
 }
 static bool otherAi() { return !viaRelay() && cfg::str("ai.base_url").startsWith("https://"); }
+
+// Fork: the speech-to-text model. On OpenRouter a board still on the stock
+// model (gpt-4o-mini-transcribe, with or without "openai/") uses Microsoft's
+// MAI-Transcribe 2.5 instead: on Artificial Analysis's speech-to-text board
+// (Dec 8, 2026) it makes less than half the word errors (1.95 % vs 4.47 %),
+// costs less ($0.10 an hour of audio vs $0.18) and answers about 4x faster.
+// Any other model set in notes.stt_model is kept, and OpenAI or a relay get
+// the setting as it is.
+static String sttModel() {
+  String m = cfg::str("notes.stt_model");
+  bool router = otherAi() && cfg::str("ai.base_url").indexOf("openrouter.ai") >= 0;
+  if (router && (m == "gpt-4o-mini-transcribe" || m == "openai/gpt-4o-mini-transcribe")) return "microsoft/mai-transcribe-2.5";
+  return m;
+}
 
 // OpenAI's API, straight (checked against the public CAs), or through a
 // relay on your own network (openai.relay_host): an HTTPS server that takes
@@ -305,7 +319,7 @@ static bool hear(const int16_t *pcm, size_t samples, String &heard, String &erro
   static const char *BOUNDARY = "----stickynote5d1e";
   // The board's language (ISO-639-1, "ro") helps the speech to text: better
   // words, and the right letters. Every part is in `head`, so the length below holds.
-  String head = String("--") + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n" + cfg::str("notes.stt_model") + "\r\n--" +
+  String head = String("--") + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n" + sttModel() + "\r\n--" +
                 BOUNDARY + "\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\n" + LANGS[i18nLang()].code + "\r\n--" +
                 BOUNDARY + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"note.wav\"\r\n"
                 "Content-Type: audio/wav\r\n\r\n";

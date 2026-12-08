@@ -94,7 +94,7 @@ then 1, 2, 4 and every 5 minutes.
 | `openai.api_key` | Secret. Voice notes, dictation and sorting notes with AI. Without it, typed notes are sorted by how they start | none |
 | `openai.relay_host`, `openai.relay_port` | A relay on your own network that passes OpenAI requests on (see [A relay](#a-relay)); empty: straight to `api.openai.com` | none, 8460 |
 | `voice.stt_local` | Ask the relay to use its own speech-to-text engine. Only builds that know your relay's header send the request (see [A relay](#a-relay)); release builds leave it to the relay | off |
-| `notes.stt_model` | The speech-to-text model | `gpt-4o-mini-transcribe` |
+| `notes.stt_model` | The speech-to-text model. With OpenRouter (`ai.base_url`), the stock model is replaced by Microsoft's `microsoft/mai-transcribe-2.5`; any other model you set is kept | `gpt-4o-mini-transcribe` |
 | `notes.ai_model` | The model that turns words into tasks and notes, and writes recipes | `gpt-5-mini` |
 | `mqtt.host`, `mqtt.port`, `mqtt.tls` | Your MQTT broker (Claude usage, telemetry) | none, 8883, on |
 | `mqtt.ca` | Your own CA certificate (PEM), for your broker, relay and InfluxDB; empty: the public CAs | none |
