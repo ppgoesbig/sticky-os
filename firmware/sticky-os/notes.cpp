@@ -12,6 +12,7 @@
 #include "freertos/idf_additions.h"
 
 #include "config.h"
+#include "measure.h"
 #include "glyphs.h"
 #include "i18n.h"
 #include "json.h"
@@ -656,6 +657,13 @@ static String askApply(const String &out) {
 
 // The AI's answer applied to the list, on the loop. `sameList`: the list
 // hasn't changed since the AI saw it, so its numbers are still right.
+// Fork: words that give a box's or a cylinder's sizes with a unit, so a note
+// said with no AI to sort it still files as a measurement.
+static bool measured(const String &words) {
+  Measure m;
+  return measureParse(words.c_str(), m) && (m.shape == MS_BOX || m.shape == MS_CYLINDER) && m.unit[0];
+}
+
 static void applyAnswer(const String &heard, int code, const String &out, const String &reply, bool sameList, String &say) {
   notesClearMarks();  // only this answer's changes stand out
   if (!out.length()) {
@@ -686,6 +694,7 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
     if (feature.length()) feature.setCharAt(0, toupper(feature[0]));
     if (feature.length()) add(NK_FEATURE, feature);
     else if (shop.length()) add(NK_SHOP, shop);
+    else if (!task.length() && measured(heard)) add(NK_MEASURE, heard);  // fork: "the tank is 30 cm across and 50 tall"
     else add(task.length() ? NK_TASK : NK_NOTE, task.length() ? task : heard);
     save();
     String why = !notesAiConfigured() ? String(T(S_N_NOTES_NO_KEY))
