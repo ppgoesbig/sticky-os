@@ -11,6 +11,12 @@
 //   a tap on the question,   the chat's earlier questions
 //   or a swipe up or down
 //
+// Threads: asking while an earlier question is on screen replies to that
+// question. The reply follows it, not the chat's last answer: only that
+// question and the ones it came from go with it, so one chat can hold
+// several threads ("2 of 5" turns "5 of 5, re 2"). Asking with the last
+// question on screen carries on as before.
+//
 // With OpenRouter as the AI service (ai.base_url on openrouter.ai) the model
 // is picked here, from a short list, and web search can be on; with any other
 // service Ask uses the notes' model (notes.ai_model).
@@ -19,13 +25,16 @@
 // them. The first line: "v1", the model, when it started and when it was last
 // saved (epoch seconds, 0: not known), how many questions, the first question;
 // then a "Q" line and an "A" line for each question and answer, tab after the
-// letter, with \\, \n and \t escaped. The last few questions and answers go
-// with each new question, so "and tomorrow?" works. Asking to remember
+// letter, with \\, \n and \t escaped; an "R" line after a reply's "A" line
+// gives the number (from 0) of the question it replies to, when that isn't the
+// one just before it. The last few questions and answers of the thread go with
+// each new question, so "and tomorrow?" works. Asking to remember
 // something ("remind me to call Sam") puts it on the Notes list too.
 // askTyping and askMode are with the other apps' state in sticky-os.ino.
 
 struct AskTurn {
   String q, a;
+  int parent;  // the question this one follows (index in askTurns); -1: the chat's first
 };
 static std::vector<AskTurn> askTurns;     // the chat on screen, oldest first
 static const size_t ASK_KEEP = 6;         // turns sent with a question
@@ -39,6 +48,7 @@ static int askShown = -1;                 // the question on screen; -1: the las
 static int askChatId = -1;                // the chat's file number; -1: not saved yet
 static uint32_t askChatStarted;           // when it started (epoch seconds; 0: not known)
 static int askQuestionEnd, askPillEnd;    // as drawn: the question's foot, the model button's right edge
+static int askReplyTo = -1;               // the question being answered now follows; -1: none (a new chat)
 
 // The models offered on OpenRouter, the first the default: quick and cheap first.
 // Muse Ember, GPT-6.1 Terra, Gemini 4 Neon and GPT-6.2 Sol were the cheap and
@@ -182,7 +192,11 @@ static void askSave() {
   }
   f.printf("v1\t%s\t%lu\t%lu\t%u\t", askModelId().c_str(), (unsigned long)askChatStarted, (unsigned long)now, (unsigned)askTurns.size());
   f.print(askEsc(askTurns[0].q.substring(0, 160)) + "\n");
-  for (const AskTurn &t : askTurns) f.print("Q\t" + askEsc(t.q) + "\nA\t" + askEsc(t.a) + "\n");
+  for (size_t i = 0; i < askTurns.size(); i++) {
+    const AskTurn &t = askTurns[i];
+    f.print("Q\t" + askEsc(t.q) + "\nA\t" + askEsc(t.a) + "\n");
+    if (t.parent != (int)i - 1) f.printf("R\t%d\n", t.parent);
+  }
   f.close();
   prefs.putInt("askopen", askChatId);
 }
@@ -205,8 +219,12 @@ static bool askLoad(int id) {
   askNew();
   while (f.available()) {
     String line = f.readStringUntil('\n');
-    if (line.startsWith("Q\t")) askTurns.push_back({askUnesc(line.substring(2)), ""});
+    if (line.startsWith("Q\t")) askTurns.push_back({askUnesc(line.substring(2)), "", (int)askTurns.size() - 1});
     else if (line.startsWith("A\t") && askTurns.size()) askTurns.back().a = askUnesc(line.substring(2));
+    else if (line.startsWith("R\t") && askTurns.size()) {
+      int p = line.substring(2).toInt(), last = askTurns.size() - 1;
+      askTurns.back().parent = p >= -1 && p < last ? p : last - 1;  // only ever an earlier question
+    }
   }
   askChatId = id;
   askChatStarted = strtoul(head[2].c_str(), nullptr, 10);
@@ -268,11 +286,23 @@ static void askClearAll() {
 
 // ---- the request
 
-// The last few questions and answers, as chat messages.
-static String askHistoryJson() {
+// The question a new one follows: the one on screen, or the last.
+static int askThreadTip() {
+  int n = askTurns.size();
+  return askShown >= 0 && askShown < n ? askShown : n - 1;
+}
+
+// A reply's thread: `tip` and the questions it came from, the last ASK_KEEP, oldest first.
+static std::vector<int> askThread(int tip) {
+  std::vector<int> chain;
+  for (int i = tip; i >= 0 && i < (int)askTurns.size() && chain.size() < ASK_KEEP; i = askTurns[i].parent) chain.insert(chain.begin(), i);
+  return chain;
+}
+
+// The last few questions and answers of the thread that ends at `tip`, as chat messages.
+static String askHistoryJson(int tip) {
   String h;
-  size_t from = askTurns.size() > ASK_KEEP ? askTurns.size() - ASK_KEEP : 0;
-  for (size_t i = from; i < askTurns.size(); i++) {
+  for (int i : askThread(tip)) {
     if (h.length()) h += ",";
     h += "{\"role\":\"user\",\"content\":\"" + jsonEscape(askTurns[i].q) + "\"},{\"role\":\"assistant\",\"content\":\"" +
          jsonEscape(askTurns[i].a.substring(0, 1500)) + "\"}";
@@ -462,6 +492,9 @@ static void drawAsk() {
       said.resize(2);
     }
   }
+  // An earlier question on screen: say that asking now replies to it.
+  if (said.empty() && askTurns.size() > 1 && askShown >= 0 && askShown < (int)askTurns.size() - 1)
+    said.push_back(fitted(&FreeSans12pt7b, TF(S_ASK_REPLY_HINT, askShown + 1), width));
   int sayTop = stripY - (said.empty() ? 0 : 30 * (int)said.size() + 12);
   for (size_t i = 0; i < said.size(); i++) text(left, sayTop + 28 + 30 * i, &FreeSans12pt7b, said[i].c_str());
 
@@ -476,8 +509,8 @@ static void drawAsk() {
     int n = askTurns.size(), at = askShown < 0 || askShown >= n ? n - 1 : askShown;
     const AskTurn &turn = askTurns[at];
     int y = BODY_Y + 34, qWidth = width - 20;
-    if (n > 1) {  // which question of the chat: "2 of 5"
-      String where = TF(S_ASK_TURN_N, at + 1, n);
+    if (n > 1) {  // which question of the chat: "2 of 5", or "5 of 5, re 2" for a reply to an earlier one
+      String where = turn.parent >= 0 && turn.parent != at - 1 ? TF(S_ASK_TURN_REPLY, at + 1, n, turn.parent + 1) : TF(S_ASK_TURN_N, at + 1, n);
       textRight(left + width, y, &FreeSans12pt7b, where.c_str());
       qWidth -= textW(&FreeSans12pt7b, where.c_str()) + 20;
     }
@@ -536,12 +569,14 @@ static void drawAsk() {
 
 static void askSend(int16_t *pcm, size_t samples, const String &typed) {
   String why;
+  askReplyTo = askThreadTip();
+  String history = askHistoryJson(askReplyTo);
   askPage = 0;
   askShown = -1;
   if (!netUp()) {
     free(pcm);
     askSay = T(S_N_GAME_NO_WIFI);
-  } else if (!notesStartAsk(pcm, samples, typed, askAbout(), askHistoryJson(), askModelId(), askWebOn(), why)) askSay = why;
+  } else if (!notesStartAsk(pcm, samples, typed, askAbout(), history, askModelId(), askWebOn(), why)) askSay = why;
   else askSay = "";
   voiceBusy = notesBusy();
   render(false);
@@ -549,6 +584,7 @@ static void askSend(int16_t *pcm, size_t samples, const String &typed) {
 
 // Listening, from OK held (until it's let go) or the microphone button (until a tap).
 static void askVoice(bool byTouch) {
+  if (app != APP_ASK || screen != SCREEN_APP) askShown = -1;  // from elsewhere: carry on from the last question
   app = APP_ASK;
   screen = SCREEN_APP;
   askTyping = false;
@@ -611,8 +647,12 @@ static void askArrived(const String &say, const String &heard, const String &ans
   voiceBusy = notesBusy();
   if (say.length()) askSay = say;
   else {
-    askTurns.push_back({textFold(heard), askFold(askPlain(answer))});
-    while (askTurns.size() > ASK_MAX_TURNS) askTurns.erase(askTurns.begin());
+    int parent = askReplyTo < (int)askTurns.size() ? askReplyTo : (int)askTurns.size() - 1;
+    askTurns.push_back({textFold(heard), askFold(askPlain(answer)), parent});
+    while (askTurns.size() > ASK_MAX_TURNS) {  // the oldest goes: the numbers after it move down one
+      askTurns.erase(askTurns.begin());
+      for (AskTurn &t : askTurns) t.parent = max(-1, t.parent - 1);
+    }
     askSay = "";
     askPage = 0;
     askShown = -1;

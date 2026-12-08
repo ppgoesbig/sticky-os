@@ -73,6 +73,8 @@ S(S_ASK_CLEAR, "Delete all chats")
 S(S_ASK_CLEAR_SURE, "Tap again to delete all chats")
 S(S_ASK_CANT_OPEN, "Couldn't open that chat.")
 S(S_ASK_TURN_N, "%d of %d")  // Ask: which question of the chat is on screen, 12pt
+S(S_ASK_TURN_REPLY, "%d of %d, re %d")  // the same, for a reply to an earlier question (its number last)
+S(S_ASK_REPLY_HINT, "Asking now replies to question %d")  // over the strip, an earlier question on screen, 12pt
 S(S_NOTE_FEATURE, "Feature request")  // Notes: what the open item is, bold 12pt
 S(S_NOTE_MAKE_FEATURE, "Feature")  // Notes: a button (a quarter of the width): the note becomes a feature request
 S(S_N_NOTES_SAVED_FEATURE, " Saved it as a feature request.")  // follows S_N_NOTES_NO_KEY and the like (mind the space in front)
