@@ -23,6 +23,8 @@ static String filesSaid;         // the screen's last line: what was sent or rec
 static FILE *filesUpFile;        // the upload being written, as <name>.part
 static String filesUpPath;       // its final path; "" when the upload was refused
 static String filesUpError;      // why it was refused or failed
+static String filesNotesIn;      // a notes file being received, to bring into Notes
+static bool filesNotesTooBig;    // it went past the limit (64 KB)
 
 static bool filesWanted() { return screen == SCREEN_APP && app == APP_SETTINGS && settingsPage == SP_FILES && netUp(); }
 
@@ -164,12 +166,25 @@ static void filesIndex() {
             ".ok{border:2px solid;padding:.5em}</style><h1>Sticky</h1>");
   if (done.length()) out.print("<p class=ok>Received " + filesHtml(done) + ". It's in Books now.</p>");
   if (err.length()) out.print("<p class=ok><b>" + filesHtml(err) + "</b></p>");
+  String notes = filesServer->arg("notes");
+  if (notes.length()) out.print("<p class=ok>" + filesHtml(notes) + "</p>");
   out.print("<h2>Download</h2><ul>"
             "<li><a href='/notes.md" + q + "'>Tasks and notes</a></li>"
+            "<li><a href='/sticky-notes-backup.txt" + q + "'>Notes backup</a> <span class=note>(everything in Notes, "
+            "to bring back below)</span></li>"
             "<li><a href='/feature-requests.md" + q + "'>Feature requests</a></li>"
             "<li><a href='/ask-chats.md" + q + "'>Ask chats</a></li>"
             "<li><a href='/readings.csv" + q + "'>Battery and room readings</a> <span class=note>(a spreadsheet: "
             "a line every 10 minutes)</span></li></ul>");
+  out.print("<h2>Add to Notes</h2>"
+            "<form method=post enctype=multipart/form-data action='/notes-import" + q + "'>"
+            "<p><input type=file name=f accept='.txt,.md,.markdown,text/plain,text/markdown'> <button>Add</button></p></form>"
+            "<form method=post action='/notes-import" + q + "'>"
+            "<p><textarea name=text rows=5 style='width:100%;font:inherit' placeholder='Or paste a list, one item a line'></textarea></p>"
+            "<p><button>Add</button></p></form>"
+            "<p class=note>A notes backup, the Tasks and notes download, or any list. Items Notes already has are left as "
+            "they are, and nothing is deleted. Headings like Shopping or Tasks say what the items under them are; "
+            "<code>[ ]</code> makes a task; indented items go under the one above.</p>");
   out.print("<h2>Send books and documents</h2>"
             "<form method=post enctype=multipart/form-data action='/upload" + q + "'>"
             "<p><input type=file name=f multiple accept='.epub,.pdf,.mobi,.azw,.azw3,.prc,.fb2,.txt,.md,.markdown,.html,.htm,.xhtml'></p>"
@@ -233,6 +248,52 @@ static void filesNotes(bool features) {
     if (first) out.print("# Notes\n\nNothing yet.\n");
   }
   filesEnd(out, name);
+}
+
+// Fork: Notes as the flash keeps it, to bring back with Add to Notes.
+static void filesNotesBackup() {
+  if (!filesAllowed()) return;
+  const char *name = "sticky-notes-backup.txt";
+  filesBegin("text/plain; charset=utf-8", name);
+  FilesOut out;
+  out.print(notesBackup());
+  filesEnd(out, name);
+}
+
+// Fork: a notes file to add, a piece at a time (at most 64 KB; Notes holds 60 items).
+static void filesNotesPart() {
+  HTTPUpload &u = filesServer->upload();
+  lastActivity = millis();
+  if (u.status == UPLOAD_FILE_START) filesNotesIn = "", filesNotesTooBig = false;
+  else if (u.status == UPLOAD_FILE_WRITE && filesServer->arg("pin") == filesPin && !filesNotesTooBig) {
+    if (filesNotesIn.length() + u.currentSize > 65536) filesNotesTooBig = true, filesNotesIn = "";
+    else filesNotesIn.concat((const char *)u.buf, u.currentSize);
+  }
+}
+
+static void filesNotesDone() {
+  String to = "/?pin=" + filesPin;
+  String in = filesNotesIn.length() ? filesNotesIn : filesServer->arg("text");
+  bool big = filesNotesTooBig;
+  filesNotesIn = "", filesNotesTooBig = false;
+  if (filesServer->arg("pin") != filesPin) to += "&err=" + filesUrlEnc("That PIN isn't right.");
+  else if (big) to += "&err=" + filesUrlEnc("That file is too big for Notes (64 KB at most).");
+  else {
+    in.trim();
+    int added = 0, same = 0, full = 0;
+    if (in.length()) notesImport(in, added, same, full);
+    String said = !in.length() ? String("Nothing to add: the file or the box was empty.")
+                               : "Added " + String(added) + (added == 1 ? " item" : " items") + " to Notes.";
+    if (same) said += " " + String(same) + (same == 1 ? " was" : " were") + " already there.";
+    if (full) said += " " + String(full) + " didn't fit: Notes holds 60 items, so delete some first.";
+    to += "&notes=" + filesUrlEnc(said);
+    if (added) {
+      filesSaid = TP(S_FILES_NOTES_ADDED, (long)added);
+      redrawSoon();
+    }
+  }
+  filesServer->sendHeader("Location", to);
+  filesServer->send(303, "text/plain", "");
 }
 
 static void filesChats() {
@@ -365,6 +426,8 @@ static void filesStart() {
   filesServer->on("/", HTTP_GET, filesIndex);
   filesServer->on("/notes.md", HTTP_GET, [] { filesNotes(false); });
   filesServer->on("/feature-requests.md", HTTP_GET, [] { filesNotes(true); });
+  filesServer->on("/sticky-notes-backup.txt", HTTP_GET, filesNotesBackup);
+  filesServer->on("/notes-import", HTTP_POST, filesNotesDone, filesNotesPart);
   filesServer->on("/ask-chats.md", HTTP_GET, filesChats);
   filesServer->on("/readings.csv", HTTP_GET, filesReadings);
   filesServer->on("/book", HTTP_GET, filesBook);

@@ -12,6 +12,7 @@
 #include "freertos/idf_additions.h"
 
 #include "config.h"
+#include "notesimport.h"
 #include "glyphs.h"
 #include "i18n.h"
 #include "json.h"
@@ -116,6 +117,15 @@ static void tidy() {
 // and "@1794500000:12:0" / "@1794500000:0:12": a note that holds subnotes
 // (id 12), or a subnote under note 12. Older boards read the time and the
 // text alike and show subnotes as notes. Older lines have no "@time".
+static String lineOf(const NoteItem &i) {
+  uint16_t id = childCount(i) ? i.id : 0;
+  char head[40];
+  snprintf(head, sizeof head, "%c%c @%lu", KIND_CHARS[i.kind < NK_KINDS ? i.kind : NK_NOTE], i.done ? '1' : '0', (unsigned long)i.added);
+  String line = head;
+  if (id || i.parent) line += ":" + String(id) + ":" + String(i.parent);
+  return line + " " + i.text + "\n";
+}
+
 static void save() {
   listGen++;
   if (!storage || demoActive) return;  // demo: the owner's saved list stays as it was
@@ -124,13 +134,7 @@ static void save() {
   File f = LittleFS.open(TMP, "w");
   if (!f) return;
   bool ok = true;
-  for (const NoteItem &i : items) {
-    uint16_t id = childCount(i) ? i.id : 0;
-    char tree[16] = "";
-    if (id || i.parent) snprintf(tree, sizeof tree, ":%u:%u", id, i.parent);
-    ok = ok && f.printf("%c%c @%lu%s %s\n", KIND_CHARS[i.kind < NK_KINDS ? i.kind : NK_NOTE], i.done ? '1' : '0', (unsigned long)i.added, tree,
-                        i.text.c_str()) > 0;
-  }
+  for (const NoteItem &i : items) ok = ok && f.print(lineOf(i)) > 0;
   f.close();
   // (LittleFS renames over an existing file; if it ever refused, the old one goes first.)
   if (ok && !LittleFS.rename(TMP, FILE_PATH)) ok = LittleFS.remove(FILE_PATH) && LittleFS.rename(TMP, FILE_PATH);
@@ -297,6 +301,53 @@ int notesGroupPicked(const String &title) {
   tidy();
   save();
   return indexOfId(id);
+}
+
+// ---------------------------------------------------------------- fork: backup and import
+
+String notesBackup() {
+  String out;
+  for (const NoteItem &i : items) out += lineOf(i);
+  return out;
+}
+
+void notesImport(const String &text, int &added, int &same, int &full) {
+  added = same = full = 0;
+  std::vector<ImportedNote> in = notesImportParse(text.c_str());
+  std::vector<int> at(in.size(), -1);  // the item each one became, or matched
+  time_t now = time(nullptr);
+  for (size_t r = 0; r < in.size(); r++) {  // (each note comes before its subnotes)
+    const ImportedNote &n = in[r];
+    String words = textFold(String(n.text.c_str()));
+    words.trim();
+    if (!words.length()) continue;
+    int under = n.parent >= 0 ? at[n.parent] : -1;  // the note it goes under; -1: the list itself
+    uint16_t underId = under >= 0 ? items[under].id : 0;
+    uint8_t kind = n.kind < NK_KINDS ? n.kind : NK_NOTE;
+    // Already there, in the same place: nothing changes, not even its tick.
+    int match = -1;
+    for (size_t i = 0; i < items.size() && match < 0; i++)
+      if (items[i].kind == kind && items[i].text == words && (under >= 0 ? underId && items[i].parent == underId : !items[i].parent)) match = i;
+    if (match >= 0) {
+      at[r] = match, same++;
+      continue;
+    }
+    if (items.size() >= MAX_ITEMS) {  // never makes room: an import takes nothing away
+      full++;
+      continue;
+    }
+    if (under >= 0 && !items[under].id) items[under].id = newId();
+    NoteItem it = made(kind, words, n.added ? n.added : now > 1700000000 ? (uint32_t)now : 0, n.done);
+    it.mark = NOTE_NEW;
+    it.parent = under >= 0 ? items[under].id : 0;
+    items.push_back(it);
+    at[r] = items.size() - 1, added++;
+  }
+  if (!added) return;
+  markedAt = millis();
+  tidy();
+  save();
+  Serial.printf("notes: imported %d, %d already there, %d didn't fit\n", added, same, full);
 }
 
 // ---------------------------------------------------------------- microphone

@@ -138,6 +138,7 @@ S(S_FILES_STARTING, "Starting...")
 S(S_FILES_NO_WIFI, "Connect to WiFi first: Settings, WiFi.")
 S(S_FILES_GOT, "Got %s. It's in Books.")  // a book that arrived
 S(S_FILES_SENT, "Sent %s.")  // a file the browser downloaded
+S(S_FILES_NOTES_ADDED, "Added %ld item to Notes.|Added %ld items to Notes.")  // plural forms: a list sent from the browser
 S(S_SET_DISPLAY_PAGE, "Display")  // Settings: a section's name, bold 12pt in a box ~260 px wide, and its page's title
 S(S_SET_POWER, "Sleep and power")
 S(S_SET_BUTTONS, "Buttons")
