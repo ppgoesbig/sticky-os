@@ -237,10 +237,12 @@ static void filesChats() {
     time_t t = strtoul(head[2].c_str(), nullptr, 10);
     if (t) strftime(d, sizeof d, "%Y-%m-%d %H:%M, ", localtime(&t));
     out.print("\n## " + askUnesc(head[5]) + "\n\n_" + d + askModelName(head[1]) + "_\n\n");
+    int q = 0;
     while (f.available()) {
       String line = f.readStringUntil('\n');
-      if (line.startsWith("Q\t")) out.print("**Q:** " + askUnesc(line.substring(2)) + "\n\n");
+      if (line.startsWith("Q\t")) out.print("**Q" + String(++q) + ":** " + askUnesc(line.substring(2)) + "\n\n");
       else if (line.startsWith("A\t")) out.print(askUnesc(line.substring(2)) + "\n\n");
+      else if (line.startsWith("R\t")) out.print("_(A reply to Q" + String(line.substring(2).toInt() + 1) + ")_\n\n");
     }
   }
   filesEnd(out, "ask-chats.md");
