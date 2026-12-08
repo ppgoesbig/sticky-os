@@ -42,6 +42,14 @@ int notesGroupPicked(const String &title);
 int notesDeletePicked();  // the picked items' subnotes go with them
 int notesPickedCount(bool withSubnotes = false);  // with their subnotes: how many Delete takes
 void notesClearPicks();
+// Fork: a backup of the list, every item as the flash keeps it (kind, tick,
+// time, subnotes); notesImport() reads it back.
+String notesBackup();
+// Fork: adds the items in `text` (a backup, or a list like the notes.md
+// download, or one item a line) that the list doesn't hold yet. Never removes,
+// moves or changes an item, and never makes room: what doesn't fit is counted
+// in `full`. Saved; what came in is marked new.
+void notesImport(const String &text, int &added, int &same, int &full);
 
 // What the last answer added (NOTE_NEW) or ticked (NOTE_CHANGED) stays
 // marked on screen for a while: the Notes screen clears the marks when the
