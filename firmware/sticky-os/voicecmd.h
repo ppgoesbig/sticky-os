@@ -1,4 +1,4 @@
-// Fork (v1.16.3): spoken commands in AI Notes. "5 minute timer", "start focus",
+// Fork (v1.17): spoken commands in AI Notes. "5 minute timer", "start focus",
 // "stop the timer", "add 5 minutes", "open weather" run at once instead of
 // becoming a note. A quick match on the board first (no AI, no cost); other
 // wordings can still come back from the AI as TIMER: / OPEN: lines.
