@@ -113,7 +113,8 @@ static void tidy() {
 }
 
 // One item a line: "T0 @1794500000 text" (task, not done, added then), "T1 ..." (done),
-// "N0 ..." (note), "F0 ..." (fork: a feature request; read as a note before).
+// "N0 ..." (note), "F0 ..." (fork: a feature request; read as a note before;
+// "F1": already sent to GitHub as an issue).
 // Fork: "S0" shopping, "M0" a measurement (older boards read both as notes),
 // and "@1794500000:12:0" / "@1794500000:0:12": a note that holds subnotes
 // (id 12), or a subnote under note 12. Older boards read the time and the
@@ -121,7 +122,8 @@ static void tidy() {
 static String lineOf(const NoteItem &i) {
   uint16_t id = childCount(i) ? i.id : 0;
   char head[40];
-  snprintf(head, sizeof head, "%c%c @%lu", KIND_CHARS[i.kind < NK_KINDS ? i.kind : NK_NOTE], i.done ? '1' : '0', (unsigned long)i.added);
+  bool one = i.done || (i.kind == NK_FEATURE && i.filed);
+  snprintf(head, sizeof head, "%c%c @%lu", KIND_CHARS[i.kind < NK_KINDS ? i.kind : NK_NOTE], one ? '1' : '0', (unsigned long)i.added);
   String line = head;
   if (id || i.parent) line += ":" + String(id) + ":" + String(i.parent);
   return line + " " + i.text + "\n";
@@ -157,6 +159,7 @@ void notesBegin() {
     if (line.length() < 4) continue;
     const char *k = strchr(KIND_CHARS, line[0]);
     NoteItem it = made(k ? k - KIND_CHARS : NK_NOTE, line.substring(3), 0, line[1] == '1');
+    it.filed = it.kind == NK_FEATURE && line[1] == '1';  // fork: sent to GitHub already
     if (it.text.startsWith("@")) {
       int space = it.text.indexOf(' ');
       char *after = nullptr;
@@ -177,6 +180,12 @@ void notesBegin() {
 void notesToggle(int index) {
   if (index < 0 || index >= (int)items.size() || !items[index].task) return;
   items[index].done = !items[index].done;
+  save();
+}
+
+void notesMarkFiled(int index) {
+  if (index < 0 || index >= (int)items.size() || items[index].filed) return;
+  items[index].filed = true;
   save();
 }
 
@@ -339,6 +348,7 @@ void notesImport(const String &text, int &added, int &same, int &full) {
     }
     if (under >= 0 && !items[under].id) items[under].id = newId();
     NoteItem it = made(kind, words, n.added ? n.added : now > 1700000000 ? (uint32_t)now : 0, n.done);
+    it.filed = it.kind == NK_FEATURE && n.done;  // fork: a backup's feature request already on GitHub stays sent
     it.mark = NOTE_NEW;
     it.parent = under >= 0 ? items[under].id : 0;
     items.push_back(it);

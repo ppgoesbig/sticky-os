@@ -8,7 +8,7 @@
 
 struct ImportedNote {
   uint8_t kind = 2;    // as NoteKind: 0 task, 1 shopping, 2 note, 3 measurement, 4 feature request
-  bool done = false;   // ticked (tasks and shopping only)
+  bool done = false;   // ticked (tasks and shopping only); for a feature request: already sent to GitHub
   uint32_t added = 0;  // unix seconds; 0: the text didn't say
   int parent = -1;     // the index (in what this returns) of the note it goes under; -1: the list itself
   std::string text;

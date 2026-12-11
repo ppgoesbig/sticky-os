@@ -274,6 +274,8 @@ static void netTask(void *) {
       if (netUp()) subwayNetTick();  // fork (v1.16): only while Subway is on screen, or asked (subwayapp.ino)
       serviceWifiAsks();
       if (netUp()) hassNetTick();  // fork: Smart home, the same way (homeapp.ino)
+      serviceWifiAsks();
+      if (netUp()) featreqNetTick();  // fork: a Feature request note on its way to GitHub (fork_featreq.ino)
     }
     serviceWifiAsks();
     if (netUp() && telemetryConfigured() && !voiceBusy && (!telemetryAt || millis() - telemetryAt > telemetryGap)) {
@@ -1483,6 +1485,7 @@ void loop() {
   if (redrawDue && !wasTouching && millis() - redrawAskedAt > REDRAW_AFTER_MS) render(false);
   filesTick();  // fork: Settings > Files over WiFi's web server, while its page is open
   voiceQueueTick();  // fork: voice notes said offline, out once online
+  featreqLoopTick();  // fork: Feature request notes, out to GitHub as issues
 
   // The timer: ring when it's done, and count down on its own screen.
   // Fork: each second (upstream: every 10 s, every 2 in the last minute), as a

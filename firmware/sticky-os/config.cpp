@@ -52,6 +52,9 @@ static const CfgKey KEYS[] = {
   {"ha.url",              "ha_url",      CFG_STR,    false, CHK_URL,    0,    200,   "",                       "Home Assistant address, e.g. http://homeassistant.local:8123"},
   {"ha.token",            "ha_token",    CFG_STR,    true,  CHK_TOKEN,  0,    300,   "",                       "Home Assistant long-lived access token"},
   {"ha.entities",         "ha_entities", CFG_STR,    false, CHK_TEXT,   0,    400,   "",                       "Entities to show, comma separated (light.desk, sensor.bedroom_temperature)"},
+  // fork: Feature request notes go to GitHub as issues (fork_featreq.ino)
+  {"features.token",      "fr_token",    CFG_STR,    true,  CHK_TOKEN,  0,    255,   "",                       "GitHub token that files Feature request notes as issues (one repository, Issues: read and write)"},
+  {"features.repo",       "fr_repo",     CFG_STR,    false, CHK_TOPIC,  0,    140,   "",                       "GitHub repository for feature requests, owner/name (empty: the one updates come from)"},
 };
 static const size_t N = sizeof(KEYS) / sizeof(KEYS[0]);
 

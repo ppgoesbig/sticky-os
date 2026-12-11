@@ -65,6 +65,7 @@ static const char *const NVS_NS = "sticky_ota";
 static String badTag;
 
 const char *updVersion() { return UPD_STR(STICKY_VERSION); }
+const char *updRepo() { return UPD_STR(STICKY_OTA_REPO); }
 
 // A version: [v]MAJOR.MINOR.PATCH, optionally -PRERELEASE (letters, digits,
 // dots), and nothing else ("v1.2.3.4" is refused). `pre` points into `s` at

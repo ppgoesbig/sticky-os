@@ -1,0 +1,77 @@
+name: Feature request agent
+
+# A Feature request note on the board becomes an issue labelled
+# "feature-request" (fork_featreq.ino). This has Claude Code make the change
+# on a new branch and open a pull request for it. It never merges, and it
+# never releases: that stays with the repository's owner.
+#
+# It runs only for issues the owner opened and labelled themselves (the
+# board's token acts as the owner). Needs the Claude GitHub app on the
+# repository, and one secret: CLAUDE_CODE_OAUTH_TOKEN (claude setup-token,
+# on a Claude subscription) or ANTHROPIC_API_KEY.
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: feature-request-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  implement:
+    if: >-
+      github.event.label.name == 'feature-request' &&
+      github.event.issue.state == 'open' &&
+      github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          track_progress: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            ISSUE NUMBER: ${{ github.event.issue.number }}
+
+            This issue is a feature request written on a Sticky OS board (an
+            ESP32 e-ink sticky note; the firmware is in firmware/sticky-os).
+            Read it with `gh issue view ${{ github.event.issue.number }}`.
+
+            1. Make the change it asks for, on a new branch named
+               feature-request-${{ github.event.issue.number }}, following
+               docs/development.md and the style of the code around it. Keep it
+               as small as the request allows. Fork strings go in
+               firmware/sticky-os/src/i18n/strings_fork.h, English only.
+            2. Run the test suites under firmware/test that touch what you
+               changed (each has a run.sh), and firmware/test/i18n/run.sh if
+               you added strings. Add tests for logic you add when there is a
+               suite for it. The pull request's own build compiles the firmware.
+            3. Commit, push the branch, and open a pull request against main
+               with `gh pr create`, filling every section of
+               .github/pull_request_template.md. "Tests" and "How I tested it"
+               must not be empty; say plainly that nothing was tried on a board.
+               Put "Fixes #${{ github.event.issue.number }}" in the body.
+            4. Comment on the issue with the pull request's link, in one or two
+               plain sentences.
+
+            If the request is unclear or too large to do well, don't guess:
+            comment on the issue with what you'd need to know, and stop.
+            Never merge, never push to main, never make a release or a tag,
+            and never change anything under .github/.
+          claude_args: |
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(bash firmware/test/*),Bash(firmware/test/*),Bash(ls:*),Bash(cat:*)"

@@ -46,7 +46,7 @@ static bool backupLine(const std::string &line, ImportedNote &n, unsigned &id, u
   }
   if (*after && *after != ' ') return false;
   n.kind = strchr(KINDS, line[0]) - KINDS;
-  n.done = line[1] == '1' && n.kind <= 1;
+  n.done = line[1] == '1' && (n.kind <= 1 || n.kind == 4);  // 4: a feature request already sent ("F1")
   n.added = (uint32_t)added;
   n.text = trimmed(*after ? after + 1 : "");
   return true;
