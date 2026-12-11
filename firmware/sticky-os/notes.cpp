@@ -678,13 +678,21 @@ static String askInstructions(bool web) {
          "it in your answer in a few words.";
 }
 
+// Fork, Ask: the model that answers when `model` fails, or "" for none. Muse
+// Ember 1.1 is on OpenRouter only as a free variant, with tight rate limits
+// (a 429 when over them); plain Muse Ember takes the same question then.
+static const char *askFallbackModel(const String &model) {
+  if (model == "meta/muse-ember-1.1:free") return "meta/muse-ember";
+  return "";
+}
+
 // Fork, Ask: the AI's turn, on the job's task, over chat completions (OpenAI's
 // and OpenRouter's alike). `about`: the time and the town; `history`: the chat
 // so far as JSON messages ("" for none); `model`: OpenRouter's "author/name",
 // or the service's own name; `web`: OpenRouter's web search tool (it searches
 // only when the question needs it; its sources make the reply long).
-static int askChat(const String &about, const String &history, const String &model, bool web, const String &heard, String &out,
-                   String &reply) {
+static int askChatOnce(const String &about, const String &history, const String &model, bool web, const String &heard, String &out,
+                       String &reply) {
   out = "";
   if (!notesAiConfigured() || !netUp()) return 0;
   bool router = otherAi() && cfg::str("ai.base_url").indexOf("openrouter.ai") >= 0;
@@ -708,6 +716,19 @@ static int askChat(const String &about, const String &history, const String &mod
   Serial.printf("ask: %s answered %d in %lu ms, %u characters%s\n", model.c_str(), code, (unsigned long)(millis() - start),
                 out.length(), web ? ", web search on" : "");
   return code;
+}
+
+// Fork, Ask: askChatOnce, and once more on the fallback model (askFallbackModel)
+// when the first gives no answer: over its limits (429), unavailable, an error,
+// no reply in time, or an empty answer. Not when there's no AI or WiFi (0), the
+// key is refused (401) or the person cancelled: the fallback can't do better.
+static int askChat(const String &about, const String &history, const String &model, bool web, const String &heard, String &out,
+                   String &reply) {
+  int code = askChatOnce(about, history, model, web, heard, out, reply);
+  const char *fallback = askFallbackModel(model);
+  if (out.length() || !fallback[0] || code == 0 || code == 401 || cancelled) return code;
+  Serial.printf("ask: %s gave no answer (%d), asking %s\n", model.c_str(), code, fallback);
+  return askChatOnce(about, history, fallback, web, heard, out, reply);
 }
 
 // Fork, Ask: TASK: and NOTE: lines go on the list (on the loop); the rest is the answer.
