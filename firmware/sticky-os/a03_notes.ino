@@ -555,14 +555,19 @@ static void drawNoteOpen() {
   snprintf(line, sizeof line, T(S_N_OF_N), at + 1, (int)order.size());
   textRight(W - 30, y, &FreeSans12pt7b, line);
   int parent = notesParentOf(noteOpen);
-  if (parent >= 0) {
-    String name = fitted(&FreeSans12pt7b, items[parent].text, W - 200);
+  char sent[64];  // fork: a Feature request's way to GitHub, on the right (fork_featreq.ino)
+  const char *github = featreqStatus(noteOpen, sent, sizeof sent);
+  int githubW = github ? textW(&FreeSans12pt7b, github) + 24 : 0;
+  if (github) textRight(W - 30, y + 32, &FreeSans12pt7b, github);
+  int room = W - 30 - githubW - 76;  // fork: what's left of the line; a date that doesn't fit gives way
+  if (parent >= 0 && W - 200 - githubW >= 80) {
+    String name = fitted(&FreeSans12pt7b, items[parent].text, W - 200 - githubW);
     snprintf(line, sizeof line, T(S_NOTE_IN), name.c_str());
     text(76, y + 32, &FreeSans12pt7b, line);
-  } else if (it.added) {
+  } else if (parent < 0 && it.added) {
     time_t t = it.added;
     tStrftime(line, sizeof line, T(S_NOTE_ADDED), localtime(&t));
-    text(76, y + 32, &FreeSans12pt7b, line);
+    if (textW(&FreeSans12pt7b, line) <= room) text(76, y + 32, &FreeSans12pt7b, line);
   }
   canvas->drawFastHLine(30, y + 48, W - 60, INK);
 

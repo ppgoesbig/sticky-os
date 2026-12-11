@@ -233,3 +233,12 @@ S(S_TIMER_START, "Start")  // the keypad's start key, bold 12pt, ~90 px
 S(S_TIMER_DEL, "Del")  // the keypad's delete key, bold 12pt, ~90 px
 S(S_TIMER_CANCEL, "Cancel")  // back to the lengths, bold 12pt
 S(S_VOICE_APP_HIDDEN, "%s is hidden. Show it in Settings > Apps.")  // Notes, after "open <app>" said for a hidden app
+// Fork: a Feature request note goes to GitHub as an issue (fork_featreq.ino). On the open note, right of
+// "Added ..." or "In ...", 12pt, ~330 px at most.
+S(S_FR_SENT_N, "Sent to GitHub as #%ld")
+S(S_FR_SENT, "Sent to GitHub")
+S(S_FR_SOON, "Goes to GitHub in a minute")
+S(S_FR_OFFLINE, "Goes to GitHub once online")
+S(S_FR_TOKEN, "GitHub refused the token")  // 401 or 403: features.token is wrong or has no Issues access
+S(S_FR_NO_REPO, "GitHub can't find the repo")  // 404 or 410: features.repo, or the token isn't for it
+S(S_FR_RETRY, "Not sent yet, trying again")

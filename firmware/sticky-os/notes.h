@@ -18,6 +18,7 @@ struct NoteItem {
   uint8_t kind = NK_NOTE;  // fork: what it is
   uint16_t id = 0;         // fork: its number while it has subnotes (0: none needed)
   uint16_t parent = 0;     // fork: the id of the note it is a subnote of; 0: on the list itself
+  bool filed = false;      // fork: a feature request already sent to GitHub as an issue (fork_featreq.ino); saved
 };
 enum : uint8_t { NOTE_NEW = 1, NOTE_CHANGED = 2 };
 
@@ -26,6 +27,7 @@ std::vector<NoteItem> &notesItems();
 void notesDemo(bool on);  // screenshots: show made-up items (never saved) instead of the real ones  // tasks and notes in the order they were added
 void notesToggle(int index);          // tick or untick a task; saved at once
 void notesSetKind(int index, uint8_t kind);  // fork: it becomes a task, a note...; unticked; saved
+void notesMarkFiled(int index);  // fork: a feature request went to GitHub (fork_featreq.ino); saved
 void notesDelete(int index);          // saved at once; a note's subnotes go with it
 // Fork: subnotes, one level deep. A note on the list can hold subnotes; a
 // subnote holds none. notesChildCount: how many `index` holds.

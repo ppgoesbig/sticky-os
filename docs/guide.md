@@ -110,11 +110,36 @@ then 1, 2, 4 and every 5 minutes.
 | `update.url` | The release feed, for a fork: a `releases/latest` JSON like GitHub's. Empty: GitHub. Must be https (plain `http://` only in a test build, see [development](development.md)) | none |
 | `quotes.online` | Quote of the Day from ZenQuotes (zenquotes.io); off: only the board's own list, and the board never asks ZenQuotes. Also a switch in Settings | on |
 | `games.ai` | Quiz and Adventure ask the AI (`notes.ai_model`, with the OpenAI key) for a quiz on any theme and each scene of a story; off: only their built-in questions and story, and nothing is sent. Also a switch in Settings (*AI in games*) | on |
+| `features.token`, `features.repo` | Feature request notes go to GitHub as issues (see [Feature requests to GitHub](#feature-requests-to-github)). The token is secret: a fine-grained GitHub token for one repository, with *Issues: Read and write* only. The repository is `owner/name`; empty: the one updates come from | none, none |
 
 The board's own preferences (rotation, sound, temperature unit, sleep,
 hidden apps and games) stay in the board's Settings. *Erase settings* in the setup app
 (factory reset) erases them too, with the Bluetooth bonds; the notes,
 tasks and photos stay.
+
+## Feature requests to GitHub
+
+With `features.token` set, each *Feature request* note becomes an issue on
+your GitHub repository (`features.repo`, or the one updates come from),
+labelled `feature-request`. It goes once its words have stayed the same for
+two minutes, and only once: the open note says *Goes to GitHub in a minute*,
+then *Sent to GitHub as #12* (or *once online*, or why it didn't go; a failure
+is tried again after 1, 2, 4... minutes, an hour when GitHub refused the token).
+Notes that were already Feature requests go too, one at a time.
+
+The token: on github.com, *Settings > Developer settings > Fine-grained
+tokens > Generate new token*, *Only select repositories* (just this one),
+*Repository permissions > Issues: Read and write*, nothing else. Put it in
+`features.token` with the setup app. It can only read and open issues on that
+one repository.
+
+On the repository, the *Feature request agent* workflow
+(`.github/workflows/feature-request-agent.yml`) runs on each such issue that
+you opened: Claude Code makes the change on a new branch, runs the tests and
+opens a pull request linked to the issue. Nothing is merged or released by
+itself. It needs the Claude GitHub app on the repository and one secret
+under *Settings > Secrets and variables > Actions*: `CLAUDE_CODE_OAUTH_TOKEN`
+(from `claude setup-token`, on a Claude subscription) or `ANTHROPIC_API_KEY`.
 
 ## Languages
 

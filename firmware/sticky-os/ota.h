@@ -37,6 +37,7 @@ struct UpdInfo {
 };
 
 const char *updVersion();  // this build's version: "v0.1.0", or "dev-<commit>"
+const char *updRepo();     // fork: the GitHub repository its updates come from, "owner/name"
 bool updIsDev();           // a dev build: never installs by itself
 void updBegin();           // early in setup(): logs the slot and its rollback state
 bool updPendingVerify();   // this firmware is on trial: a restart now would go back

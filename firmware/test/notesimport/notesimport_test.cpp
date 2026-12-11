@@ -23,9 +23,13 @@ int main() {
   CHECK(b[0].kind == 0 && !b[0].done && b[0].added == 1794500000u && b[0].text == "Call the vet" && b[0].parent == -1);
   CHECK(b[1].kind == 2 && b[1].text == "Groceries" && b[1].parent == -1);
   CHECK(b[2].kind == 3 && b[2].added == 0);
-  CHECK(b[3].kind == 4);
+  CHECK(b[3].kind == 4 && !b[3].done);
   CHECK(b[4].text == "Bread" && b[4].parent == -1);  // its note (99) isn't there: on the list itself
   CHECK(b[5].text == "Oat milk" && b[5].kind == 1 && b[5].done && b[5].parent == 1);
+
+  // Fork: "F1", a feature request already sent to GitHub, stays sent; "N1" is no tick.
+  auto f = notesImportParse("F1 @1794500300 A dark mode\nN1 @1794500301 Garage code\n");
+  CHECK(f.size() == 2 && f[0].kind == 4 && f[0].done && f[1].kind == 2 && !f[1].done);
 
   // The notes.md download.
   auto m = notesImportParse("# Tasks\r\n\r\n- [ ] Call the vet (2026-12-08)\r\n- [x] Pay rent\r\n\r\n"

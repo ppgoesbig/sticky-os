@@ -132,6 +132,7 @@
 #include "json.h"
 #include "net.h"
 #include "notes.h"
+#include "featreq.h"  // fork: Feature request notes to GitHub (fork_featreq.ino)
 #include "photos.h"
 #include "photostore.h"
 #include "pins.h"
