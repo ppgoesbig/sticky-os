@@ -508,6 +508,25 @@ delete it; the books are got ready again when opened (your places and
 bookmarks go with it). When the card fills, the board makes room by
 removing the ready copies of finished books first.
 
+## Articles
+
+*(This fork.)* Articles is the Books reader with its own shelf: the
+microSD card's `articles` folder. Send it articles from your phone:
+
+1. Open Articles and tap **Add from your phone**. A QR code shows, with the
+   board's address and a PIN.
+2. Scan it with your phone's camera (same WiFi). A page opens.
+3. Paste a link and tap *Send*, or pick a file (Markdown, text, HTML, EPUB
+   or PDF). A link is turned into clean text through Jina Reader
+   (r.jina.ai), which reads the page for the board; when it can't, the page
+   itself is kept. The article shows up in the list a few seconds later.
+
+Tap an article to read it: the pages, the menu, bookmarks and your place
+work as in Books. The board only goes online for a link you sent, one at a
+time, and waits while Ask or Notes is using the network. Markdown files can
+start with `Title: ...` and `Author: ...` lines: they name the article and
+stay off its pages.
+
 ## Photos
 
 The setup app's **Photos** page (over the cable, or Bluetooth in setup

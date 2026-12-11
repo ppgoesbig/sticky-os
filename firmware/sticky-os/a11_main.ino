@@ -274,6 +274,8 @@ static void netTask(void *) {
       if (netUp()) subwayNetTick();  // fork (v1.16): only while Subway is on screen, or asked (subwayapp.ino)
       serviceWifiAsks();
       if (netUp()) hassNetTick();  // fork: Smart home, the same way (homeapp.ino)
+      serviceWifiAsks();
+      if (netUp()) articlesNetTick();  // fork: Articles, a link sent from the phone (fork_articles.ino)
     }
     serviceWifiAsks();
     if (netUp() && telemetryConfigured() && !voiceBusy && (!telemetryAt || millis() - telemetryAt > telemetryGap)) {
@@ -461,7 +463,7 @@ static void moveBy(int move) {
   if (screen == SCREEN_QUICK) return closeQuick();
   if (screen == SCREEN_HOME) return homeMove(move);
   if (app == APP_GAMES) return gamesMove(move);  // as at home: the ring (2048: the tiles)
-  if (app == APP_BOOKS) return booksMove(move);  // the pages, or the ring in the library
+  if (READER_APP(app)) return booksMove(move);  // the pages, or the ring in the library
   if (app == APP_NOTES && noteOpen >= 0 && !notesTyping) {
     noteStep(move);
     render(false);
@@ -483,7 +485,7 @@ static void openApp(int next) {
   if (recipeMode == RM_TYPING) recipeMode = RM_LIST;  // an open recipe stays open: you may be cooking
   if (app == APP_QUOTE) quoteReset();  // it opens on the day's quote
   if (app == APP_GAMES) gamesOpenApp();  // it opens on its launcher (a game left half-played waits there)
-  if (app == APP_BOOKS) booksOpenApp();  // the book left open, else the library
+  if (READER_APP(app)) booksOpenApp();  // the book left open, else the library
   if (app == APP_SUBWAY) subwayMode = SUB_VIEW;  // fork: it opens on the trains
   habitsTyping = false, habitDeleteArmed = -1;
   Serial.printf("app: %s\n", APP_NAMES[app]);
@@ -507,7 +509,7 @@ static void swipe(int x0, int y0, int dx, int dy) {
   if (vertical && dy > 0 && y0 < BAR_H + 24) return openQuick();
   if (screen == SCREEN_HOME) return homeScroll((vertical ? dy < 0 : dx < 0) ? 1 : -1);
   if (app == APP_GAMES && gamesSwipe(x0, y0, dx, dy)) return;  // 2048's moves; the games keep sideways swipes
-  if (app == APP_BOOKS && booksSwipe(x0, y0, dx, dy)) return;  // pages and lists
+  if (READER_APP(app) && booksSwipe(x0, y0, dx, dy)) return;  // pages and lists
   if (vertical && dy < 0 && y0 > H - 70) return goHome();
   if (app == APP_CALENDAR && calendarSwipe(dx, dy)) return;  // up / down: the agenda's pages
   if (app == APP_SUBWAY && subwaySwipe(dx, dy)) return;      // fork: up / down, the other station
@@ -633,7 +635,7 @@ static void action() {  // OK, or a tap in the middle of the screen
   if (app == APP_QUOTE) return quoteNew();
   if (app == APP_RECIPES) return recipesAction();
   if (app == APP_GAMES) return gamesOk();
-  if (app == APP_BOOKS) return booksOk();
+  if (READER_APP(app)) return booksOk();
   if (app == APP_HABITS) return habitsOk();
   if (app == APP_ASK) return askOk();  // fork
   if (app == APP_SUBWAY) return subwayOk();  // fork: fetch now, or the keyboard's Done
@@ -681,7 +683,7 @@ static void tap(int x, int y) {
   bool full = fullScreenOn();
   if (y < BAR_H + 10 && !full) return goHome();  // the status bar, with its house: home (full screen has none)
   if (fullScreenApp(app) && !(app == APP_QUOTE && !full && onQuoteButton(x, y))) return contentTap(x, y);
-  if (app == APP_BOOKS) return booksTap(x, y);
+  if (READER_APP(app)) return booksTap(x, y);
   if (app == APP_TIMER) return timerTap(x, y);
   if (app == APP_SETTINGS && wifiTyping) return wifiTypeResult(keyboardTap(wifiKb, x, y));
   if (app == APP_SETTINGS && wifiJoining) return;
@@ -1364,7 +1366,7 @@ void loop() {
     } else if (wasTouching && (count == 0 || millis() - lastSeen > 150)) {  // 0: lifted; kNoUpdate: no new report yet
       wasTouching = false;
       int dx = lastX - downX, dy = lastY - downY;
-      bool quick = keyboardShown || (screen == SCREEN_APP && (fullScreenApp(app) || app == APP_BOOKS));  // typing, a double tap, page turns: taps come fast
+      bool quick = keyboardShown || (screen == SCREEN_APP && (fullScreenApp(app) || READER_APP(app)));  // typing, a double tap, page turns: taps come fast
       if (millis() - lastTap > (quick ? 60u : 300u)) {
         lastTap = millis();
         if (abs(dx) > 70 || abs(dy) > 70) swipe(downX, downY, dx, dy);
@@ -1449,6 +1451,7 @@ void loop() {
   notesMarksTick();  // what it added stops standing out after a while
   gamesSave();  // a game's progress changed: written here, on the loop
   booksTick();  // Books: the card's scan, a book being got ready, the place written on leaving
+  articlesTick();  // fork: Articles: a fetched article onto the card
   quotePoll();  // a quote has come from ZenQuotes
 
   // A join from Settings -> WiFi is over: back to the WiFi page, or, when a

@@ -50,6 +50,14 @@ S(S_Q_CLOSE_SWIPE, "Swipe up to close")
 S(S_HOURS_BACK_TAP, "Tap the day again to go back")
 S(S_TIMER_ENDS, "> %H:%M")  // Timer, under the bar: when it rings, "> 2:30 PM"
 S(S_APP_ASK, "Ask")  // the AI chat app's name: under its icon (12pt, ~180 px), the status bar
+S(S_APP_ARTICLES, "Articles")  // the app's name: under its icon (12pt, ~180 px), the status bar
+S(S_ART_ADD, "Add from your phone")  // Articles: the button on top of the list (bold 12pt)
+S(S_ART_SCAN, "Scan with your phone's camera, then paste a link or pick a file. Keep this screen open while it sends.")
+S(S_ART_GETTING, "Getting %d...")  // Articles: links being fetched
+S(S_ART_ADDED, "Added: %s")  // Articles: a new article's file name
+S(S_ART_FAILED, "Couldn't get it: %s")
+S(S_ART_NONE, "No articles yet")  // Articles, empty: the title (bold 18pt)
+S(S_ART_NONE_1, "Send a link or a file from your phone: tap below and scan the code.")
 S(S_ASK_EMPTY, "Ask anything")  // Ask with no chat yet, bold 24pt
 S(S_ASK_EMPTY_HINT, "Hold OK and speak, or tap the keyboard")
 S(S_ASK_TYPE, "Ask")  // the keyboard's label

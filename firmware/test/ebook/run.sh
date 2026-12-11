@@ -20,7 +20,7 @@ if ! echo '#include <new>' | "$CXX" -std=c++17 -x c++ -fsyntax-only - 2>/dev/nul
 fi
 # The firmware's book code, built once into objects shared by the tests.
 objs=()
-for f in "$SRC"/book*.cpp "$SRC"/ebook.cpp "$SRC"/glyphs.cpp; do
+for f in "$SRC"/book*.cpp "$SRC"/ebook.cpp "$SRC"/glyphs.cpp "$SRC"/articles.cpp; do
   o=build/$(basename "$f" .cpp).o
   if [ ! -e "$o" ] || [ "$f" -nt "$o" ] || [ -n "$(find "$SRC" -maxdepth 1 -name '*.h' -newer "$o" | head -1)" ]; then
     "$CXX" "${FLAGS[@]}" -c -o "$o" "$f"
