@@ -56,7 +56,8 @@ S(S_ASK_TYPE, "Ask")  // the keyboard's label
 S(S_ASK_TYPE_HINT, "Ask anything")  // the empty field
 S(S_ASK_MODEL, "AI model")  // Ask: the page that picks the model, bold 18pt
 S(S_ASK_M_HAIKU, "Quick and cheap")  // under a model's name
-S(S_ASK_M_EMBER, "The cheapest; quick and fairly smart")
+S(S_ASK_M_EMBER11, "Free and smarter; Muse Ember backs it up")
+S(S_ASK_M_EMBER, "The cheapest paid one; quick and fairly smart")
 S(S_ASK_M_TERRA, "The quickest to answer")
 S(S_ASK_M_NEON, "Quick, and smart for the price")
 S(S_ASK_M_SOL, "The smartest for the price; slower")

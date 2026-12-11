@@ -53,16 +53,19 @@ static int askReplyTo = -1;               // the question being answered now fol
 // The models offered on OpenRouter, the first the default: quick and cheap first.
 // Muse Ember, GPT-6.1 Terra, Gemini 4 Neon and GPT-6.2 Sol were the cheap and
 // fast end of Artificial Analysis's cost and speed frontier on Dec 8, 2026.
-// Muse Ember is the default: about as smart as Claude Haiku 5.5 there, and
-// about a third of the cost per task. A pick that's no longer listed (GPT-5.4 mini,
-// Gemini 3.8 Flash) falls back to it.
-static const int ASK_MODEL_COUNT = 6;
-static const char *const ASK_MODEL_IDS[ASK_MODEL_COUNT] = {"meta/muse-ember",      "anthropic/claude-haiku-5.5", "openai/gpt-6.1-terra",
-                                                           "google/gemini-4-neon", "openai/gpt-6.2-sol",         "anthropic/claude-sonnet-5.5"};
-static const char *const ASK_MODEL_NAMES[ASK_MODEL_COUNT] = {"Muse Ember",    "Claude Haiku 5.5", "GPT-6.1 Terra",
-                                                             "Gemini 4 Neon", "GPT-6.2 Sol",      "Claude Sonnet 5.5"};
-static const StrId ASK_MODEL_HINTS[ASK_MODEL_COUNT] = {S_ASK_M_EMBER, S_ASK_M_HAIKU, S_ASK_M_TERRA,
-                                                       S_ASK_M_NEON,  S_ASK_M_SOL,   S_ASK_M_SONNET};
+// Muse Ember 1.1 is the default since Dec 11, 2026: smarter than Muse Ember, and
+// on OpenRouter only as a free variant so far (":free", rate limited). When it
+// fails or is over its limits, the same question goes to Muse Ember once
+// (askFallbackModel in notes.cpp), so an answer still comes. A pick that's no
+// longer listed (GPT-5.4 mini, Gemini 3.8 Flash) falls back to the first.
+static const int ASK_MODEL_COUNT = 7;
+static const char *const ASK_MODEL_IDS[ASK_MODEL_COUNT] = {"meta/muse-ember-1.1:free",   "meta/muse-ember",      "anthropic/claude-haiku-5.5",
+                                                           "openai/gpt-6.1-terra",       "google/gemini-4-neon", "openai/gpt-6.2-sol",
+                                                           "anthropic/claude-sonnet-5.5"};
+static const char *const ASK_MODEL_NAMES[ASK_MODEL_COUNT] = {"Muse Ember 1.1", "Muse Ember",  "Claude Haiku 5.5", "GPT-6.1 Terra",
+                                                             "Gemini 4 Neon",  "GPT-6.2 Sol", "Claude Sonnet 5.5"};
+static const StrId ASK_MODEL_HINTS[ASK_MODEL_COUNT] = {S_ASK_M_EMBER11, S_ASK_M_EMBER, S_ASK_M_HAIKU, S_ASK_M_TERRA,
+                                                       S_ASK_M_NEON,    S_ASK_M_SOL,   S_ASK_M_SONNET};
 static const int ASK_ROW_NEW = -2, ASK_ROW_CLEAR = -3;  // the Chats page's own rows
 
 static String askPick;      // prefs "askmodel": one of ASK_MODEL_IDS, "=" the notes' model, "" the first
