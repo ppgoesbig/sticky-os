@@ -9,7 +9,7 @@ static uint32_t photoAt;  // millis() when the photo on screen went up
 // Asks the network task to fetch for an app now. It also fetches on its own schedule.
 static void fetchFor(int which, bool force) {
   bool have = which == APP_WEATHER ? weather.ok : which == APP_CLAUDE ? claude.ok : which == APP_CALENDAR ? calendarOk
-            : which == APP_SUBWAY ? subwayFresh() : which == APP_HASS ? hassBoard && hassBoard->ok : true;
+            : which == APP_SUBWAY ? subwayFresh() : which == APP_HASS ? hassBoard && hassBoard->ok : which == APP_TODAY ? todayFresh() : true;
   if (force || !have) fetchAsk[which] = true;
 }
 
@@ -274,6 +274,8 @@ static void netTask(void *) {
       if (netUp()) subwayNetTick();  // fork (v1.16): only while Subway is on screen, or asked (subwayapp.ino)
       serviceWifiAsks();
       if (netUp()) hassNetTick();  // fork: Smart home, the same way (homeapp.ino)
+      serviceWifiAsks();
+      if (netUp()) todayNetTick();  // fork: Today, the same way (todayapp.ino)
     }
     serviceWifiAsks();
     if (netUp() && telemetryConfigured() && !voiceBusy && (!telemetryAt || millis() - telemetryAt > telemetryGap)) {
@@ -694,6 +696,7 @@ static void tap(int x, int y) {
   if (app == APP_SUBWAY) return subwayTap(x, y);
   if (app == APP_HABITS) return habitsTap(x, y);
   if (app == APP_HASS) return hassTap(x, y);
+  if (app == APP_TODAY) return todayTap(x, y);
   if (app == APP_ASK) return askTap(x, y);  // fork
   if (app == APP_RECIPES) return recipesTap(x, y);
   if (app == APP_GAMES) return gamesTap(x, y);
@@ -735,6 +738,7 @@ static void setDemo(bool on) {
   recipesDemo(on);
   gamesDemo(on);
   subwayDemo(on);
+  todayDemo(on);
   if (!on) crossplayDemoEnded();
   if (recipeMode == RM_OPEN) recipeMode = RM_LIST;
   quoteReset();
@@ -1055,6 +1059,8 @@ static void devCommands() {
       dumpAbout();
     } else if (line == "gauge") {  // the battery gauge's registers as read, and the scale chosen
       gaugeDump();
+    } else if (line == "today") {  // fork: the Today app: linked or not, and what's on (todayapp.ino)
+      todayCommand();
     } else if (line == "subway" || line.startsWith("subway ")) {  // fork: the Subway app's stations and trains (subwayapp.ino)
       subwayCommand(line.substring(6));
     } else if (line.startsWith("fetch ")) {  // fetch now for that app (1 Weather, 2 Calendar, 6 Claude, 13 Subway), as OK in it does
@@ -1242,6 +1248,7 @@ void setup() {
   hourlyCache = (HourlyDay *)heap_caps_calloc(HOURLY_DAYS, sizeof(HourlyDay), MALLOC_CAP_SPIRAM);
   subwayBegin();
   hassBoard = (HassBoard *)heap_caps_calloc(1, sizeof(HassBoard), MALLOC_CAP_SPIRAM);  // fork: Smart home
+  todayBegin();
   photoStoreBegin(NW, NH - BAR_H, NH, NW - BAR_H, NW, NH);  // the Photos app's area, landscape and portrait; full screen
   batteryLog('b');  // fork: Settings > Battery
   netBegin();  // before the network task: what both tasks read is loaded once, here
@@ -1481,6 +1488,7 @@ void loop() {
 
   // Typed: draw it once the taps pause, so none is missed while the panel refreshes.
   if (redrawDue && !wasTouching && millis() - redrawAskedAt > REDRAW_AFTER_MS) render(false);
+  todayTick();  // fork: Today's Done, when its second tap doesn't come
   filesTick();  // fork: Settings > Files over WiFi's web server, while its page is open
   voiceQueueTick();  // fork: voice notes said offline, out once online
 

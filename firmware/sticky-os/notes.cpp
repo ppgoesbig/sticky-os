@@ -559,7 +559,7 @@ static String instructions(bool commands) {
   String cmds = commands ? String("TIMER: seconds, to start a timer (the person asks for a timer, or to be reminded in some time: "
                                   "then also a TASK); TIMER: stop; TIMER: focus (a Pomodoro); TIMER: add seconds\n"
                                   "OPEN: one of weather, calendar, notes, ask, habits, timer, photos, books, transit, smarthome, "
-                                  "quote, recipes, games, settings, about, home; only when the person asks to open or see an app\n")
+                                  "quote, recipes, games, settings, about, today (the plan for the day), home; only when the person asks to open or see an app\n")
                          : String();
   return "You keep a to-do list and notes shown on a small e-paper screen. You get the numbered list as it is "
          "now and what the person just said. It is often speech turned into text, so it may have small errors. "

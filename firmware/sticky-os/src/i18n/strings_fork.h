@@ -233,3 +233,26 @@ S(S_TIMER_START, "Start")  // the keypad's start key, bold 12pt, ~90 px
 S(S_TIMER_DEL, "Del")  // the keypad's delete key, bold 12pt, ~90 px
 S(S_TIMER_CANCEL, "Cancel")  // back to the lengths, bold 12pt
 S(S_VOICE_APP_HIDDEN, "%s is hidden. Show it in Settings > Apps.")  // Notes, after "open <app>" said for a hidden app
+S(S_APP_TODAY, "Today")  // the Today Timer app's name: under its icon (12pt, ~180 px), the status bar
+S(S_TODAY_CODE, "Type this code into Today Timer")  // under four big letters, 18pt
+S(S_TODAY_CODE_HOW, "On your phone or Mac, open the timeline and tap the screen button")  // 12pt, two lines at most
+S(S_TODAY_GETTING_CODE, "Getting a code...")
+S(S_TODAY_GETTING, "Getting your day...")
+S(S_TODAY_CANT, "Can't reach Today Timer")  // bold 18pt or 24pt; why is under it
+S(S_TODAY_NONE, "No plan for today yet")
+S(S_TODAY_NONE_HOW, "Plan the day in Today Timer and it shows here.")
+S(S_TODAY_COMPLETE, "Day complete")
+S(S_TODAY_MIN_LEFT, "min left")    // under the minutes, 18pt, ~300 px
+S(S_TODAY_MIN_OVER, "min over")
+S(S_TODAY_MIN_TO_GO, "min to go")  // until the first block, or the next fixed one, starts
+S(S_TODAY_UNTIL, "until %s")       // under the block's name: "until 11:30 AM"
+S(S_TODAY_WAS_DUE, "was due %s")
+S(S_TODAY_STARTS, "starts %s")
+S(S_TODAY_PAUSED, "paused")
+S(S_TODAY_AHEAD, "%dm ahead")      // of the day as it was planned
+S(S_TODAY_BEHIND, "%dm behind")
+S(S_TODAY_NEXT, "Next")
+S(S_TODAY_LAST, "Last one today")
+S(S_TODAY_DONE, "Done")            // the button, bold 12pt, ~190 px
+S(S_TODAY_DONE_SURE, "Tap again: done")
+S(S_TODAY_FINISHING, "Finishing...")

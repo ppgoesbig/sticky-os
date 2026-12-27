@@ -86,6 +86,8 @@ int main() {
   expect("Go to transit", VC_OPEN, 0, "transit");
   expect("Open subway", VC_OPEN, 0, "transit");
   expect("Open the smart home app", VC_OPEN, 0, "smarthome");
+  expect("Open Today", VC_OPEN, 0, "today");
+  expect("Show me my day", VC_OPEN, 0, "today");
   expect("Open settings please", VC_OPEN, 0, "settings");
   expect("Go home", VC_OPEN, 0, "home");
   expect("Open the timer", VC_OPEN, 0, "timer");
@@ -108,6 +110,7 @@ int main() {
   ai("TIMER", "five", VC_NONE);
   ai("OPEN", "weather", VC_OPEN, 0, "weather");
   ai("OPEN", "Transit", VC_OPEN, 0, "transit");
+  ai("OPEN", "today", VC_OPEN, 0, "today");
   ai("OPEN", "bank", VC_NONE);
   ai("NOTE", "x", VC_NONE);
 

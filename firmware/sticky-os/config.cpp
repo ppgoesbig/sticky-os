@@ -52,6 +52,9 @@ static const CfgKey KEYS[] = {
   {"ha.url",              "ha_url",      CFG_STR,    false, CHK_URL,    0,    200,   "",                       "Home Assistant address, e.g. http://homeassistant.local:8123"},
   {"ha.token",            "ha_token",    CFG_STR,    true,  CHK_TOKEN,  0,    300,   "",                       "Home Assistant long-lived access token"},
   {"ha.entities",         "ha_entities", CFG_STR,    false, CHK_TEXT,   0,    400,   "",                       "Entities to show, comma separated (light.desk, sensor.bedroom_temperature)"},
+  // fork: the Today app (today.h)
+  {"today.url",           "today_url",   CFG_STR,    false, CHK_URL,    0,    200,   "",                       "Today Timer's screens server; empty: today.<this fork's owner>.workers.dev"},
+  {"today.token",         "today_token", CFG_STR,    true,  CHK_TOKEN,  0,    80,    "",                       "Today Timer link; made on the board: open Today and type its code into Today Timer"},
 };
 static const size_t N = sizeof(KEYS) / sizeof(KEYS[0]);
 

@@ -128,8 +128,47 @@ static void eightballShots() {
   eightballShot(800, 480, "Can't tell yet. Ask again.", false, "\"Should I paint the door red?\"", "Picked at random", "eightball_land_answer.pbm");
   eightballShot(800, 480, "Absolutely, yes.", false, "\"Is pizza for dinner a good idea?\"", "Picked by d1.3-ultra", "eightball_land_yes.pbm");
 }
+// The Today app (todayapp.ino): a made-up Sunday.
+static const TodayFonts TODAY_FONTS = {{&ClockDigits240, &ClockDigits200, &ClockDigits178, &ClockDigits120}, &CodeLetters80, &FreeSansBold24pt7b, &FreeSansBold18pt7b, &FreeSans18pt7b, &FreeSans12pt7b, &FreeSansBold12pt7b, &FreeSans9pt7b};
+static TodayView todayDemo() {
+  TodayView v = {};
+  v.kind = TodayView::BLOCK;
+  strcpy(v.number, "37"); v.unit = "min left"; strcpy(v.name, "Clean the kitchen"); strcpy(v.until, "until 11:30 AM");
+  v.nextLabel = "Next"; strcpy(v.next, "Measure the shelves"); strcpy(v.nextAt, "11:30 AM"); v.button = "Done";
+  v.clock12 = true; v.now = 652;
+  struct { float from, to; uint8_t look; const char *name; } P[] = {{600, 630, 1, "Breakfast"}, {630, 690, 2, "Clean the kitchen"}, {690, 720, 0, "Measure the shelves"},
+    {720, 780, 0, "Lunch"}, {780, 825, 0, "Edit, two photos"}, {840, 885, 0, "Pharmacy"}, {885, 960, 0, "Park with Sam"}, {960, 1020, 0, "Rest"}, {1050, 1080, 0, "Pills"}, {1080, 1140, 0, "Free"}, {1140, 1260, 0, "Dinner with friends"}};
+  for (auto &p : P) v.parts[v.n++] = {p.from, p.to, p.look, p.name};
+  return v;
+}
+static void todayShot(int W, int H, const TodayView &v, const char *file) {
+  GFXcanvas1 c(W, H); c.fillScreen(PAPER); bar(c, W, "Today", true);
+  todayScreen(c, W, H, 44, v, TODAY_FONTS);
+  save(c, file);
+}
+static void todayShots() {
+  TodayView v = todayDemo();
+  todayShot(800, 480, v, "today_land.pbm"); todayShot(480, 800, v, "today_port.pbm");
+  TodayView over = v;  // over time, a long name, the button waiting for its second tap, no answer from the server
+  strcpy(over.number, "124"); over.unit = "min over"; strcpy(over.name, "Pharmacy, call the garage on the walk"); strcpy(over.until, "was due 11:30 AM"); strcpy(over.pace, "14m behind");
+  strcpy(over.next, "Park with Sam, or the library if it's raining all day"); over.nextAt[0] = 0; over.button = "Tap again: done"; over.pressed = true; over.now = 700;
+  strcpy(over.foot, "Not updated since 10:41 AM");
+  todayShot(800, 480, over, "today_over_land.pbm"); todayShot(480, 800, over, "today_over_port.pbm");
+  TodayView code = {}; code.kind = TodayView::CODE; strcpy(code.code, "KTRW"); code.title = "Type this code into Today Timer"; code.line = "On your phone or Mac, open the timeline and tap the screen button";
+  todayShot(800, 480, code, "today_code_land.pbm"); todayShot(480, 800, code, "today_code_port.pbm");
+  TodayView done = v; done.kind = TodayView::MESSAGE; done.title = "Day complete"; done.line = "14m ahead"; done.now = 1290;
+  for (int i = 0; i < done.n; i++) done.parts[i].look = TodayView::DONE;
+  todayShot(800, 480, done, "today_done_land.pbm");
+  TodayView none = {}; none.kind = TodayView::MESSAGE; none.title = "No plan for today yet"; none.line = "Plan the day in Today Timer and it shows here.";
+  todayShot(480, 800, none, "today_none_port.pbm");
+  { GFXcanvas1 c(420, 200); c.fillScreen(PAPER);
+    tile(c, 105, 46, "Today"); todayIcon(c, 105, 46 + 46, 54, 3);
+    tile(c, 315, 46, "Smart home"); smartHome(c, 315, 46 + 46, 54, 3);
+    save(c, "today_icon.pbm"); }
+}
 int main() {
   eightballShots();
+  todayShots();
   subwayShots();
   transitShots();
   { // status bar: before / after

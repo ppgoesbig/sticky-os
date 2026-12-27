@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Fork: the Clock's and the Timer's big digits, as Adafruit GFX fonts.
+"""Fork: the Clock's and the Timer's big digits, as Adafruit GFX fonts, and the Today app's code letters.
 
     python3 digits.py InterDisplay-Bold.ttf > ../../sticky-os/src/fonts/ClockDigits.h
+    python3 digits.py InterDisplay-Bold.ttf letters > ../../sticky-os/src/fonts/CodeLetters.h
 
 InterDisplay-Bold.ttf is in Inter 4.1's release (extras/ttf). Each size is
 named by its digits' height in pixels. Only '-' to ':' are in it: the
@@ -19,6 +20,8 @@ from PIL import ImageFont
 
 SIZES = [('ClockDigits240', 240), ('ClockDigits200', 200), ('ClockDigits178', 178), ('ClockDigits120', 120)]
 FIRST, LAST = 0x2D, 0x3A
+CODE = 'CDFHJKLMNPRTVWXY'  # the letters Today Timer's codes are made of (LETTERS in its screens server)
+CODE_SIZES = [('CodeLetters80', 80)]
 
 
 def font_for(path, height):
@@ -31,7 +34,7 @@ def font_for(path, height):
 
 
 def glyph(f, ch, height):
-    if ch in './':  # in the range, never drawn: left empty
+    if ch in './' or (ch.isalpha() and ch not in CODE):  # in the range, never drawn: left empty
         return [], 0, 0, 0, 0, 0
     mask, (ox, oy) = f.getmask2(ch, mode='1', anchor='ls')
     w, h = mask.size
@@ -56,13 +59,19 @@ def glyph(f, ch, height):
 
 
 def main():
-    path = sys.argv[1]
-    print('// Fork: the Clock\'s and the Timer\'s digits: Inter Display Bold (Inter 4.1, SIL Open Font')
-    print('// Licence 1.1: Inter-OFL.txt), \'-\' to \':\' only, named by the digits\' height in pixels.')
+    global FIRST, LAST
+    path, letters = sys.argv[1], sys.argv[2:] == ['letters']
+    if letters:
+        FIRST, LAST = ord(CODE[0]), ord(CODE[-1])
+        print('// Fork: the letters of the code the Today app shows: Inter Display Bold (Inter 4.1, SIL Open')
+        print('// Font Licence 1.1: Inter-OFL.txt), only those the codes use, named by their height in pixels.')
+    else:
+        print('// Fork: the Clock\'s and the Timer\'s digits: Inter Display Bold (Inter 4.1, SIL Open Font')
+        print('// Licence 1.1: Inter-OFL.txt), \'-\' to \':\' only, named by the digits\' height in pixels.')
     print('// Made by firmware/tools/fontext/digits.py. Generated: don\'t edit.')
     print('#pragma once')
     print('#include <Adafruit_GFX.h>')
-    for name, height in SIZES:
+    for name, height in CODE_SIZES if letters else SIZES:
         f, size = font_for(path, height)
         data, glyphs, bitpos = [], [], 0
         allbits = []
@@ -78,7 +87,7 @@ def main():
                 byte = byte << 1 | b
             data.append(byte)
         print()
-        print(f'// {name}: {size} px, the digits {height} px tall')
+        print(f'// {name}: {size} px, the {"letters" if letters else "digits"} {height} px tall')
         print(f'static const uint8_t {name}Bitmaps[] PROGMEM = {{')
         for i in range(0, len(data), 16):
             print('  ' + ', '.join(f'0x{b:02X}' for b in data[i:i + 16]) + ',')

@@ -11,7 +11,8 @@ static int voiceCmdApp(const char *name) {
   } APPS[] = {{"weather", APP_WEATHER}, {"calendar", APP_CALENDAR}, {"notes", APP_NOTES},     {"ask", APP_ASK},
               {"habits", APP_HABITS},   {"timer", APP_TIMER},       {"photos", APP_PHOTOS},   {"books", APP_BOOKS},
               {"transit", APP_SUBWAY},  {"smarthome", APP_HASS},    {"quote", APP_QUOTE},     {"recipes", APP_RECIPES},
-              {"games", APP_GAMES},     {"claude", APP_CLAUDE},     {"settings", APP_SETTINGS}, {"about", APP_ABOUT}};
+              {"games", APP_GAMES},     {"claude", APP_CLAUDE},     {"settings", APP_SETTINGS}, {"about", APP_ABOUT},
+              {"today", APP_TODAY}};
   for (auto &a : APPS)
     if (!strcmp(a.name, name)) return a.app;
   return -1;

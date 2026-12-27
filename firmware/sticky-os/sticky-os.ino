@@ -72,6 +72,8 @@
 #include "src/fonts/FreeSerifItalic40pt7b.h"
 #include "src/fonts/ClockDigits.h"  // fork: the Clock's and the Timer's digits
 #include "fork_draw.h"  // fork (v1.16): drawings a computer can render too (firmware/test/mock)
+#include "src/fonts/CodeLetters.h"  // fork: the Today app's code
+#include "today_draw.h"
 // The letters beyond ASCII for each of them (glyphs.h).
 #ifdef STICKY_FREESANS  // fork: Inter's are in its own headers
 #include "src/fonts/FreeSans9ptExt.h"
@@ -111,6 +113,7 @@
 #include "games.h"
 #include "habits.h"  // fork: the Habits app (habits.ino)
 #include "hass.h"    // fork: Home Assistant (homeapp.ino)
+#include "today.h"   // fork: Today Timer (todayapp.ino)
 #include "tutor7_core.h"
 #include "tutor7_lessons.h"
 #include "tutor7_ui.h"
@@ -269,15 +272,15 @@ static Readings now;
 // "app <n>" uses them): a new app takes the next number, and APP_ORDER says
 // where it goes on the home screen.
 enum App { APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_TIMER, APP_PHOTOS, APP_CLAUDE, APP_SETTINGS, APP_ABOUT,
-           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_SUBWAY, APP_HABITS, APP_HASS, APP_ASK, APP_COUNT };  // fork: Habits (habits.ino), Smart home (homeapp.ino), Ask (ask.ino); v1.16: Subway in Bus's place (subwayapp.ino)
+           APP_QUOTE, APP_RECIPES, APP_GAMES, APP_BOOKS, APP_SUBWAY, APP_HABITS, APP_HASS, APP_ASK, APP_TODAY, APP_COUNT };  // fork: Habits (habits.ino), Smart home (homeapp.ino), Ask (ask.ino), Today (todayapp.ino); v1.16: Subway in Bus's place (subwayapp.ino)
 // English, for the log; the screens use appName().
 static const char *const APP_NAMES[] = {"Clock", "Weather", "Calendar", "Notes", "Timer", "Photos", "Claude", "Settings", "About",
-                                        "Quote", "Recipes", "Games", "Books", "Subway", "Habits", "Smart home", "Ask"};
+                                        "Quote", "Recipes", "Games", "Books", "Subway", "Habits", "Smart home", "Ask", "Today"};
 static const StrId APP_LABELS[] = {S_APP_CLOCK, S_APP_WEATHER, S_APP_CALENDAR, S_APP_NOTES, S_APP_TIMER, S_APP_PHOTOS,
                                    S_APP_CLAUDE, S_APP_SETTINGS, S_APP_ABOUT, S_APP_QUOTE, S_APP_RECIPES, S_APP_GAMES, S_APP_BOOKS,
-                                   S_APP_SUBWAY, S_APP_HABITS, S_APP_HASS, S_APP_ASK};
+                                   S_APP_SUBWAY, S_APP_HABITS, S_APP_HASS, S_APP_ASK, S_APP_TODAY};
 #define appName(a) T(APP_LABELS[a])  // a macro: Arduino puts its prototypes above the first function
-static const int APP_ORDER[APP_COUNT] = {APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_NOTES, APP_ASK, APP_HABITS, APP_TIMER, APP_PHOTOS,
+static const int APP_ORDER[APP_COUNT] = {APP_CLOCK, APP_WEATHER, APP_CALENDAR, APP_TODAY, APP_NOTES, APP_ASK, APP_HABITS, APP_TIMER, APP_PHOTOS,
                                          APP_BOOKS, APP_SUBWAY, APP_HASS, APP_QUOTE, APP_RECIPES, APP_GAMES, APP_CLAUDE, APP_SETTINGS, APP_ABOUT};
 
 // What fills the screen: the home screen, an app, the quick settings over
