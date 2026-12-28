@@ -18,6 +18,9 @@ static int voiceCmdApp(const char *name) {
   return -1;
 }
 
+static time_t vqSaidAt;               // when the queued note on its way was said (voiceQueueTick)
+static const long VOICE_FRESH_S = 60;  // a late command other than a timer still runs this soon after
+
 // A timer of any number of seconds (the Timer's buttons go by whole minutes).
 static void voiceTimerStart(int seconds) {
   pomoOn = false;
@@ -72,4 +75,22 @@ static void voiceCmdRun(const VoiceCmd &cmd, const String &say) {
   }
   beep(2600, 30);
   openApp(APP_TIMER);  // every timer command shows the Timer
+}
+
+// A command said with no WiFi, or while another note was on its way, and heard
+// only now. A timer counts from when it was said; anything else runs only
+// while it's fresh. Never a task: Notes says it came too late.
+static void voiceCmdLate(VoiceCmd cmd, const String &say, const String &heard) {
+  long age = timeKnown() && vqSaidAt > 1700000000 ? max(0L, (long)(time(nullptr) - vqSaidAt)) : -1;
+  bool fresh = age >= 0 && age <= VOICE_FRESH_S;
+  bool run = fresh;
+  if (cmd.kind == VC_TIMER) {
+    cmd.seconds = voiceTimerLeft(cmd.seconds, age);
+    run = cmd.seconds > 0 && (fresh || !timerRunning);  // a timer set since then stays
+  }
+  Serial.printf("voice command: said %ld s ago, %s\n", age, run ? "runs now" : "too late");
+  if (run) return voiceCmdRun(cmd, say);
+  notesSay = TF(S_VOICE_TOO_LATE, heard.c_str());
+  notesPage = 0;
+  if (screen == SCREEN_APP && app == APP_NOTES) render(false);
 }

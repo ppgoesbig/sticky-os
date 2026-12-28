@@ -110,11 +110,13 @@ static void smartHome(Adafruit_GFX &g, int cx, int cy, int s, int t) {
 static void iconRotate(Adafruit_GFX &g, int cx, int cy, int s, uint16_t c) {
   int r = s / 2 - 1, t = std::max(3, s / 9);
   arc(g, cx, cy, r, t, 30, 300, c);
-  // The arrowhead at the arc's end (300 degrees: up and to the left), pointing clockwise.
-  float a = 300 * (float)M_PI / 180;
-  int ex = cx + (int)(sinf(a) * (r - t / 2)), ey = cy - (int)(cosf(a) * (r - t / 2));
-  int h = t * 2 + 2;
-  g.fillTriangle(ex - h, ey - h + 2, ex + h, ey - 1, ex - h + 3, ey + h + 1, c);
+  // The arrowhead at the arc's end (300 degrees: up and to the left), its base
+  // centred on the line and square to it, its tip onwards, clockwise.
+  float a = 300 * (float)M_PI / 180, mid = r - (t - 1) / 2.0f, half = s * 0.19f, len = s * 0.30f;
+  float ex = cx + sinf(a) * mid, ey = cy - cosf(a) * mid;
+  float ox = sinf(a) * half, oy = -cosf(a) * half;  // outwards
+  g.fillTriangle((int)lroundf(ex + ox), (int)lroundf(ey + oy), (int)lroundf(ex - ox), (int)lroundf(ey - oy),
+                 (int)lroundf(ex + cosf(a) * len), (int)lroundf(ey + sinf(a) * len), c);
 }
 
 static void iconSound(Adafruit_GFX &g, int cx, int cy, int s, bool on, uint16_t c) {

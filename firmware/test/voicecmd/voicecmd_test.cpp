@@ -95,6 +95,15 @@ int main() {
   expect("Show me how to cook rice", VC_NONE);
   expect("Weather", VC_NONE);
 
+  // Politer, wordier ways to ask.
+  expect("Start a 5-minute timer", VC_TIMER, 300);
+  expect("I want to start a 5-minute timer.", VC_TIMER, 300);
+  expect("I'd like to set a timer for five minutes", VC_TIMER, 300);
+  expect("Go ahead and start a five minute timer", VC_TIMER, 300);
+  expect("Set the timer to 5 minutes", VC_TIMER, 300);
+  expect("Can you start a 5 minute timer for me, please?", VC_TIMER, 300);
+  expect("I need to buy a timer", VC_NONE);
+
   // Long notes are notes.
   expect("Set a timer for five minutes and then remember that the meeting with the landlord moved to Thursday at three in the "
          "afternoon, so I need to bring the lease papers",
@@ -113,6 +122,30 @@ int main() {
   ai("OPEN", "today", VC_OPEN, 0, "today");
   ai("OPEN", "bank", VC_NONE);
   ai("NOTE", "x", VC_NONE);
+
+  // A task the AI wrote that is really a timer.
+  auto task = [&](const char *t, const char *heard, VoiceCmdKind kind, int seconds = 0) {
+    VoiceCmd got;
+    voiceCmdFromTask(t, heard, got);
+    checks++;
+    if (got.kind != kind || got.seconds != seconds) fails++, printf("FAIL task \"%s\": %d, %d s\n", t, got.kind, got.seconds);
+  };
+  task("Start a 5-minute timer", "um so start me like a 5 minute timer", VC_TIMER, 300);
+  task("Stop the timer", "make that timer stop", VC_TIMER_STOP);
+  task("Start a 5-minute timer", "add a task to start a 5 minute timer", VC_NONE);
+  task("Open settings", "look at the settings later", VC_NONE);
+  task("Take the pasta off", "remind me in 5 minutes to take the pasta off", VC_NONE);
+
+  // A timer said with no WiFi, heard later.
+  auto left = [&](int seconds, long age, int want) {
+    checks++;
+    if (voiceTimerLeft(seconds, age) != want) fails++, printf("FAIL left %d, %ld: %d\n", seconds, age, voiceTimerLeft(seconds, age));
+  };
+  left(300, 0, 300);
+  left(300, 45, 255);
+  left(300, 300, 0);
+  left(300, 9000, 0);
+  left(300, -1, 0);
 
   printf("%d of %d voice command checks passed\n", checks - fails, checks);
   return fails ? 1 : 0;

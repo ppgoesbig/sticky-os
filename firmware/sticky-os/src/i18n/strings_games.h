@@ -40,7 +40,7 @@ S(S_G_CANCELLED, "Cancelled.")
 // ---- the launcher: a line under each game's name (9pt, ~150 px in portrait)
 S(S_G_NO_GAMES, "No games shown")  // a card's title
 S(S_G_NO_GAMES_1, "Every game is hidden.")
-S(S_G_NO_GAMES_2, "Settings > Home screen shows them again.")
+S(S_G_NO_GAMES_2, "Turn them on in Settings > Apps.")
 S(S_G_L_GAME_ON, "Game on: %d")  // 2048 under way, its score
 S(S_G_L_BEST, "Best %d")  // a best score
 S(S_G_L_SWIPE, "Swipe to merge")
@@ -58,17 +58,17 @@ S(S_G_L_CHOOSE_WAY, "Choose your way")
 S(S_G_L_WON_DRAWN, "Won %d, drawn %d")
 S(S_G_L_BEAT_BOARD, "Beat the board")
 S(S_G_L_LESSONS, "Lessons: %d/%d")  // Tutor: lessons practised, of all
-S(S_G_L_GRADE7_MATHS, "7th grade, maths")  // Tutor, before any lesson is practised
+S(S_G_L_GRADE7_MATHS, "7th grade math")  // Tutor, before any lesson is practised
 
 // ---- AI: why the board's own questions or story are used (12pt, up to 3 lines)
 S(S_G_AI_OFF, "AI in games is off (Settings), so this is the board's own.")
-S(S_G_AI_NO_KEY, "There's no OpenAI key on the board, so this is the board's own. Add one in the setup app for any theme.")
+S(S_G_AI_NO_KEY, "There's no AI key on the board, so this is the board's own. Add one in the setup app for any theme.")
 S(S_G_AI_NO_WIFI, "No WiFi right now, so this is the board's own.")
 S(S_G_KB_QUIZ, "A quiz about...")  // the keyboard's prompt
 S(S_G_KB_QUIZ_EG, "dinosaurs, the Olympics, Italian food")  // the keyboard's grey example
 S(S_G_KB_ADV, "An adventure in...")
 S(S_G_KB_ADV_EG, "a city under the sea, a toy shop at night")
-S(S_G_KB_BUSY, "Still busy with speech. A moment, then Done again.")
+S(S_G_KB_BUSY, "Still busy with speech. Wait a moment, then tap Done again.")
 
 // ---- 2048
 S(S_G_SCORE, "Score")  // a label beside the number, 12pt, ~80 px
@@ -136,7 +136,7 @@ S(S_G_M_DAILY_AGAIN, "Done today: once more, just for fun")
 S(S_G_M_DAILY_BANNER, "Today's five questions")
 S(S_G_M_PRACTICE_BANNER, "Practice: the ones that were tricky")
 S(S_G_M_NO_DATE, "The daily challenge needs today's date. Connect to WiFi, then try again.")
-S(S_G_M_NOTHING, "Nothing to practise: questions you get wrong in Maths Quest come here, until you get them right first time.")
+S(S_G_M_NOTHING, "Nothing to practice: questions you get wrong in Maths Quest come here, until you get them right the first time.")
 S(S_G_M_HINT, "Hint: %s")
 S(S_G_M_GOT_IT, "Got it! +%d")  // right at the second try, the points
 S(S_G_M_STREAK, "Streak x%d +%d")  // the multiplier, the points
@@ -162,8 +162,8 @@ S(S_G_M_DAILY_DONE, "Daily done!")
 S(S_G_M_DAILY_LINE, "Score %d, %d of %d first time. Come back tomorrow!")
 S(S_G_M_PRACTICE_DONE, "Practice done")
 S(S_G_M_MASTERED, "Mastered %d of %d")
-S(S_G_M_ALL_PRACTISED, "Nothing left to practise. Well done!")
-S(S_G_M_STILL_TO_PRACTISE, "1 still to practise|%ld still to practise")
+S(S_G_M_ALL_PRACTISED, "Nothing left to practice. Well done!")
+S(S_G_M_STILL_TO_PRACTISE, "1 still to practice|%ld still to practice")
 S(S_G_M_NO_DATE_TITLE, "No date yet")
 S(S_G_M_ALL_CLEAR, "All clear")
 
@@ -254,7 +254,7 @@ S(S_G_T7_PART_EXAMPLES, "2. Worked examples")
 S(S_G_T7_PART_PRACTICE, "3. Practice")
 S(S_G_T7_PART_PRACTICE_BEST, "3. Practice (best: %d/%d)")  // the best score of the lesson's practice, of its exercises
 S(S_G_T7_RESET, "Clear progress")  // a button; the first tap asks
-S(S_G_T7_RESET_SURE, "Sure? Tap again")  // the same button, armed
+S(S_G_T7_RESET_SURE, "Tap to confirm")  // the same button, armed
 S(S_G_T7_SUMMARY, "Summary")  // a page's header when its title doesn't fit there (bold 18pt)
 S(S_G_T7_EXAMPLE, "Example")
 S(S_G_T7_PREV, "Back")  // a page's buttons, half the width

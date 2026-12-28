@@ -401,6 +401,7 @@ static void notesPoll() {
   String say, heard, raw;
   NotesJob kind;
   if (!notesFinish(say, heard, kind, &raw)) return;
+  bool queued = kind == JOB_NOTE && vqSending();  // fork: said earlier, with no WiFi
   if (kind == JOB_NOTE) voiceQueueResult(heard.length() > 0);  // fork: a waiting note's file goes once its words came
   if (notesJobIsRecipe(kind)) return recipeArrived(say, heard, raw);
   if (kind == JOB_GAME) return gamesAiArrived(say, raw);
@@ -409,7 +410,7 @@ static void notesPoll() {
   VoiceCmd cmd;
   if ((kind == JOB_NOTE || kind == JOB_TYPED) && notesTakeCommand(cmd)) {  // fork: "5 minute timer" and the like
     if (serialVoice) Serial.printf("voice: command \"%s\"\n", heard.c_str()), serialVoice = false;
-    return voiceCmdRun(cmd, say);
+    return queued ? voiceCmdLate(cmd, say, heard) : voiceCmdRun(cmd, say);
   }
   bool recipeTyping = screen == SCREEN_APP && app == APP_RECIPES && recipeMode == RM_TYPING;  // the same keyboard
   bool gameTyping = screen == SCREEN_APP && app == APP_GAMES && gamesTyping();

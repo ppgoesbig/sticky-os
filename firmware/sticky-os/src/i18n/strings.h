@@ -154,7 +154,7 @@ S(S_NOTE_NOT_DONE, "Not done")  // one of four buttons across the screen (portra
 S(S_NOTE_DONE, "Done")  // button
 S(S_NOTE_MAKE_TASK, "Make task")  // button
 S(S_NOTE_MAKE_NOTE, "Make note")  // button
-S(S_NOTE_TAP_DELETE, "Tap to delete")  // button, armed
+S(S_NOTE_TAP_DELETE, "Delete?")  // button, armed
 S(S_NOTE_DELETE, "Delete")  // button
 S(S_NOTE_TASK_DONE, "Task, done")  // what the open item is
 S(S_NOTE_TASK, "Task")
@@ -181,7 +181,7 @@ S(S_ABOUT_IP, "IP address")
 S(S_ABOUT_TELEMETRY, "Telemetry")
 S(S_ABOUT_NOT_SENT, "not sent yet")
 S(S_ABOUT_BLUETOOTH, "Bluetooth")
-S(S_ABOUT_BLUETOOTH_V, "only in setup mode: Settings > Connect to the setup app")
+S(S_ABOUT_BLUETOOTH_V, "only in setup mode: Settings > Setup app")
 S(S_ABOUT_SETTINGS, "Settings")
 S(S_ABOUT_SETTINGS_V, "%u of %u set; change them at %s")
 S(S_ABOUT_TIME, "Time")
@@ -255,7 +255,7 @@ S(S_SECURED, "Secured")
 S(S_OPEN, "Open")
 S(S_SCAN_AGAIN, "Scan again")
 S(S_GONE, "Gone")
-S(S_NOT_SAVED_ANY_MORE, "This network isn't saved any more")
+S(S_NOT_SAVED_ANY_MORE, "This network isn't saved anymore")
 S(S_CONNECTED_IP, "Connected, %s, %d dBm")
 S(S_SAVED_NOT_IN_USE, "Saved, not in use now")
 S(S_STATUS, "Status")
@@ -267,7 +267,7 @@ S(S_OPEN_NO_PASSWORD, "Open network, no password")
 S(S_CONNECT_NOW, "Connect now")
 S(S_CONNECTED_REJOIN, "Connected: this joins it again")
 S(S_JOIN_NOW, "Join this network now")
-S(S_FORGET_ARMED, "Tap again to forget it")
+S(S_FORGET_ARMED, "Tap again to forget")
 S(S_FORGET, "Forget")
 S(S_FORGET_KEEP, "Or go back to keep it")
 S(S_FORGET_HINT, "Removes it and its password from the board")
@@ -278,7 +278,7 @@ S(S_CHECKING, "Checking...")
 S(S_FMT_CHECKED, "%a %e %b, %H:%M")  // a date format: when the last check was
 S(S_MIN_AGO, "%lu min ago")
 S(S_JUST_NOW, "Just now")
-S(S_NOT_YET_CHECKED, "Not yet: 2 minutes after the start, then every day")
+S(S_NOT_YET_CHECKED, "Not yet: checks 2 minutes after startup, then daily")
 S(S_LAST_CHECKED, "Last checked")
 S(S_NOT_NOW, "Not now")
 S(S_INSTALL, "Install %s")  // "Install v0.3.0"
@@ -287,7 +287,7 @@ S(S_CHECK_NOW, "Check now")
 S(S_ASK_FEED, "Ask the release feed for a newer version")
 S(S_ASK_GITHUB, "Ask GitHub for a newer version")
 S(S_AUTO_UPDATE, "Install updates automatically")
-S(S_AUTO_OFF, "Off: this page shows when there's one")
+S(S_AUTO_OFF, "Off: new versions show on this page")
 S(S_AUTO_DEV, "On, but not on this dev build")
 S(S_AUTO_ON, "When idle, on USB or above 50% battery")
 S(S_SET_DISPLAY, "DISPLAY")  // a heading, small capitals
@@ -298,7 +298,7 @@ S(S_SOUND_ON, "A beep for buttons and taps")
 S(S_SOUND_OFF, "Silent (the timer still rings)")
 S(S_SLEEP_AFTER, "After %d minutes without a touch")
 S(S_SET_CONNECTIONS, "CONNECTIONS")  // a heading
-S(S_NO_NETWORKS_TAP, "No networks saved: tap to add one")
+S(S_NO_NETWORKS_TAP, "No networks: tap to add one")
 S(S_NOT_CONNECTED, "Not connected")
 S(S_SET_APPS, "APPS")  // a heading
 S(S_APPS_SHOWN, "%d of %d apps shown")
@@ -307,20 +307,20 @@ S(S_QUOTES_ONLINE, "Quotes from the internet")
 S(S_QUOTES_ON, "A new quote each day from ZenQuotes")
 S(S_QUOTES_OFF, "Off: the board's own list only")
 S(S_GAMES_AI, "AI in games")
-S(S_GAMES_AI_ON, "Quiz and Adventure ask the AI for new questions and stories")
-S(S_GAMES_AI_OFF, "Off: the board's own quiz and story only")
+S(S_GAMES_AI_ON, "New quizzes and stories")
+S(S_GAMES_AI_OFF, "Built-in quiz and story only")
 S(S_SET_SYSTEM, "SYSTEM")  // a heading
 S(S_CONNECT_SETUP, "Connect to the setup app")
 S(S_CONNECT_SETUP_HINT, "USB: plug in and open %s. Tap here for Bluetooth.")
 S(S_ABOUT_DEVICE, "About this device")
-S(S_ABOUT_DEVICE_HINT, "Firmware, memory, battery, sensors, network")
+S(S_ABOUT_DEVICE_HINT, "Firmware, memory, network")
 S(S_BOOT_STARTING, "Starting...")  // the boot screen, under the logo: 12pt, centred
 S(S_ABOUT_INDEPENDENT, "Free, open-source firmware for the Seeed reTerminal Sticky. Not made by or affiliated with Seeed Studio.")  // About's first page, under the logo: 12pt, wraps (about 500 px in landscape)
 S(S_ABOUT_WEBSITE, "Website")  // About's first page: small labels over the addresses
 S(S_ABOUT_SOURCE, "Source code")
 S(S_ABOUT_VIDEOS, "Videos")
 S(S_SET_LANGUAGE, "Language")  // Settings: the row and its page
-S(S_SET_LANGUAGE_HINT, "The board's words, dates and keyboard; the AI answers in it too")  // under the Language page title
+S(S_SET_LANGUAGE_HINT, "Used for the board's text, dates and keyboard, and the AI's answers")  // under the Language page title
 S(S_CONNECTING_TO, "Connecting to")  // bold 18pt, then the network's name
 S(S_TAKES_15S, "This takes up to 15 seconds")
 S(S_FORGOT, "Forgot %s.")
@@ -387,9 +387,9 @@ S(S_KMH, "km/h")
 S(S_HOURS_HOUR, "Hour")  // table column
 S(S_HOURS_TEMP, "Temp")  // table column, ~90 px
 S(S_HOURS_WIND, "Wind km/h")  // table column
-S(S_HOURS_FETCHING, "Fetching the hours...")
-S(S_HOURS_NONE, "No hours for this day")
-S(S_HOURS_NO_WIFI, "No WiFi: no hours yet")
+S(S_HOURS_FETCHING, "Getting the hourly forecast...")
+S(S_HOURS_NONE, "No hourly forecast for this day")
+S(S_HOURS_NO_WIFI, "No WiFi: no hourly forecast yet")
 S(S_HOURS_BACK, "Press OK to go back, or tap the day again")
 
 // ---- the voice card, recipes, updates, welcome, setup mode
@@ -407,7 +407,7 @@ S(S_SERVES, "Serves %d")
 S(S_RECIPE_COUNTS, "%s, %s")  // "9 ingredients, 6 steps"
 S(S_INGREDIENTS_N, "%ld ingredient|%ld ingredients")  // plural forms
 S(S_STEPS_N, "%ld step|%ld steps")  // plural forms
-S(S_RECIPE_SURE, "Sure?")  // button, armed delete
+S(S_RECIPE_SURE, "Delete?")  // button, armed delete
 S(S_RECIPE_SAY, "Say a dish")  // a big button with a microphone, ~250 px
 S(S_RECIPE_TYPE, "Type it")  // a big button with a keyboard
 S(S_RECIPE_WRITING, "Writing a recipe... tap here to cancel")
@@ -415,9 +415,9 @@ S(S_RECIPES_EMPTY, "No recipes yet")
 S(S_RECIPE_TRY, "Try: \"a quick vegetarian pasta for two\"")
 S(S_SERVES_LOWER, "serves %d")  // in a list row: "25 min, serves 2"
 S(S_SAVED_ON, "saved %a %e %b")  // a date format
-S(S_RECIPES_SETUP, "The Recipes app asks an AI to write a recipe from what you say or type. It needs an OpenAI key.")
-S(S_RECIPE_UNREADABLE, "That recipe doesn't read any more: %s")
-S(S_RECIPE_NO_KEY, "Recipes need an OpenAI key: add it in the setup app.")
+S(S_RECIPES_SETUP, "The Recipes app asks an AI to write a recipe from what you say or type. It needs an AI key.")
+S(S_RECIPE_UNREADABLE, "That recipe can't be read anymore: %s")
+S(S_RECIPE_NO_KEY, "Recipes need an AI key: add it in the setup app.")
 S(S_RECIPE_NO_WIFI, "No WiFi: I can't ask the AI for a recipe.")
 S(S_RECIPE_STILL, "Still writing the last one. Tap here to cancel it.")
 S(S_RECIPE_BUSY_NOTE, "Busy with a note. Try again in a moment.")
@@ -425,7 +425,7 @@ S(S_LISTEN_HINT_OK, "Speak now|let go of OK to stop")  // the Listening card: tw
 S(S_TOO_SHORT_SENT, "That was too short: nothing was sent.")
 S(S_RECIPE_ASK, "What would you like to cook?")  // above the keyboard, bold 12pt
 S(S_RECIPE_EXAMPLE, "a quick vegetarian pasta for two")  // the empty field's hint
-S(S_KB_STILL_SPEECH, "Still busy with speech. A moment, then Done again.")
+S(S_KB_STILL_SPEECH, "Still busy with speech. Wait a moment, then tap Done again.")
 S(S_RECIPE_SAVE_FAILED, "Couldn't save it: the board's storage is full or failing.")
 S(S_RECIPE_SAVED_DROPPED, "Saved. 30 is the most, so the oldest went: %s")
 S(S_RECIPE_SAVED, "Saved: \"%s\"")

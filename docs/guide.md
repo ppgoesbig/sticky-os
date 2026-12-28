@@ -499,7 +499,7 @@ it) and how far you are in the book.
   page, or press OK, to close the menu.
 - **Text:** seven text sizes (the smallest about 6 pt in print, the
   largest 12.5 pt), line spacing (tight, normal, loose), margins (narrow,
-  normal, wide) and *Even right edge* (justified lines) on or off. The page
+  normal, wide) and *Justify text* (an even right edge) on or off. The page
   changes as you choose and keeps your place; the choices are kept for
   every book.
 - **Bookmarks:** tap the top right corner of a page to add one (a ribbon
