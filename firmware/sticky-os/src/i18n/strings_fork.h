@@ -256,3 +256,17 @@ S(S_TODAY_LAST, "Last one today")
 S(S_TODAY_DONE, "Done")            // the button, bold 12pt, ~190 px
 S(S_TODAY_DONE_SURE, "Tap again: done")
 S(S_TODAY_FINISHING, "Finishing...")
+S(S_SET_TIMEZONE, "Time zone")  // Settings > Display: a row and its page
+S(S_ZONE_AUTO, "Set automatically")  // its switch
+S(S_ZONE_AUTO_ON, "Follows where the board is")
+S(S_ZONE_AUTO_OFF, "Stays on the one you pick")
+S(S_ZONE_CHECK, "Check now")
+S(S_ZONE_CHECK_HINT, "Finds the zone from the WiFi around you")
+S(S_ZONE_FOUND, "Set to %s")  // under Check now, after a lookup: "Set to Central (Chicago)"
+S(S_ZONE_UNSURE, "Might be %s")  // a phone network's or a VPN's answer
+S(S_ZONE_NOT_FOUND, "Couldn't find the zone. Pick it below.")
+S(S_ZONE_NO_WIFI, "No WiFi. Pick the zone below.")
+S(S_ZONE_TAKE, "Use %s?")  // the offered zone, bold 12pt: "Use Central (Chicago)?"
+S(S_ZONE_TAKE_HINT, "It's %s there. Tap to switch.")  // "It's 9:12 PM there."
+S(S_ZONE_NOW, "Now")  // a zone that isn't on the list: its rule and time
+S(S_ZONE_PICK, "Or pick one")  // a header over the list

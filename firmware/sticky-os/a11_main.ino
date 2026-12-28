@@ -271,6 +271,8 @@ static void netTask(void *) {
         fetchDone[which] = true;
       }
       serviceWifiAsks();
+      if (netUp()) zoneNetTick();  // fork: the time zone, after a trip (fork_timezone.ino)
+      serviceWifiAsks();
       if (netUp()) subwayNetTick();  // fork (v1.16): only while Subway is on screen, or asked (subwayapp.ino)
       serviceWifiAsks();
       if (netUp()) hassNetTick();  // fork: Smart home, the same way (homeapp.ino)
@@ -1065,6 +1067,9 @@ static void devCommands() {
       subwayCommand(line.substring(6));
     } else if (line.startsWith("fetch ")) {  // fetch now for that app (1 Weather, 2 Calendar, 6 Claude, 13 Subway), as OK in it does
       fetchFor(constrain(line.substring(6).toInt(), 0, APP_COUNT - 1), true);
+    } else if (line == "timezone" || line == "timezone check") {  // fork: Settings > Display > Time zone
+      if (line.endsWith("check")) zoneCheckNow();
+      zoneReport();
     } else if (line == "wifi scan") {  // Settings -> WiFi -> Add network: the network task scans
       screen = SCREEN_APP, app = APP_SETTINGS;
       wifiScanStart();

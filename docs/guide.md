@@ -89,6 +89,7 @@ then 1, 2, 4 and every 5 minutes.
 | `wifi.networks` | Up to 8 networks, tried in order. Secret: only the names are ever listed | none |
 | `device.name` | A name for the board (Bluetooth shows it starting with "Sticky") | `Sticky-<id>` |
 | `device.timezone` | A POSIX TZ string; the app picks it from a city. Not set: the clock follows the weather's place (the UTC offset open-meteo gives for it, so summer time changes within the hour), and UTC until the first forecast | the weather's |
+| `device.timezone_auto` | Set the time zone from where the board is, so the clock is right after a trip. On WiFi, once a day (once an hour on a phone's hotspot, and at once on another network), the board sends the WiFi networks it sees to beaconDB and the place that gives to Open-Meteo, which knows the zone; without an answer it asks ip-api.com where its internet address is. An address of a phone network or a VPN can be in another region, so that alone never changes the clock: Settings → Display → Time zone offers it for a tap. Also a switch there, over a list to pick a zone from by hand (which turns this off) | on |
 | `weather.locate` | Find the town from the board's internet address (ip-api.com, once per start) | on |
 | `weather.place`, `weather.lat`, `weather.lon` | The town shown, and where the forecast is for (used until the lookup answers, or always when it's off) | none |
 | `openai.api_key` | Secret. Voice notes, dictation and sorting notes with AI. Without it, typed notes are sorted by how they start | none |

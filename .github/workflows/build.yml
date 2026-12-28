@@ -25,6 +25,8 @@ jobs:
         run: firmware/test/subway/run.sh
       - name: Today app (the day's lines, and what's on now)
         run: firmware/test/today/run.sh
+      - name: Time zone (the list, and what a lookup changes)
+        run: firmware/test/tzone/run.sh
       - name: AI Notes spoken commands
         run: firmware/test/voicecmd/run.sh
       - name: Notes' measurements (box, cylinder)

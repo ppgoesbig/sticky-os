@@ -222,6 +222,12 @@ static const char *const ZONES[][2] = {
     {"America/New_York", "EST5EDT,M3.2.0,M11.1.0"}, {"America/Toronto", "EST5EDT,M3.2.0,M11.1.0"},
     {"America/Detroit", "EST5EDT,M3.2.0,M11.1.0"}, {"America/Montreal", "EST5EDT,M3.2.0,M11.1.0"},
     {"US/Eastern", "EST5EDT,M3.2.0,M11.1.0"}, {"Eastern Standard Time", "EST5EDT,M3.2.0,M11.1.0"},
+    // fork: the rest of the US, for a board that travels (tzone.h)
+    {"America/Indiana/Indianapolis", "EST5EDT,M3.2.0,M11.1.0"}, {"America/Kentucky/Louisville", "EST5EDT,M3.2.0,M11.1.0"},
+    {"America/Menominee", "CST6CDT,M3.2.0,M11.1.0"}, {"America/Indiana/Tell_City", "CST6CDT,M3.2.0,M11.1.0"},
+    {"America/Indiana/Knox", "CST6CDT,M3.2.0,M11.1.0"}, {"America/North_Dakota/Center", "CST6CDT,M3.2.0,M11.1.0"},
+    {"America/Boise", "MST7MDT,M3.2.0,M11.1.0"}, {"America/Juneau", "AKST9AKDT,M3.2.0,M11.1.0"},
+    {"America/Puerto_Rico", "AST4"},
     {"America/Bogota", "<-05>5"}, {"America/Lima", "<-05>5"}, {"America/Caracas", "<-04>4"},
     {"America/Halifax", "AST4ADT,M3.2.0,M11.1.0"}, {"Atlantic Standard Time", "AST4ADT,M3.2.0,M11.1.0"},
     {"America/Santiago", "<-04>4<-03>,M9.1.6/24,M4.1.6/24"},
@@ -229,6 +235,12 @@ static const char *const ZONES[][2] = {
     {"America/Argentina/Buenos_Aires", "<-03>3"}, {"America/Buenos_Aires", "<-03>3"},
     {"America/St_Johns", "NST3:30NDT,M3.2.0,M11.1.0"}, {"Newfoundland Standard Time", "NST3:30NDT,M3.2.0,M11.1.0"},
 };
+
+const char *zonePosix(const char *iana) {
+  for (const auto &z : ZONES)
+    if (iana && !strcasecmp(iana, z[0])) return z[1];
+  return nullptr;
+}
 
 bool zoneByName(const char *tzid, Tz &out) {
   if (!tzid || !*tzid) return false;
