@@ -1,5 +1,10 @@
 # Contributing
 
+> This is a personal fork of [Sticky OS](https://github.com/Sticky-OS/sticky-os).
+> Bugs and ideas for Sticky OS itself belong upstream, with the steps below.
+> Changes to the fork's own features (see the [README](README.md#what-this-fork-adds))
+> belong here.
+
 Thanks for wanting to help. Bug reports, ideas and pull requests are all welcome.
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
