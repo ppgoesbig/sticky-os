@@ -170,6 +170,16 @@ S(S_VQ_SAVED, "No WiFi: saved. It goes into Notes once the board is online.")  /
 S(S_VQ_QUEUED, "Saved: it goes in after the note on its way now.")
 S(S_VQ_FULL, "No WiFi, and no room to keep the recording.")
 S(S_VQ_WAITING, "%ld voice note waits for WiFi|%ld voice notes wait for WiFi")  // plural forms: Notes' strip
+S(S_NOTE_SAID, "Your words")  // an open note: over what was said, under its title, bold 9pt
+S(S_REC_LEFT, "%ld second left|%ld seconds left")  // plural forms: on the Listening banner, near the end
+S(S_VOICE_CANCEL, "tap here to cancel")  // on the Thinking banner over another app, 12pt
+S(S_VQ_KEPT, " The recording is kept, to try again.")  // follows why the speech to text failed (mind the space in front)
+S(S_VQ_NOT_KEPT, " There was no room to keep the recording.")
+S(S_VQ_WHEN, "%a %e %b, %H:%M")  // a date format: when a stored recording was said, in Notes' list
+S(S_VQ_NO_TIME, "No date")  // the same, when the board didn't know the time
+S(S_VQ_TO_DO, "To transcribe")  // a stored recording's mark, bold 9pt, ~130 px
+S(S_VQ_SENDING, "Transcribing")
+S(S_VQ_NOW, "Transcribing the stored recordings, oldest first.")  // Notes' strip, after a tap on one
 S(S_ABOUT_LAST_CRASH, "Last crash")  // About: the task and addresses of the last crash, from the core dump
 S(S_APP_SUBWAY, "Transit")  // v1.16: the NYC subway app's name, in Bus's place (v1.17: Transit, with buses): under its icon (12pt, ~180 px), the status bar
 S(S_SUB_NORTH, "Northbound")  // a heading over one direction's trains, bold 12pt, ~330 px

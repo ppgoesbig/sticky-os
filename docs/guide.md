@@ -289,27 +289,42 @@ Controls inside an app:
   up). Settings can fix it to one. The motion sensor's axes are set in
   `settings.h`.
 - **In Notes, tap the microphone, speak, and tap it again** (or hold OK and
-  speak, then let go): a voice note. While it records, a large card in the
-  middle of the screen shows a microphone, *Listening...* and *Speak now ·
-  tap to stop* (or *let go of OK to stop*); then the *Thinking...* card
-  while the AI works. The same cards show for every recording: Recipes'
+  speak, then let go): a voice note. While it records, a black banner in
+  the status bar's place shows a microphone, *Listening...* and *tap to
+  stop* (or *let go of OK to stop*); then *Thinking...* while the AI works.
+  The page under it stays readable: a note or a question said with OK held
+  from another screen leaves that screen up, with what came of a note in the
+  banner for a few seconds (tap it for Notes), and Ask opens once its answer
+  is there. A tap on *Thinking...* cancels. The same banner shows for every recording: Recipes'
   *Say a dish* and the keyboard's microphone (in Notes, Recipes and the
-  games; its Thinking card says *Turning speech into text*). The recording goes to OpenAI (or your
+  games; its Thinking banner says *Turning speech into text*). The recording goes to OpenAI (or your
   relay, `openai.relay_host`) for speech to text, then the words go to the
-  model in `notes.ai_model` with the current list. It can add tasks and notes, tick, untick and
+  model in `notes.ai_model` with the current list and when you said it (so
+  "tomorrow" becomes a date). Each item gets a short title, and *Your words*
+  under it when it's open (not one with subnotes or a measurement's diagram). It can add tasks and notes, tick, untick and
   remove items, and answer questions about the list. If the AI can't be
   reached, what was said is kept as a note. What the answer added gets a
   black *NEW* pill at the end of its row (and beside *Task* / *Note* when the
   item is open); a task it ticked or opened again gets an outlined *DONE* or
   *OPEN* pill. The pills go when you leave Notes or after two minutes, and
   the next answer replaces them (they are never saved).
+- **While it records,** ten dots on the banner run out over the 30 seconds a
+  recording can last; near the end it says how many are left.
+- **The keyboard's microphone** (dictation): with OpenRouter, a small, quick
+  model then takes out the "um"s and fixes the punctuation. When it doesn't
+  answer in 5 seconds, or changes what was said, the words stay as heard.
+- **A voice note said with no WiFi, or whose speech to text fails,** is kept on the board (12 at most) and
+  listed over the notes until it can be transcribed: its waveform, when it
+  was said, its length, and *To transcribe*. They go out by themselves,
+  oldest first, once the board is online; tapping one tries right away. What
+  comes out of one is dated when it was said, and never runs a spoken command.
 - **Weather:** tap a day for its hours (see the table). In portrait, swipe
   up / down for later and earlier hours.
 - **Quote:** *New quote*, OK or a swipe up for another (in full screen, OK or
   a swipe up); opening the app shows the day's quote again.
 - **Recipes:** *Say a dish* (tap, speak, tap again; or hold OK in the list,
   speak, let go) or *Type it* (the keyboard, its microphone dictates). While
-  the AI writes, the *Thinking...* card says *Writing a recipe · tap to
+  the AI writes, the *Thinking...* banner says *Writing a recipe · tap to
   cancel*: a tap anywhere on the list (or OK) cancels. A recipe opens when it's ready and is saved. In a recipe:
   tap an ingredient to tick it, swipe up / down (or OK) for the pages, Back
   (or a swipe down on the first page) for the list. A recipe left open stays

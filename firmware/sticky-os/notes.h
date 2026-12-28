@@ -18,6 +18,7 @@ struct NoteItem {
   uint8_t kind = NK_NOTE;  // fork: what it is
   uint16_t id = 0;         // fork: its number while it has subnotes (0: none needed)
   uint16_t parent = 0;     // fork: the id of the note it is a subnote of; 0: on the list itself
+  String said;             // fork: the person's own words, when the AI made `text` from them; "": the same, or not known
 };
 enum : uint8_t { NOTE_NEW = 1, NOTE_CHANGED = 2 };
 
@@ -70,6 +71,10 @@ bool notesTakeCommand(VoiceCmd &cmd);
 // The caller frees *pcm. Returns the number of samples, 16 kHz mono; 0 and
 // micError() says why when it couldn't record.
 size_t micRecord(bool (*keepGoing)(), int16_t **pcm);
+// Fork: how long it can still record, for the countdown (fork_voicerec.ino);
+// any task may ask. micLeftReset() before a recording: all of it.
+uint32_t micLeftMs();
+void micLeftReset();
 const char *micError();
 
 // An OpenAI key is set (openai.api_key): voice notes, dictation and the AI
@@ -84,7 +89,7 @@ bool notesAiConfigured();
 enum NotesJob : uint8_t {
   JOB_NOTE,     // speech: to text, then to the AI with the list
   JOB_TYPED,    // typed words: to the AI with the list
-  JOB_DICTATE,  // speech to text only (the keyboard's microphone)
+  JOB_DICTATE,  // speech to text (the keyboard's microphone); fork: then tidied by a small, quick model
   JOB_RECIPE_VOICE,  // Recipes: speech to text, then the AI writes a recipe (recipes.h)
   JOB_RECIPE_TYPED,  // Recipes: typed words to the AI
   JOB_GAME,          // a game (games.h): its words to the AI, with its own instructions and JSON schema
@@ -100,7 +105,9 @@ void notesWorkerBegin();  // in setup(), once: the task that does the network pa
 // Starts one. `pcm` (from micRecord) is handed over: the job frees it.
 // False, and `why` for the screen, when the last one is still finishing.
 // Fork: `commands` false for a note kept from offline: no spoken command runs late.
-bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed, String &why, bool commands = true);
+// `saidAt` (unix seconds): when it was said, for the items it adds; 0: now.
+bool notesStart(NotesJob kind, int16_t *pcm, size_t samples, const String &typed, String &why, bool commands = true,
+                uint32_t saidAt = 0);
 // A game's request (Quiz, Adventure): the AI answers `input` under
 // `instructions` as strict JSON (`schema`, called `name`), waiting `waitMs`
 // at most. It comes back as a recipe does: `say` is why it failed ("" when
@@ -130,6 +137,11 @@ bool notesBusy();     // the network part is still running (perhaps a cancelled 
 // recipe job changes no list: `say` is why it failed ("" when it worked),
 // `heard` what was asked, and `raw` the AI's text for recipeParse().
 bool notesFinish(String &say, String &heard, NotesJob &kind, String *raw = nullptr);
+// Fork: right after notesFinish(), a voice note whose speech to text failed:
+// its recording, for the queue (fork_voiceq.ino). The caller frees *pcm.
+// False when its words came, it was cancelled, or it held no words.
+bool notesTakeUnheard(int16_t **pcm, size_t *samples);
+bool notesHeardNothing();  // fork: the last job's speech to text answered, but there were no words in it
 void notesCancel();
 uint32_t notesStackFree();
 

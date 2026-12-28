@@ -48,7 +48,10 @@ static bool backupLine(const std::string &line, ImportedNote &n, unsigned &id, u
   n.kind = strchr(KINDS, line[0]) - KINDS;
   n.done = line[1] == '1' && n.kind <= 1;
   n.added = (uint32_t)added;
-  n.text = trimmed(*after ? after + 1 : "");
+  std::string words = *after ? after + 1 : "";
+  size_t tab = words.find('\t');
+  if (tab != std::string::npos) n.said = trimmed(words.substr(tab + 1)), words.resize(tab);
+  n.text = trimmed(words);
   return true;
 }
 
@@ -85,6 +88,7 @@ std::vector<ImportedNote> notesImportParse(const char *text) {
     if (backupLine(line, n, id, parent)) {
       if (n.text.empty()) continue;
       if (n.text.size() > MAX_TEXT) n.text.resize(MAX_TEXT);
+      if (n.said.size() > MAX_TEXT) n.said.resize(MAX_TEXT);
       out.push_back(n), ids.push_back(id), parents.push_back(parent);
       if (!parent) lastTop = out.size() - 1;
       continue;
