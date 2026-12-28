@@ -74,6 +74,7 @@ static void notesSelectEnd() {
   notesClearPicks();
 }
 static int noteRowItem[16];  // which item each row on screen shows, -1: none
+static const int VOICE_ITEM = -2;  // fork: -2, -3...: the first, second... stored recording (fork_voiceq.ino)
 
 static int notesFilter = -1;  // fork: the one kind the list shows (NoteKind); -1: every kind
 
@@ -571,6 +572,10 @@ static void drawNoteOpen() {
   if (notesChildCount(noteOpen)) drawNoteSubnotes(it, top, bottom);
   else if (it.kind == NK_MEASURE && measureParse(it.text.c_str(), measure)) drawMeasureOpen(it, measure, top, bottom);  // fork
   else {
+    // Fork: under the title, the words it came from, in half the room at most.
+    std::vector<String> said = it.said.length() ? wrapped(&FreeSans12pt7b, it.said, width) : std::vector<String>();
+    int saidLines = min((int)said.size(), ((bottom - top) / 2 - 40) / 28), saidH = said.empty() ? 0 : saidLines * 28 + 40;
+    bottom -= saidH;
     // The words, as large as fits: big and bold when they're short.
     const GFXfont *fonts[] = {&FreeSansBold24pt7b, &FreeSans18pt7b, &FreeSans12pt7b, &FreeSans9pt7b};
     const int lineH[] = {58, 44, 32, 24};
@@ -587,6 +592,14 @@ static void drawNoteOpen() {
       String shown = i == maxLines - 1 && (int)lines.size() > maxLines ? lines[i] + "..." : lines[i];
       text(30, top + lineH[f] * (i + 1) - 10, fonts[f], shown.c_str());
       if (it.done) canvas->drawFastHLine(30, top + lineH[f] * (i + 1) - 10 - lineH[f] / 3, textW(fonts[f], shown.c_str()), INK);
+    }
+    if (saidLines > 0) {
+      int y = top + lineH[f] * min((int)lines.size(), maxLines) + 24;
+      text(30, y, &FreeSansBold9pt7b, T(S_NOTE_SAID));
+      for (int i = 0; i < saidLines; i++) {
+        String shown = i == saidLines - 1 && (int)said.size() > saidLines ? fitted(&FreeSans12pt7b, said[i] + " " + said[i + 1], width) : said[i];
+        text(30, y + 28 * (i + 1), &FreeSans12pt7b, shown.c_str());
+      }
     }
   }
 
@@ -841,16 +854,21 @@ static void drawNotes(const char *busy = nullptr) {
   for (int &r : noteRowItem) r = -1;
   std::vector<int> order = notesOrder();
   if (order.empty() && notesFilter >= 0) notesFilter = -1, order = notesOrder();  // fork: its kind has gone
+  bool anyNotes = !order.empty();
+  if (notesFilter < 0 && !notesSelecting && !demoMode)  // fork: recordings still to transcribe come first
+    for (int k = voiceQueueCount() - 1; k >= 0; k--) order.insert(order.begin(), VOICE_ITEM - k);
   int pages = max(1, ((int)order.size() + NOTE_ROWS - 1) / NOTE_ROWS);
   if (notesPage >= pages) notesPage = 0;
 
   if (order.empty()) textCentre(W / 2, H / 2 - 30, &FreeSansBold18pt7b, T(S_NOTES_EMPTY));
-  else drawChips();  // fork
+  else if (anyNotes) drawChips();  // fork
   for (int row = 0; row < NOTE_ROWS; row++) {
     int at = notesPage * NOTE_ROWS + row;
     if (at >= (int)order.size()) break;
     noteRowItem[row] = order[at];
-    drawNoteRow(order[at], NOTE_TOP + row * NOTE_ROW, row < NOTE_ROWS - 1);
+    int y = NOTE_TOP + row * NOTE_ROW;
+    if (order[at] <= VOICE_ITEM) drawVoiceRow(VOICE_ITEM - order[at], y, row < NOTE_ROWS - 1);  // fork
+    else drawNoteRow(order[at], y, row < NOTE_ROWS - 1);
   }
 
   // The bottom strip: what the AI said last, or what the board is doing now,
@@ -861,7 +879,7 @@ static void drawNotes(const char *busy = nullptr) {
   micButton(W - MIC_R - 24, stripY + (H - stripY) / 2, notesListening);
   typeButton(W - 3 * MIC_R - 44, stripY + (H - stripY) / 2);
   int textRightEdge = W - 4 * MIC_R - 64;
-  if (!order.empty()) {  // fork: Select, to delete several at once
+  if (anyNotes) {  // fork: Select, to delete several at once
     selectButton(W - 5 * MIC_R - 64, stripY + (H - stripY) / 2);
     textRightEdge -= 2 * MIC_R + 20;
   }

@@ -92,7 +92,7 @@ static void ebVoice() {
   render(false);
   int16_t *pcm = nullptr;
   micTapPhase = 0;
-  size_t samples = micRecord(keepListeningTouch, &pcm);
+  size_t samples = voiceRecord(keepListeningTouch, &pcm);
   listenHint = nullptr;
   waitForLift();
   beep(2000, 40);

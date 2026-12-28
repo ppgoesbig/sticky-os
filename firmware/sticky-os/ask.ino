@@ -570,7 +570,8 @@ static void drawAsk() {
 
 // ---- asking
 
-static void askSend(int16_t *pcm, size_t samples, const String &typed) {
+// `stay`: asked from another screen, which stays up meanwhile.
+static void askSend(int16_t *pcm, size_t samples, const String &typed, bool stay = false) {
   String why;
   askReplyTo = askThreadTip();
   String history = askHistoryJson(askReplyTo);
@@ -582,14 +583,17 @@ static void askSend(int16_t *pcm, size_t samples, const String &typed) {
   } else if (!notesStartAsk(pcm, samples, typed, askAbout(), history, askModelId(), askWebOn(), why)) askSay = why;
   else askSay = "";
   voiceBusy = notesBusy();
+  if (stay && askSay.length()) return voiceSay(askSay);
+  voiceAway = stay;
   render(false);
 }
 
 // Listening, from OK held (until it's let go) or the microphone button (until a tap).
 static void askVoice(bool byTouch) {
   if (app != APP_ASK || screen != SCREEN_APP) askShown = -1;  // from elsewhere: carry on from the last question
-  app = APP_ASK;
-  screen = SCREEN_APP;
+  bool stay = !byTouch && voiceCanStay(APP_ASK);  // the page you're on stays until the answer is there
+  if (notesBusy() && stay) return voiceAway ? (void)0 : voiceSay(T(S_N_STILL_FINISHING));
+  if (!stay) app = APP_ASK, screen = SCREEN_APP;
   askTyping = false;
   askMode = ASK_CHAT;
   askStart();
@@ -602,10 +606,11 @@ static void askVoice(bool byTouch) {
   voiceBusy = true;  // no update check meanwhile
   askListening = true;
   listenHint = T(byTouch ? S_LISTEN_HINT : S_LISTEN_HINT_OK);
-  render(false);
+  if (stay) voiceBannerShow();
+  else render(false);
   int16_t *pcm = nullptr;
   micTapPhase = 0;
-  size_t samples = byTouch ? micRecord(keepListeningTouch, &pcm) : micRecord([] { return digitalRead(PIN_BTN_OK) == LOW; }, &pcm);
+  size_t samples = byTouch ? voiceRecord(keepListeningTouch, &pcm) : voiceRecord([] { return digitalRead(PIN_BTN_OK) == LOW; }, &pcm);
   askListening = false;
   listenHint = nullptr;
   if (byTouch) waitForLift();
@@ -614,10 +619,11 @@ static void askVoice(bool byTouch) {
     free(pcm);
     voiceBusy = notesBusy();
     askSay = samples ? T(S_TOO_SHORT_SENT) : micError();
+    if (stay) return voiceSay(askSay);
     render(false);
     return;
   }
-  askSend(pcm, samples, "");
+  askSend(pcm, samples, "", stay);
 }
 
 static void askType() {

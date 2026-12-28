@@ -27,6 +27,8 @@ jobs:
         run: firmware/test/today/run.sh
       - name: AI Notes spoken commands
         run: firmware/test/voicecmd/run.sh
+      - name: Stored voice notes (waveform, length)
+        run: firmware/test/voicewave/run.sh
       - name: Notes' measurements (box, cylinder)
         run: firmware/test/measure/run.sh
       - name: Notes' import (backups and lists)

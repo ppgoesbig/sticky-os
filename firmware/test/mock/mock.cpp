@@ -3,6 +3,7 @@
 #include "fork_draw.h"
 #include "eightball_draw.h"
 #include "today_draw.h"
+#include "voicerow.h"
 #include "src/fonts/fonts.h"
 #include "src/fonts/ClockDigits.h"
 #include "src/fonts/CodeLetters.h"

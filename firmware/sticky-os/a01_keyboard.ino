@@ -340,7 +340,7 @@ static void keyboardDictate(Keyboard &kb) {
   render(false);
   int16_t *pcm = nullptr;
   micTapPhase = 0;
-  size_t samples = micRecord(keepListeningTouch, &pcm);
+  size_t samples = voiceRecord(keepListeningTouch, &pcm);
   kb.listening = false;
   listenHint = nullptr;
   waitForLift();

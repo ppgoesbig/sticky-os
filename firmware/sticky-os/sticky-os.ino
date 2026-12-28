@@ -146,6 +146,7 @@
 #include "settings.h"
 #include "ota.h"
 #include "voicecmd.h"  // fork: spoken commands in AI Notes (fork_voicecmd.ino)
+#include "voicerow.h"  // fork: stored voice notes' rows in Notes (fork_voiceq.ino)
 #include "measure.h"   // fork: measurement notes' sizes, for their diagrams (a03_notes.ino)
 #include "src/sticky_drivers/epaper_panel.h"
 #include "src/sticky_drivers/gt911.h"
@@ -566,10 +567,19 @@ static void rotateCanvas() {
   for (size_t i = 0; i < n; i++) rotated[n - 1 - i] = reverseBits(src[i]);
 }
 
-// The Listening / Thinking card over the screen (drawn last, by show()).
+// The Listening / Thinking banner over the screen (drawn last, by show()).
 static const char *listenHint;  // set while the microphone records: the card's small line
 static int voiceCardDemo;       // serial "listen show|think|off": the card on its own, for screenshots
 static void drawVoiceCard();
+// Fork: the countdown on that banner while the microphone records (fork_voicerec.ino).
+static const int REC_DOTS = 10, REC_DOT_MS = NOTES_MAX_SECONDS * 1000 / REC_DOTS;
+static volatile int recDots = REC_DOTS;  // the dots left
+static volatile bool recTick;            // this refresh only moves the countdown
+// Fork: a note or a question said from another screen leaves that screen up.
+static bool voiceAway;           // one is on its way now
+static String voiceSaid;         // what came of the last note, in the banner...
+static uint32_t voiceSaidUntil;  // ...until then (millis(); 0: nothing to say)
+static size_t voiceRecord(bool (*keepGoing)(), int16_t **pcm);
 static bool sleepingNow;  // deepSleep(): the screen stays, with a moon (fullScreenOn(), drawBar())
 static bool fullScreenOn();
 static void moonIcon(int x, int y, uint16_t ink, uint16_t paper);
@@ -585,9 +595,9 @@ static void powerShown(bool full);  // fork (v1.16): fork_power.ino
 
 static void show(bool full) {
   if (!panel) return;
-  bool idle = (int32_t)(millis() - lastActivity) > 60000 || showTick;  // fork: a timer tick changes a few digits
+  bool idle = (int32_t)(millis() - lastActivity) > 60000 || showTick || recTick;  // fork: a timer tick changes a few digits, the countdown a dot
   showTick = false;
-  if (greyShown || partials + (idle ? 1 : 5) > CLEAN_BUDGET[settings.cleanChoice]) full = true;  // partial refreshes leave ghosts that add up
+  if (greyShown || (!recTick && partials + (idle ? 1 : 5) > CLEAN_BUDGET[settings.cleanChoice])) full = true;  // partial refreshes leave ghosts that add up
   greyShown = false;
   partials = full ? 0 : partials + (idle ? 1 : 5);
   (full ? fullRefreshes : partialRefreshes)++;
