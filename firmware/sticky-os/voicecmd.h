@@ -33,6 +33,6 @@ bool voiceCmdFromAi(const char *word, const char *rest, VoiceCmd &out);
 
 // The apps a command can open, by their canonical names: weather, calendar,
 // notes, ask, habits, timer, photos, books, transit, smarthome, quote,
-// recipes, games, claude, settings, about, home.
+// recipes, games, claude, settings, about, today, home.
 extern const char *const VOICE_APPS[];
 extern const int VOICE_APP_COUNT;

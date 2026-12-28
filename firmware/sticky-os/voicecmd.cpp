@@ -9,7 +9,7 @@
 typedef std::vector<std::string> Words;
 
 const char *const VOICE_APPS[] = {"weather", "calendar", "notes", "ask",   "habits", "timer",    "photos", "books", "transit",
-                                  "smarthome", "quote",  "recipes", "games", "claude", "settings", "about", "home"};
+                                  "smarthome", "quote",  "recipes", "games", "claude", "settings", "about", "today", "home"};
 const int VOICE_APP_COUNT = sizeof VOICE_APPS / sizeof VOICE_APPS[0];
 
 // What people call each app, one or two words, to its canonical name.
@@ -28,7 +28,8 @@ static const struct {
     {"lights", "smarthome"},      {"quote", "quote"},          {"quotes", "quote"},        {"recipes", "recipes"},
     {"recipe", "recipes"},        {"games", "games"},          {"game", "games"},          {"claude", "claude"},
     {"settings", "settings"},     {"setting", "settings"},     {"about", "about"},         {"home", "home"},
-    {"home screen", "home"},
+    {"home screen", "home"},      {"today", "today"},          {"today timer", "today"},   {"timeline", "today"},
+    {"day", "today"},             {"plan", "today"},           {"day plan", "today"},
 };
 
 // Lower case, letters and digits only ("let's" is "lets", "5-minute" is "5 minute",

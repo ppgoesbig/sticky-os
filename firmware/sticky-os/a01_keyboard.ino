@@ -156,15 +156,17 @@ static void globeGlyph(int cx, int cy, uint16_t fg) {
   canvas->drawFastHLine(cx - 10, cy + 6, 21, fg);
 }
 
-// Starts the keyboard on `text`; a new sentence starts with a capital.
-static void keyboardBegin(Keyboard &kb, const String &text, const char *label, const char *hint, int maxLen) {
-  kb.text = text;
+// Starts the keyboard on `typed`; a new sentence starts with a capital.
+// Fork: not named `text`: arduino-cli 1.6 takes a function's name after & (text() here) for the
+// place where its prototypes go, which put them above the types they need (Keyboard, ListRow...).
+static void keyboardBegin(Keyboard &kb, const String &typed, const char *label, const char *hint, int maxLen) {
+  kb.text = typed;
   kb.label = label;
   kb.hint = hint;
   kb.note = "";
   kb.layer = 0;
   kb.alt = false;
-  kb.shift = text.length() ? 0 : 1;
+  kb.shift = typed.length() ? 0 : 1;
   kb.shiftAt = 0;
   kb.maxLen = maxLen;
   kb.listening = false;
