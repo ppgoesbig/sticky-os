@@ -483,6 +483,7 @@ static void openApp(int next) {
   if (app == APP_CALENDAR) calMode = CM_VIEW, calendarPage = 0;  // it opens on today
   hourlyDate = 0;
   if (recipeMode == RM_TYPING) recipeMode = RM_LIST;  // an open recipe stays open: you may be cooking
+  if (app == APP_TIMER) timerEntry[0] = 0;  // fork: its keypad opens at 0:00
   if (app == APP_QUOTE) quoteReset();  // it opens on the day's quote
   if (app == APP_GAMES) gamesOpenApp();  // it opens on its launcher (a game left half-played waits there)
   if (app == APP_BOOKS) booksOpenApp();  // the book left open, else the library

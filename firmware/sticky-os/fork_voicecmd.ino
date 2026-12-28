@@ -20,9 +20,9 @@ static int voiceCmdApp(const char *name) {
 
 // A timer of any number of seconds (the Timer's buttons go by whole minutes).
 static void voiceTimerStart(int seconds) {
-  timerTyping = false;
   pomoOn = false;
-  timerMinutes = max(1, (seconds + 59) / 60);  // the length the Timer shows when it's stopped
+  timerEntry[0] = 0;  // the keypad is back at 0:00 once this one ends
+  timerMinutes = max(1, (seconds + 59) / 60);
   timerTotalS = seconds;
   timerRingsAt = millis() + (uint32_t)seconds * 1000UL;
   timerRunning = true;
@@ -40,7 +40,6 @@ static void voiceCmdRun(const VoiceCmd &cmd, const String &say) {
       voiceTimerStart(cmd.seconds);
       break;
     case VC_FOCUS:
-      timerTyping = false;
       pomoOn = true, pomoRound = 1, pomoBreak = false;
       pomoPhase(POMO_FOCUS_MIN);
       break;
