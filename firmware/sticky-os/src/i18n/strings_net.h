@@ -20,8 +20,8 @@ S(S_N_SVC_FEED, "the release feed")  // where software updates are published (wh
 S(S_N_FAIL_REACH, "Can't reach %s.")
 S(S_N_FAIL_SLOW, "%s didn't answer in time.")
 S(S_N_FAIL_BROKE, "The connection to %s broke off.")
-S(S_N_FAIL_BODY, "%s's reply came broken or too long.")
-S(S_N_FAIL_UNREADABLE, "%s sent a reply it can't read.")  // "the board can't read"
+S(S_N_FAIL_BODY, "%s's reply was damaged or too long.")
+S(S_N_FAIL_UNREADABLE, "%s sent a reply the board can't read.")  // "the board can't read"
 S(S_N_FAIL_KEY, "%s rejected the key.")      // an API key
 S(S_N_FAIL_TOKEN, "%s rejected the token.")  // an access token
 S(S_N_FAIL_LOGIN, "%s rejected the login.")  // a user name and password
@@ -35,10 +35,10 @@ S(S_N_NO_WIFI, "No WiFi.")  // why the weather, a quote, the usage numbers... di
 S(S_N_WIFI_NOT_IN_RANGE, "The network isn't in range.")
 S(S_N_WIFI_WRONG_PASSWORD, "Wrong password.")
 S(S_N_WIFI_REFUSED, "The router refused the connection.")
-S(S_N_WIFI_SECURITY, "The network uses a kind of security the board can't.")
+S(S_N_WIFI_SECURITY, "The network uses a kind of security the board doesn't support.")
 S(S_N_WIFI_WEAK, "The signal is too weak. Move closer to the router.")
 S(S_N_WIFI_NOT_LET_IN, "The router didn't let the board in. Try again in a moment.")
-S(S_N_WIFI_NO_ANSWER, "No answer in time. Is it in range, and the password right?")
+S(S_N_WIFI_NO_ANSWER, "No answer in time. Is it in range, and is the password right?")
 S(S_N_WIFI_TURNED_AWAY, "The router turned the board away (code %d).")
 S(S_N_WIFI_BUSY, "The board is busy with WiFi. Try again.")
 S(S_N_WIFI_SCAN_FAILED, "The scan failed. Try again.")
@@ -60,7 +60,7 @@ S(S_N_BROKER_NO_NUMBERS, "The broker took the login but not the numbers.")  // t
 // ---- InfluxDB (the Calendar's events): a status line
 S(S_N_INFLUX_NONE, "No InfluxDB set up.")
 S(S_N_INFLUX_BAD_ADDRESS, "The InfluxDB address in the settings isn't right.")
-S(S_N_INFLUX_CUT, "InfluxDB's reply didn't arrive whole.")
+S(S_N_INFLUX_CUT, "InfluxDB's reply was cut short.")
 S(S_N_INFLUX_NO_COLUMNS, "InfluxDB sent a reply without the calendar's columns.")
 
 // ---- a calendar link (Calendar app, a status line; "Work: " or "Calendar 2: " goes in front)
@@ -107,7 +107,7 @@ S(S_N_UPD_CANT_WRITE, "Couldn't start writing the update")
 S(S_N_UPD_MISMATCH, "The download doesn't match the release")
 S(S_N_UPD_UNFINISHED, "The download didn't finish")
 S(S_N_UPD_CHECKSUM_DIFFERS, "The download's checksum doesn't match")
-S(S_N_UPD_DIDNT_CHECK_OUT, "The new firmware didn't check out")
+S(S_N_UPD_DIDNT_CHECK_OUT, "The new firmware didn't pass its check")
 S(S_N_UPD_RESTARTING, "Restarting...")
 
 // ---- the microphone (Notes, Recipes, the keyboard's microphone): one line
@@ -119,22 +119,22 @@ S(S_N_MIC_NOTHING, "The microphone sent nothing.")
 // Recipes show it as a message that wraps, two or three lines)
 S(S_N_AI_NO_CREDIT, "The AI account is out of credit (quota).")
 S(S_N_AI_KEY_REJECTED, "AI key rejected: it's expired or wrong. Change it in the setup app.")
-S(S_N_AI_NO_MODEL, "OpenAI doesn't know the model in the settings.")
-S(S_N_VOICE_NO_KEY, "Voice notes need an OpenAI key: add it in the setup app.")
+S(S_N_AI_NO_MODEL, "The AI service doesn't know the model in the settings.")
+S(S_N_VOICE_NO_KEY, "Voice notes need an AI key: add it in the setup app.")
 S(S_N_VOICE_NO_WIFI, "No WiFi: I can't turn speech into text.")
 S(S_N_VOICE_NOT_STT, "%s sent a reply that isn't speech to text.")  // %s: "OpenAI" or the relay
 S(S_N_VOICE_NO_WORDS, "I didn't hear any words.")
-S(S_N_NOTES_NO_KEY, "No OpenAI key set, so no AI.")
+S(S_N_NOTES_NO_KEY, "No AI key set, so no AI.")
 S(S_N_NOTES_NO_WIFI, "No WiFi, so no AI.")
 S(S_N_NOTES_NO_ANSWER, "The AI sent no answer.")
 S(S_N_NOTES_ADDED_TASK, " Added it as a task.")  // follows one of the three above (mind the space in front)
 S(S_N_NOTES_SAVED_NOTE, " Saved it as a note.")  // the same
 S(S_N_NOTES_DONE, "Done.")  // the AI changed the list and said nothing
 S(S_N_NOTES_CHANGED, "The list changed meanwhile, so I only added the new items.")
-S(S_N_GAME_NO_KEY, "There's no OpenAI key on the board.")
+S(S_N_GAME_NO_KEY, "There's no AI key on the board.")
 S(S_N_GAME_NO_WIFI, "No WiFi, so I can't reach the AI.")
 S(S_N_GAME_NOTHING, "The AI sent nothing back.")
-S(S_N_RECIPE_NO_KEY, "Recipes need an OpenAI key: add it in the setup app.")
+S(S_N_RECIPE_NO_KEY, "Recipes need an AI key: add it in the setup app.")
 S(S_N_RECIPE_NO_WIFI, "No WiFi: I can't ask the AI.")
 S(S_N_RECIPE_NONE, "The AI sent no recipe. Try again.")
 S(S_N_RECIPE_GARBLED, "The AI's recipe came back garbled. Try again.")

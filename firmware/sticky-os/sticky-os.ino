@@ -425,6 +425,7 @@ static void askVoice(bool byTouch);  // fork, Ask: listen (OK held, or the micro
 static void action();                          // fork (v1.16.1): declared here, as Arduino makes no prototype for a function declared anywhere
 static void keyDo(int what, const char *why);  // fork (v1.16.1): a button's set up done (a11_main.ino)
 static void voiceCmdRun(const VoiceCmd &cmd, const String &say);  // fork: a spoken command (fork_voicecmd.ino)
+static void voiceCmdLate(VoiceCmd cmd, const String &say, const String &heard);  // fork: one that waited for WiFi
 static void askArrived(const String &say, const String &heard, const String &answer);
 static HassBoard *hassBoard;         // fork, Smart home (homeapp.ino): the states, in PSRAM, under dataLock
 static String hassError;             // fork, Smart home: why the last read failed, "" when it worked; under dataLock

@@ -107,14 +107,26 @@ static void smartHome(Adafruit_GFX &g, int cx, int cy, int s, int t) {
 // ------------------------------------------------------------ quick settings' icons
 // Each about s px square, centred on cx, cy, in colour c (white on a dark tile).
 
+// Rotation: the board, tilted, and an arrow turning clockwise on each side of it.
 static void iconRotate(Adafruit_GFX &g, int cx, int cy, int s, uint16_t c) {
-  int r = s / 2 - 1, t = std::max(3, s / 9);
-  arc(g, cx, cy, r, t, 30, 300, c);
-  // The arrowhead at the arc's end (300 degrees: up and to the left), pointing clockwise.
-  float a = 300 * (float)M_PI / 180;
-  int ex = cx + (int)(sinf(a) * (r - t / 2)), ey = cy - (int)(cosf(a) * (r - t / 2));
-  int h = t * 2 + 2;
-  g.fillTriangle(ex - h, ey - h + 2, ex + h, ey - 1, ex - h + 3, ey + h + 1, c);
+  // The board's outline: long side up to the left, its corners cut a little.
+  float hl = s * 0.36f, hw = s * 0.16f, cut = s * 0.07f, k = sqrtf(0.5f);
+  const float P[8][2] = {{-hl + cut, -hw}, {hl - cut, -hw}, {hl, -hw + cut}, {hl, hw - cut},
+                         {hl - cut, hw},   {-hl + cut, hw}, {-hl, hw - cut}, {-hl, -hw + cut}};
+  auto px = [&](int i) { return cx + (int)lroundf((P[i & 7][0] - P[i & 7][1]) * k); };
+  auto py = [&](int i) { return cy + (int)lroundf((P[i & 7][0] + P[i & 7][1]) * k); };
+  for (int i = 0; i < 8; i++) thick(g, px(i), py(i), px(i + 1), py(i + 1), 2, c);
+  // The arrows: an arc, and a head at its clockwise end, along the ring there.
+  float r = s * 0.53f, head = s * 0.13f;
+  int t = std::max(3, s / 11);
+  for (int side = 0; side < 2; side++) {
+    arc(g, cx, cy, (int)r, t, 2 + side * 180, 52 + side * 180, c);
+    float a = (52 + side * 180) * (float)M_PI / 180, mid = r - t / 2.0f;
+    float ex = cx + sinf(a) * mid, ey = cy - cosf(a) * mid;  // the arc's end
+    float ox = sinf(a), oy = -cosf(a), fx = cosf(a), fy = sinf(a);  // outwards, and onwards
+    g.fillTriangle((int)lroundf(ex + ox * head), (int)lroundf(ey + oy * head), (int)lroundf(ex - ox * head),
+                   (int)lroundf(ey - oy * head), (int)lroundf(ex + fx * head * 1.5f), (int)lroundf(ey + fy * head * 1.5f), c);
+  }
 }
 
 static void iconSound(Adafruit_GFX &g, int cx, int cy, int s, bool on, uint16_t c) {

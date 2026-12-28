@@ -146,10 +146,13 @@ static void trim(Words &w) {
     cut = false;
     if (isAny(w, 0, {"hey", "ok", "okay", "please", "so", "um", "uh", "and", "now", "just", "sticky"})) w.erase(w.begin()), cut = true;
     else if (isAny(w, 0, {"can", "could", "would", "will"}) && is(w, 1, "you")) w.erase(w.begin(), w.begin() + 2), cut = true;
-    else if (is(w, 0, "i") && isAny(w, 1, {"want", "need"})) w.erase(w.begin(), w.begin() + 2), cut = true;
+    else if (is(w, 0, "i") && isAny(w, 1, {"want", "need"})) w.erase(w.begin(), w.begin() + (is(w, 2, "to") ? 3 : 2)), cut = true;
+    else if (is(w, 0, "id") && is(w, 1, "like")) w.erase(w.begin(), w.begin() + (is(w, 2, "to") ? 3 : 2)), cut = true;  // "I'd like to"
+    else if (is(w, 0, "go") && is(w, 1, "ahead") && is(w, 2, "and")) w.erase(w.begin(), w.begin() + 3), cut = true;
     else if (is(w, 0, "lets")) w.erase(w.begin()), cut = true;
     if (!w.empty() && isAny(w, w.size() - 1, {"please", "thanks", "now", "thx"})) w.pop_back(), cut = true;
     else if (w.size() >= 2 && is(w, w.size() - 2, "thank") && is(w, w.size() - 1, "you")) w.resize(w.size() - 2), cut = true;
+    else if (w.size() >= 2 && is(w, w.size() - 2, "for") && is(w, w.size() - 1, "me")) w.resize(w.size() - 2), cut = true;
   }
 }
 
@@ -247,7 +250,7 @@ static bool parseWords(Words w, VoiceCmd &out) {
     k = j;
     if (timerWord(w, k)) {  // "timer for 10 minutes", "timer 10"
       k++;
-      if (isAny(w, k, {"for", "of", "on", "at"})) k++;
+      if (isAny(w, k, {"for", "of", "on", "at", "to"})) k++;
       if (duration(w, k, s, true) && k == n) return out.kind = VC_TIMER, out.seconds = s, okLength(s);
     }
   }
@@ -309,3 +312,14 @@ bool voiceCmdFromAi(const char *word, const char *rest, VoiceCmd &out) {
   out.seconds = (int)s;
   return true;
 }
+
+bool voiceCmdFromTask(const char *task, const char *heard, VoiceCmd &out) {
+  out = VoiceCmd();
+  for (const std::string &w : split(heard))  // "add a task to start a 5 minute timer": they do want the task
+    if (w == "task" || w == "tasks" || w == "todo" || w == "todos" || w == "list" || w == "note") return false;
+  if (voiceCmdParse(task, out) && (out.kind == VC_TIMER || out.kind == VC_TIMER_STOP)) return true;
+  out = VoiceCmd();
+  return false;
+}
+
+int voiceTimerLeft(int seconds, long age) { return age < 0 || age >= seconds ? 0 : seconds - (int)age; }

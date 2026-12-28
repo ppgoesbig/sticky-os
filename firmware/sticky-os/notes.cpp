@@ -556,8 +556,8 @@ static bool hear(const int16_t *pcm, size_t samples, String &heard, String &erro
 static String instructions(bool commands) {
   String lang = LANGS[i18nLang()].english;
   // Fork: spoken commands the board's own matching (voicecmd.cpp) didn't catch.
-  String cmds = commands ? String("TIMER: seconds, to start a timer (the person asks for a timer, or to be reminded in some time: "
-                                  "then also a TASK); TIMER: stop; TIMER: focus (a Pomodoro); TIMER: add seconds\n"
+  String cmds = commands ? String("TIMER: seconds, to start a timer. Asking for a timer is only a TIMER, never a TASK. Asking to be reminded of "
+                                  "something in some time is a TIMER and a TASK saying what to do; TIMER: stop; TIMER: focus (a Pomodoro); TIMER: add seconds\n"
                                   "OPEN: one of weather, calendar, notes, ask, habits, timer, photos, books, transit, smarthome, "
                                   "quote, recipes, games, settings, about, today (the plan for the day), home; only when the person asks to open or see an app\n")
                          : String();
@@ -812,7 +812,7 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
   // oldest item can't shift a number the AI meant.
   std::vector<int> remove;
   std::vector<std::pair<int, String>> adds;  // fork: its NoteKind, its words
-  bool skipped = false;
+  bool skipped = false, taskWasTimer = false;
   say = "";
   int from = 0;
   while (from < (int)out.length()) {
@@ -829,7 +829,12 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
     bool valid = sameList && number >= 0 && number < (int)items.size();
     bool numbered = word == "DONE" || word == "UNDONE" || word == "REMOVE";
     if (numbered && !sameList) skipped = true;
-    if (lineKind(word) >= 0) adds.push_back({lineKind(word), rest});
+    VoiceCmd timer;
+    if (word == "TASK" && commandsOn && voiceCmdFromTask(rest.c_str(), heard.c_str(), timer)) {  // fork: "Start a 5-minute timer" isn't a task
+      if (heardCmd.kind == VC_NONE) heardCmd = timer;
+      taskWasTimer = true;
+    }
+    else if (lineKind(word) >= 0) adds.push_back({lineKind(word), rest});
     else if ((word == "DONE" || word == "UNDONE") && valid && items[number].task) {
       items[number].done = word == "DONE";
       items[number].mark = NOTE_CHANGED;
@@ -853,6 +858,7 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
   say.trim();
   if (!say.length()) say = T(S_N_NOTES_DONE);
   if (skipped) say = T(S_N_NOTES_CHANGED);
+  else if (taskWasTimer && adds.empty()) say = "";  // the AI's words are about a task that wasn't added
 }
 
 void notesApplyAi(const String &out, String &say) {

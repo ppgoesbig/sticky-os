@@ -13,7 +13,7 @@ S(S_BOOKS_TOO_MANY, "Only the first 500 books are listed.")
 S(S_BOOKS_NO_CARD, "No microSD card")  // a title, big
 S(S_BOOKS_NO_CARD_1, "Put a microSD card in the slot on the side, with your books on it in a folder named books.")
 S(S_BOOKS_NONE, "No books yet")  // a title, big
-S(S_BOOKS_NONE_1, "Copy books to the microSD card, into a folder named books (sub-folders are fine).")
+S(S_BOOKS_NONE_1, "Copy books to the microSD card, into a folder named books (subfolders are fine).")
 S(S_BOOKS_FORMATS, "EPUB, MOBI and AZW3 without DRM, FB2, PDF, plain text and HTML.")
 S(S_BOOKS_FREE, "Free books: gutenberg.org and standardebooks.org")
 
@@ -21,7 +21,7 @@ S(S_BOOKS_FREE, "Free books: gutenberg.org and standardebooks.org")
 S(S_BOOKS_PREPARING, "Getting the book ready")  // the first time a book is opened, over a progress bar
 S(S_BOOKS_PREPARING_NOTE, "Only the first time: next time it opens at once.")
 S(S_BOOKS_CANT_OPEN, "Can't open this book")  // a title, over the reason
-S(S_BOOKS_BACK_TO_LIST, "Back to the books")  // a button, ~260 px
+S(S_BOOKS_BACK_TO_LIST, "Back to Library")  // a button, ~260 px
 S(S_BOOKS_CARD_OUT, "The microSD card was taken out.")
 
 // Why a book can't be opened (BookErr)
@@ -44,7 +44,7 @@ S(S_BOOKS_LEFT_CHAPTER, "%ld page left in the chapter|%ld pages left in the chap
 S(S_BOOKS_LAST_IN_CHAPTER, "Last page of the chapter")
 S(S_BOOKS_THE_END, "The end")  // the last page of a book
 S(S_BOOKS_SIZE, "Text size")  // the Text panel
-S(S_BOOKS_JUSTIFY, "Even right edge")  // a switch: justified text
+S(S_BOOKS_JUSTIFY, "Justify text")  // a switch: justified text
 S(S_BOOKS_SPACING, "Line spacing")  // the Text panel: a label left of three small buttons (~200 px)
 S(S_BOOKS_MARGINS, "Margins")
 S(S_BOOKS_NO_CONTENTS, "This book has no table of contents.")
@@ -60,7 +60,7 @@ S(S_BOOKS_CONTINUE_BTN, "Continue reading")
 S(S_BOOKS_READ_AGAIN, "Read again")
 S(S_BOOKS_ABOUT, "About this book")  // a heading
 S(S_BOOKS_CHAPTERS, "Chapters")  // a heading
-S(S_BOOKS_CHAPTERS_LATER, "The chapters show here once the book has been opened.")
+S(S_BOOKS_CHAPTERS_LATER, "The chapters show here once you've opened the book.")
 S(S_BOOKS_CHAPTER_OF, "Chapter %d of %d")  // under the progress bar
 S(S_BOOKS_FINISHED_ON, "Finished %s")  // "Finished 3 November"
 S(S_BOOKS_STARTED_ON, "Started %s")

@@ -95,6 +95,7 @@ static void voiceQueueTick() {
   if (ids.empty()) return void(vqCountCache = 0);
   File f = LittleFS.open(vqPath(ids[0]), "r");
   size_t bytes = f ? f.size() : 0;
+  vqSaidAt = f ? f.getLastWrite() : 0;  // when it was said: a timer in it counts from then (voiceCmdLate)
   int16_t *pcm = bytes ? (int16_t *)heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM) : nullptr;
   bool ok = pcm && f.read((uint8_t *)pcm, bytes) == bytes;
   if (f) f.close();
@@ -106,7 +107,7 @@ static void voiceQueueTick() {
     return;
   }
   String why;
-  if (!notesStart(JOB_NOTE, pcm, bytes / 2, "", why, false)) {  // the job frees pcm either way; no timer runs late
+  if (!notesStart(JOB_NOTE, pcm, bytes / 2, "", why)) {  // the job frees pcm either way
     vqNextTry = millis() + 30000;
     return;
   }

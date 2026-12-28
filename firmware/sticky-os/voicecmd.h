@@ -31,6 +31,14 @@ bool voiceCmdParse(const char *text, VoiceCmd &out);
 // "add 120") or after "OPEN:" ("weather"). False when it makes no sense.
 bool voiceCmdFromAi(const char *word, const char *rest, VoiceCmd &out);
 
+// True when a task the AI wrote is really a timer command it should have sent
+// as TIMER: ("Start a 5-minute timer"). Not when the person (`heard`) asked for a task or a note.
+bool voiceCmdFromTask(const char *task, const char *heard, VoiceCmd &out);
+
+// A timer of `seconds` asked for `age` seconds ago (a note kept with no WiFi):
+// what's left of it now. 0: it would have rung already, or the age isn't known (-1).
+int voiceTimerLeft(int seconds, long age);
+
 // The apps a command can open, by their canonical names: weather, calendar,
 // notes, ask, habits, timer, photos, books, transit, smarthome, quote,
 // recipes, games, claude, settings, about, today, home.
