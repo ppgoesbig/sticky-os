@@ -333,7 +333,10 @@ Controls inside an app:
   speak, tap anywhere to stop; if speech to text isn't set up or fails, the
   line above the keys says why. Cancel leaves without saving. The screen
   redraws once you pause (about a third of a second), so quick typing isn't
-  lost while the panel refreshes.
+  lost while the panel refreshes, and keys tapped during a refresh
+  are typed right after it. In English, a tap near the edge of a key goes to
+  the letter more likely to come next; the middle of a key always types that
+  key, and passwords are never guessed at.
 - **Type a note:** in Notes, tap the keyboard button left of the
   microphone. What you type goes to the AI exactly as a voice note's words do
   (without the AI it is sorted into a task, shopping or a note by how it starts).

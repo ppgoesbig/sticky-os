@@ -168,6 +168,7 @@ static void keyboardBegin(Keyboard &kb, const String &typed, const char *label, 
   kb.alt = false;
   kb.shift = typed.length() ? 0 : 1;
   kb.shiftAt = 0;
+  kb.erased = false;
   kb.maxLen = maxLen;
   kb.listening = false;
   kb.labelTop = -1;
@@ -235,6 +236,7 @@ static void keyLabel(int cx, int cy, const GFXfont *f, const char *s, int lift) 
 // the microphone while it listens, and Done are filled.
 static void keyboardDrawKeys(Keyboard &kb, int top) {
   keyboardShown = true;
+  catchTaps = typingOn;  // fork: keys tapped during this refresh count too
   if (kb.note.length()) text(12, top + 19, &FreeSansBold9pt7b, fitted(&FreeSansBold9pt7b, kb.note, W - 24).c_str());
   kb.keysTop = top + KB_NOTE_H;
   KeyBox keys[KB_MAX_KEYS];
@@ -360,6 +362,15 @@ static void keyboardDictate(Keyboard &kb) {
   render(false);
 }
 
+// Fork: the key a tap is for (-1: none). In English the letters likely to come
+// next reach a little further (kbpredict.h). Not in a password, on the other
+// layers, or right after a backspace, when a guess may be what went wrong.
+static int keyboardPick(const Keyboard &kb, const KeyBox *keys, int n, int x, int y) {
+  if (kb.masked || kb.layer || kb.erased || i18nLang() != L_EN) return kbpredict::nearest(keys, n, x, y);
+  int len = kb.text.length();
+  return kbpredict::pick(keys, n, x, y, len > 1 ? kb.text[len - 2] : 0, len ? kb.text[len - 1] : 0);
+}
+
 // A tap on the keyboard (the nearest key counts, so a tap between two isn't lost).
 static int keyboardTap(Keyboard &kb, int x, int y) {
   if (kb.labelTop >= 0 && y >= kb.labelTop && y < kb.labelTop + 52 && x > kb.cancelX - 16) return KB_CANCEL;
@@ -369,14 +380,10 @@ static int keyboardTap(Keyboard &kb, int x, int y) {
   }
   if (y < kb.keysTop - 8) return KB_NONE;
   KeyBox keys[KB_MAX_KEYS];
-  int n = keyboardKeys(kb, kb.keysTop, keys), best = -1, bestDist = 1 << 20;
-  for (int i = 0; i < n; i++) {
-    const KeyBox &k = keys[i];
-    int dx = max(0, max(k.x - x, x - (k.x + k.w))), dy = max(0, max(k.y - y, y - (k.y + k.h)));
-    if (dx + dy < bestDist) bestDist = dx + dy, best = i;
-  }
-  if (best < 0 || bestDist > 24) return KB_NONE;
+  int n = keyboardKeys(kb, kb.keysTop, keys), best = keyboardPick(kb, keys, n, x, y);
+  if (best < 0) return KB_NONE;
   int code = keys[best].code;
+  kb.erased = code == K_BACK;
   if (code != K_MIC) kb.note = "";
   switch (code) {
     case K_SHIFT:

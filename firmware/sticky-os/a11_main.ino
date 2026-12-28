@@ -1350,10 +1350,18 @@ void loop() {
   // countdown. OK or the Leave button ends it (action(), tap()).
   if (setupMode) bleProvTick();
 
+  tapCatchType();  // fork: keys tapped during the last refresh
   if (touchOk) {
     // A touch acts when the finger lifts: little movement is a tap, more is a swipe.
     static int downX, downY, lastX, lastY;
     static uint32_t lastSeen;
+    if (tapCatch.down && !wasTouching) {  // fork: a finger came down during the refresh and is still there
+      downX = tapCatch.downX, downY = tapCatch.downY, lastX = tapCatch.lastX, lastY = tapCatch.lastY;
+      touchDownAt = tapCatch.downAt, lastSeen = lastActivity = millis();
+      touchDowns++;
+      wasTouching = true;
+    }
+    tapCatch.down = false;
     GTPoint points[GT911::kMaxTouchPoints];
     int8_t count = touch.read_points(points);
     touchReads++;

@@ -149,6 +149,8 @@
 #include "measure.h"   // fork: measurement notes' sizes, for their diagrams (a03_notes.ino)
 #include "src/sticky_drivers/epaper_panel.h"
 #include "src/sticky_drivers/gt911.h"
+#include "kbpredict.h"   // fork: which key a tap is for (a01_keyboard.ino)
+#include "tapcatch.h"    // fork: keys tapped during a refresh (fork_taps.ino)
 #include "src/brand/brand.h"
 
 #ifndef STICKY_COMMIT  // upload.sh passes the git commit
@@ -373,6 +375,7 @@ struct Keyboard {
   bool alt = false;       // Russian: the Latin letters instead of the Cyrillic ones (the globe key)
   int shift = 0;          // 0 off, 1 the next letter, 2 caps lock
   uint32_t shiftAt = 0;   // the last tap on shift, for a double tap
+  bool erased = false;    // fork: the last key was backspace: the next one is the nearest, with no guessing
   int maxLen = 120;
   bool listening = false;
   bool masked = false;    // a password: dots, no capitals by itself, no microphone
@@ -582,6 +585,13 @@ static void moonIcon(int x, int y, uint16_t ink, uint16_t paper);
 // about once an hour on a board left on USB updating its clock, instead of
 // every 12 minutes.
 static void powerShown(bool full);  // fork (v1.16): fork_power.ino
+// Fork: keys tapped while the keyboard is redrawn are caught, and typed after (fork_taps.ino).
+static uint32_t pictures;       // render()s so far
+static bool typingOn;           // the picture before this one had the keyboard too
+static bool catchTaps;          // the keyboard has just been drawn over itself: catch taps during this refresh
+static tapcatch::Catcher tapCatch;
+static bool tapCatchStart();
+static void tapCatchStop();
 
 static void show(bool full) {
   if (!panel) return;
@@ -597,6 +607,8 @@ static void show(bool full) {
     canvas->drawRoundRect(W - 52, 8, 44, 36, 10, INK);
     moonIcon(W - 40, 17, INK, PAPER);
   }
+  bool catching = catchTaps && !listenHint && tapCatchStart();  // fork: not while the microphone listens: a tap stops that
+  catchTaps = false;
   uint32_t t = millis();
   rotateCanvas();
   esp_err_t err;
@@ -612,6 +624,7 @@ static void show(bool full) {
   }
   Serial.printf("screen: %s refresh in %lu ms: %s\n", full ? "full" : "partial",
                 (unsigned long)(millis() - t), esp_err_to_name(err));
+  if (catching) tapCatchStop();
   powerShown(full);
 }
 
