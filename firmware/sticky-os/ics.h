@@ -42,6 +42,7 @@ struct Tz {
   int64_t toUtc(int64_t local) const;  // local wall seconds -> UTC; a gap moves on, an overlap takes the first
 };
 bool parsePosixTz(const char *s, Tz &out);  // "EET-2EEST,M3.5.0/3,M10.5.0/4", "<+03>-3", "<EET>-2:00"
+const char *zonePosix(const char *iana);  // fork: "America/Chicago" -> its POSIX TZ; nullptr: not in the table
 bool zoneByName(const char *tzid, Tz &out);  // "Europe/London", "/mozilla.org/.../Europe/London", "GMT Standard Time"
 
 // Civil dates (proleptic Gregorian), days since 1970-01-01.

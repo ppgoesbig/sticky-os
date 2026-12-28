@@ -25,8 +25,18 @@ jobs:
         run: firmware/test/subway/run.sh
       - name: Today app (the day's lines, and what's on now)
         run: firmware/test/today/run.sh
+      - name: Keyboard (which key a tap is for)
+        run: firmware/test/kbpredict/run.sh
+      - name: Keyboard (keys tapped during a refresh)
+        run: firmware/test/tapcatch/run.sh
+      - name: Home scrolling (drags, flicks, slowing down)
+        run: firmware/test/homescroll/run.sh
+      - name: Time zone (the list, and what a lookup changes)
+        run: firmware/test/tzone/run.sh
       - name: AI Notes spoken commands
         run: firmware/test/voicecmd/run.sh
+      - name: Stored voice notes (waveform, length)
+        run: firmware/test/voicewave/run.sh
       - name: Notes' measurements (box, cylinder)
         run: firmware/test/measure/run.sh
       - name: Notes' import (backups and lists)

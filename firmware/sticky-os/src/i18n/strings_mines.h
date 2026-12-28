@@ -10,7 +10,7 @@ S(S_MINES_FIRST, "Tap any square: the first one is safe.")  // a new board, befo
 S(S_MINES_HOW_DIG, "Tap to dig. Tap a number with its flags to open around it.")
 S(S_MINES_HOW_FLAG, "Tap a square to flag a mine, again to take it off.")
 S(S_MINES_WON, "Cleared in %s!")  // the board won; %s the time, "1:23". Bold 12pt, ~220 px upright
-S(S_MINES_WON_BEST, "Cleared in %s, a best!")  // ... the quickest at this size yet
+S(S_MINES_WON_BEST, "Cleared in %s, a new best!")  // ... the quickest at this size yet
 S(S_MINES_LOST, "Boom! That was a mine.")
 S(S_MINES_L_LEFT, "%d mines to find")  // the launcher, under the name (9pt, ~150 px): a board under way
 S(S_MINES_L_WON, "Cleared %d")  // the launcher: boards won, all sizes

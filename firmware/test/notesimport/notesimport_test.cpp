@@ -27,6 +27,11 @@ int main() {
   CHECK(b[4].text == "Bread" && b[4].parent == -1);  // its note (99) isn't there: on the list itself
   CHECK(b[5].text == "Oat milk" && b[5].kind == 1 && b[5].done && b[5].parent == 1);
 
+  // The person's own words, after a tab.
+  auto w = notesImportParse("T0 @1794500000 Call the dentist Tue 29 Dec\tum I need to call the dentist tomorrow\nN0 @0 Plain\n");
+  CHECK(w.size() == 2 && w[0].text == "Call the dentist Tue 29 Dec" && w[0].said == "um I need to call the dentist tomorrow");
+  CHECK(w[1].text == "Plain" && w[1].said.empty());
+
   // The notes.md download.
   auto m = notesImportParse("# Tasks\r\n\r\n- [ ] Call the vet (2026-12-08)\r\n- [x] Pay rent\r\n\r\n"
                             "# Shopping\n\n- [ ] Milk\n\n"

@@ -271,6 +271,8 @@ static void netTask(void *) {
         fetchDone[which] = true;
       }
       serviceWifiAsks();
+      if (netUp()) zoneNetTick();  // fork: the time zone, after a trip (fork_timezone.ino)
+      serviceWifiAsks();
       if (netUp()) subwayNetTick();  // fork (v1.16): only while Subway is on screen, or asked (subwayapp.ino)
       serviceWifiAsks();
       if (netUp()) hassNetTick();  // fork: Smart home, the same way (homeapp.ino)
@@ -350,6 +352,8 @@ static void typeNote() {
 // byTouch: started from the microphone button, so a second tap stops it;
 // otherwise OK is being held and letting go stops it.
 static void voiceNote(bool byTouch = false) {
+  bool stay = !byTouch && voiceCanStay(APP_NOTES);  // fork: the page you're on stays, the banner over it
+  if (notesBusy() && stay) return voiceAway ? (void)0 : voiceSay(T(notesPending() ? S_NOTE_STILL_WORKING : S_NOTE_STILL_FINISHING));
   if (notesBusy()) {  // the last one is still on the network
     app = APP_NOTES;
     screen = SCREEN_APP;
@@ -358,21 +362,24 @@ static void voiceNote(bool byTouch = false) {
     render(false);
     return;
   }
-  app = APP_NOTES;
-  screen = SCREEN_APP;
-  noteOpen = -1;
-  notesTyping = false;
   notesListening = true;
   voiceBusy = true;  // until the words are sorted: no update check meanwhile
-  canvas->fillScreen(PAPER);
-  drawBar();
   listenHint = T(byTouch ? S_LISTEN_HINT : S_LISTEN_HINT_OK);
-  drawNotes(T(byTouch ? S_NOTE_LISTEN_TAP : S_NOTE_LISTEN_HOLD));
-  show(false);
+  if (stay) voiceBannerShow();  // fork
+  else {
+    app = APP_NOTES;
+    screen = SCREEN_APP;
+    noteOpen = -1;
+    notesTyping = false;
+    canvas->fillScreen(PAPER);
+    drawBar();
+    drawNotes(T(byTouch ? S_NOTE_LISTEN_TAP : S_NOTE_LISTEN_HOLD));
+    show(false);
+  }
   int16_t *pcm = nullptr;
   micTapPhase = 0;
-  size_t samples = byTouch ? micRecord(keepListeningTouch, &pcm)
-                           : micRecord([] { return digitalRead(PIN_BTN_OK) == LOW; }, &pcm);
+  size_t samples = byTouch ? voiceRecord(keepListeningTouch, &pcm)
+                           : voiceRecord([] { return digitalRead(PIN_BTN_OK) == LOW; }, &pcm);
   notesListening = false;
   listenHint = nullptr;
   if (byTouch) waitForLift();
@@ -382,6 +389,7 @@ static void voiceNote(bool byTouch = false) {
     free(pcm);
     voiceBusy = false;
     notesSay = samples ? T(S_TOO_SHORT_SENT) : micError();
+    if (stay) return voiceSay(notesSay);  // fork
     render(false);
     return;
   }
@@ -392,24 +400,40 @@ static void voiceNote(bool byTouch = false) {
   } else if (!notesStart(JOB_NOTE, pcm, samples, "", why)) notesSay = why;
   voiceBusy = notesBusy();
   notesPage = 0;
+  if (stay && !vqSending() && notesPending()) voiceAway = true;  // fork: Thinking, over the same page
+  else if (stay) return voiceSay(notesSay);                      // fork: kept for later, or why not
   render(false);
 }
 
 // The loop, every pass: a note's network part has finished, so apply it and show it.
 static void notesPoll() {
   voiceBusy = notesListening || recipeListening || notesBusy();
+  voiceSayTick();  // fork
+  if (!notesPending()) voiceAway = false;  // fork: cancelled
   String say, heard, raw;
   NotesJob kind;
   if (!notesFinish(say, heard, kind, &raw)) return;
-  if (kind == JOB_NOTE) voiceQueueResult(heard.length() > 0);  // fork: a waiting note's file goes once its words came
+  bool queued = kind == JOB_NOTE && vqSending();  // fork: said earlier, with no WiFi
+  bool away = voiceAway;  // fork: said from another screen
+  voiceAway = false;
+  if (kind == JOB_NOTE) {  // fork: a recording is kept until its words came (or there were none in it)
+    voiceNoteKeep(vqSending(), say);
+    voiceQueueResult(heard.length() > 0 || notesHeardNothing());
+  }
   if (notesJobIsRecipe(kind)) return recipeArrived(say, heard, raw);
   if (kind == JOB_GAME) return gamesAiArrived(say, raw);
-  if (notesJobIsAsk(kind)) return askArrived(say, heard, raw);  // fork
+  if (notesJobIsAsk(kind)) {  // fork
+    if (away) askTyping = false, askMode = ASK_CHAT, screen = SCREEN_APP, app = APP_ASK;  // the answer needs the page
+    return askArrived(say, heard, raw);
+  }
   if (notesJobIsDecide(kind)) return gamesDecideArrived(say, heard, raw);  // fork: the 8 Ball
   VoiceCmd cmd;
   if ((kind == JOB_NOTE || kind == JOB_TYPED) && notesTakeCommand(cmd)) {  // fork: "5 minute timer" and the like
     if (serialVoice) Serial.printf("voice: command \"%s\"\n", heard.c_str()), serialVoice = false;
-    return voiceCmdRun(cmd, say);
+    if (queued) return voiceCmdLate(cmd, say, heard);
+    voiceCmdRun(cmd, say);
+    if (away && notesSay.length() && !(screen == SCREEN_APP && app == APP_NOTES)) voiceSay(notesSay);  // fork: a task it added, or why it couldn't
+    return;
   }
   bool recipeTyping = screen == SCREEN_APP && app == APP_RECIPES && recipeMode == RM_TYPING;  // the same keyboard
   bool gameTyping = screen == SCREEN_APP && app == APP_GAMES && gamesTyping();
@@ -429,6 +453,7 @@ static void notesPoll() {
   } else {
     notesSay = say;
     notesPage = 0;
+    if (away && !(screen == SCREEN_APP && app == APP_NOTES)) return voiceSay(say);  // fork: in the banner, the page stays
   }
   if (serialVoice) Serial.printf("voice: %s\n", say.c_str()), serialVoice = false;
   if (screen == SCREEN_APP && (app == APP_NOTES || (app == APP_RECIPES && recipeTyping) || gameTyping || app == APP_HABITS || app == APP_ASK)) render(false);
@@ -483,6 +508,7 @@ static void openApp(int next) {
   if (app == APP_CALENDAR) calMode = CM_VIEW, calendarPage = 0;  // it opens on today
   hourlyDate = 0;
   if (recipeMode == RM_TYPING) recipeMode = RM_LIST;  // an open recipe stays open: you may be cooking
+  if (app == APP_TIMER) timerEntry[0] = 0;  // fork: its keypad opens at 0:00
   if (app == APP_QUOTE) quoteReset();  // it opens on the day's quote
   if (app == APP_GAMES) gamesOpenApp();  // it opens on its launcher (a game left half-played waits there)
   if (app == APP_BOOKS) booksOpenApp();  // the book left open, else the library
@@ -678,6 +704,7 @@ static void tap(int x, int y) {
   if (setupMode) return setupTap(x, y);
   if (revertNotice) return dismissRevertNotice();
   if (screen == SCREEN_WELCOME) return welcomeTap(x, y);
+  if (voiceBannerTap(y)) return;  // fork
   if (screen == SCREEN_QUICK) return quickTap(x, y);
   if (screen == SCREEN_HOME) return homeTap(x, y);
   bool full = fullScreenOn();
@@ -717,6 +744,7 @@ static void tap(int x, int y) {
   if (app == APP_NOTES && noteOpen >= 0) return noteOpenTap(x, y);
   if (app == APP_NOTES && y >= NOTE_TOP && y < NOTE_TOP + NOTE_ROWS * NOTE_ROW) {
     int item = noteRowItem[(y - NOTE_TOP) / NOTE_ROW];
+    if (item <= VOICE_ITEM) return voiceQueueTap();  // fork: a stored recording
     if (item < 0) return;
     if (x < 70 && notesItems()[item].task) notesToggle(item);  // the tick box
     else noteOpen = item, noteDeleteArmed = false, noteSubPage = 0;  // the words: read it all
@@ -974,7 +1002,7 @@ static void devCommands() {
       render(false);
       until = millis() + line.substring(6).toInt() * 1000UL;  // the seconds count from when the card is up
       int16_t *pcm = nullptr;
-      size_t samples = micRecord([] { return (int32_t)(millis() - until) < 0; }, &pcm);
+      size_t samples = voiceRecord([] { return (int32_t)(millis() - until) < 0; }, &pcm);
       listenHint = nullptr;
       String why;
       if (!samples) notesSay = micError(), Serial.printf("voice: %s\n", notesSay.c_str());
@@ -1026,7 +1054,7 @@ static void devCommands() {
       render(false);
       until = millis() + line.substring(13).toInt() * 1000UL;
       int16_t *pcm = nullptr;
-      size_t samples = micRecord([] { return (int32_t)(millis() - until) < 0; }, &pcm);
+      size_t samples = voiceRecord([] { return (int32_t)(millis() - until) < 0; }, &pcm);
       listenHint = nullptr;
       if (!samples) recipeSay = micError(), render(false);
       else recipeAsk(JOB_RECIPE_VOICE, pcm, samples, "");
@@ -1065,6 +1093,9 @@ static void devCommands() {
       subwayCommand(line.substring(6));
     } else if (line.startsWith("fetch ")) {  // fetch now for that app (1 Weather, 2 Calendar, 6 Claude, 13 Subway), as OK in it does
       fetchFor(constrain(line.substring(6).toInt(), 0, APP_COUNT - 1), true);
+    } else if (line == "timezone" || line == "timezone check") {  // fork: Settings > Display > Time zone
+      if (line.endsWith("check")) zoneCheckNow();
+      zoneReport();
     } else if (line == "wifi scan") {  // Settings -> WiFi -> Add network: the network task scans
       screen = SCREEN_APP, app = APP_SETTINGS;
       wifiScanStart();
@@ -1350,10 +1381,18 @@ void loop() {
   // countdown. OK or the Leave button ends it (action(), tap()).
   if (setupMode) bleProvTick();
 
+  tapCatchType();  // fork: keys tapped during the last refresh
   if (touchOk) {
     // A touch acts when the finger lifts: little movement is a tap, more is a swipe.
     static int downX, downY, lastX, lastY;
     static uint32_t lastSeen;
+    if (tapCatch.down && !wasTouching) {  // fork: a finger came down during the refresh and is still there
+      downX = tapCatch.downX, downY = tapCatch.downY, lastX = tapCatch.lastX, lastY = tapCatch.lastY;
+      touchDownAt = tapCatch.downAt, lastSeen = lastActivity = millis();
+      touchDowns++;
+      wasTouching = true;
+    }
+    tapCatch.down = false;
     GTPoint points[GT911::kMaxTouchPoints];
     int8_t count = touch.read_points(points);
     touchReads++;
@@ -1365,14 +1404,16 @@ void loop() {
         touchDownAt = millis();
         touchDowns++;
         Serial.printf("touch: down at %d, %d (sensor %u, %u)\n", lastX, lastY, points[0].x, points[0].y);
-      }
+        homeTouchDown(lastY);  // fork: home's scrolling
+      } else homeTouchMove(lastX, lastY, downX, downY);
       wasTouching = true;
       lastSeen = lastActivity = millis();
     } else if (wasTouching && (count == 0 || millis() - lastSeen > 150)) {  // 0: lifted; kNoUpdate: no new report yet
       wasTouching = false;
       int dx = lastX - downX, dy = lastY - downY;
       bool quick = keyboardShown || (screen == SCREEN_APP && (fullScreenApp(app) || app == APP_BOOKS));  // typing, a double tap, page turns: taps come fast
-      if (millis() - lastTap > (quick ? 60u : 300u)) {
+      if (homeTouchUp()) lastTap = millis();  // fork: home scrolled (flicks may come as fast as they like)
+      else if (millis() - lastTap > (quick ? 60u : 300u)) {
         lastTap = millis();
         if (abs(dx) > 70 || abs(dy) > 70) swipe(downX, downY, dx, dy);
         else {
@@ -1382,6 +1423,7 @@ void loop() {
       }
     }
   }
+  homeTick();  // fork: home scrolling: the next picture of it
   // A tap held back for a second one that didn't come (none down since, in time): it acts now.
   if (tapWait.on && millis() - tapWait.at > DTAP_MS && !(wasTouching && touchDownAt - tapWait.at <= DTAP_MS)) tapWaitFire();
 
@@ -1533,6 +1575,7 @@ void loop() {
       Serial.printf("screen: turning to %d quarter turns\n", wanted);
       setRotation(wanted);
       wasTouching = false;
+      homeMotion.stop();  // fork: its rows aren't the same height the other way up
       render(true);
     }
     turnSeen = wanted;

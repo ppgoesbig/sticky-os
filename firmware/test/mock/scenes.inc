@@ -166,7 +166,45 @@ static void todayShots() {
     tile(c, 315, 46, "Smart home"); smartHome(c, 315, 46 + 46, 54, 3);
     save(c, "today_icon.pbm"); }
 }
+// Notes with recordings still to transcribe on top (voicerow.h).
+static void voiceShots() {
+  struct { const char *when, *length, *state; bool sending; } R[] = {
+      {"Wed 24 Dec, 12:48 PM", "0:27", "Transcribing", true}, {"Sat 27 Dec, 9:05 AM", "0:12", "To transcribe", false}, {"No date", "0:04", "To transcribe", false}};
+  for (int tall = 0; tall < 2; tall++) {
+    int W = tall ? 480 : 800, H = tall ? 800 : 480;
+    GFXcanvas1 c(W, H); c.fillScreen(PAPER); bar(c, W, "Notes", true);
+    for (int r = 0; r < 3; r++) {
+      VoiceInfo info = {};
+      float levels[VOICE_BARS];
+      for (int i = 0; i < VOICE_BARS; i++) levels[i] = fabsf(sinf(i * (0.31f + r * 0.13f)) * cosf(i * 0.9f + r)) * (i % 11 < 8 ? 1 : 0.1f);
+      voiceScale(levels, info.bars);
+      int y = 102 + r * 46;
+      c.fillRoundRect(38, y + 7, 12, 20, 6, INK); c.fillRect(37, y + 35, 15, 3, INK);  // roughly micGlyph()
+      voiceRow(c, y, W - 34, info, {R[r].when, R[r].length, R[r].state, R[r].sending}, &FreeSans12pt7b, &FreeSans9pt7b, &FreeSansBold9pt7b);
+      c.drawFastHLine(76, y + 45, W - 106, INK);
+    }
+    textAt(c, 76, 102 + 3 * 46 + 31, &FreeSansBold12pt7b, "Take care of shelves");
+    save(c, tall ? "voice_port.pbm" : "voice_land.pbm");
+  }
+}
+// The voice banner over a page (voicerow.h).
+static void bannerShots() {
+  struct { const char *title, *hint; int dots; } B[] = {{"Listening...", "let go of OK to stop", 10}, {"Listening...", "let go of OK to stop", 5}, {"Listening...", "6 seconds left", 2}, {"Thinking...", "tap here to cancel", -1}};
+  for (int tall = 0; tall < 2; tall++) {
+    int W = tall ? 480 : 800;
+    GFXcanvas1 c(W, 230); c.fillScreen(PAPER);
+    for (int i = 0; i < 4; i++) {
+      GFXcanvas1 b(W, 44);
+      voiceBanner(b, W, B[i].title, B[i].hint, B[i].dots, 10, &FreeSansBold12pt7b, &FreeSans12pt7b, &FreeSans9pt7b);
+      b.fillRoundRect(20, 6, 12, 20, 6, PAPER); b.fillRect(19, 34, 15, 3, PAPER);  // roughly micGlyph()
+      for (int y = 0; y < 44; y++) for (int x = 0; x < W; x++) c.drawPixel(x, y + i * 58, b.getPixel(x, y));
+    }
+    save(c, tall ? "banner_port.pbm" : "banner_land.pbm");
+  }
+}
 int main() {
+  voiceShots();
+  bannerShots();
   eightballShots();
   todayShots();
   subwayShots();

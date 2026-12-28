@@ -17,6 +17,7 @@ static const CfgKey KEYS[] = {
   {"device.name",         "dev_name",    CFG_STR,    false, CHK_NAME,   0,    20,    "",                       "Name; empty: Sticky-<id>"},
   {"device.language",     "dev_lang",    CFG_STR,    false, CHK_LANG,   2,    5,     "en",                     "Language of the board's screens"},
   {"device.timezone",     "dev_tz",      CFG_STR,    false, CHK_TZ,     3,    63,    "UTC0",                   "Time zone (POSIX TZ)"},
+  {"device.timezone_auto","dev_tz_auto", CFG_BOOL,   false, CHK_TEXT,   0,    0,     "true",                   "Fork: set the time zone from where the board is"},
   {"weather.locate",      "wx_locate",   CFG_BOOL,   false, CHK_TEXT,   0,    0,     "true",                   "Find the town from the internet address"},
   {"weather.place",       "wx_place",    CFG_STR,    false, CHK_TEXT,   0,    40,    "",                       "Town shown with the weather"},
   {"weather.lat",         "wx_lat",      CFG_FLOAT,  false, CHK_TEXT,   -90,  90,    "",                       "Latitude"},

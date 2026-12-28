@@ -146,9 +146,13 @@
 #include "settings.h"
 #include "ota.h"
 #include "voicecmd.h"  // fork: spoken commands in AI Notes (fork_voicecmd.ino)
+#include "voicerow.h"  // fork: stored voice notes' rows in Notes (fork_voiceq.ino)
 #include "measure.h"   // fork: measurement notes' sizes, for their diagrams (a03_notes.ino)
 #include "src/sticky_drivers/epaper_panel.h"
 #include "src/sticky_drivers/gt911.h"
+#include "kbpredict.h"   // fork: which key a tap is for (a01_keyboard.ino)
+#include "tapcatch.h"    // fork: keys tapped during a refresh (fork_taps.ino)
+#include "homescroll.h"
 #include "src/brand/brand.h"
 
 #ifndef STICKY_COMMIT  // upload.sh passes the git commit
@@ -290,7 +294,7 @@ enum Screen { SCREEN_HOME, SCREEN_APP, SCREEN_QUICK, SCREEN_WELCOME };
 // Settings, like Android's: a main list and a page for each choice. WiFi
 // has three: the saved networks, a scan to add one, and one saved network.
 enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE, SP_CLEAN, SP_KEY_UP, SP_KEY_DOWN, SP_SLEEP_FACE, SP_AMBIENT, SP_OK_MODE, SP_BATTERY, SP_FILES,
-                   SP_DISPLAY, SP_POWER, SP_BUTTONS, SP_AI, SP_OK_HOLD };  // fork: from SP_BATTERY on
+                   SP_DISPLAY, SP_POWER, SP_BUTTONS, SP_AI, SP_OK_HOLD, SP_SCROLL, SP_TIMEZONE };  // fork: from SP_BATTERY on
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
 // ROW_BRAND: About's first page, a page of its own (drawAboutHome()).
@@ -304,6 +308,7 @@ struct ListRow {
 // The home screen's grid, worked out for the way the board is held.
 struct HomeLayout {
   int widgetH, cols, cellW, cellH, gridTop, rowsVisible;
+  int tile, tileY, icon, labelY, ring;  // in a cell: the tile's side and top, its icon, the name's baseline, the gap to the ring
 };
 // Fork: where the home widget's parts go (homeWidget()). Baselines, but weatherY: the middle of the sky.
 struct HomeWidget { int timeX, timeTop, dateX, dateY, colX, weatherY, eventY, height; };
@@ -328,6 +333,7 @@ struct Settings {
   uint32_t fullScreen = 0;  // apps shown full screen (a double tap in Photos or Quote), one bit each
   bool fullTried = false;   // full screen has been used once: Quote's hint stops showing
   int cleanChoice = 1;      // fork: index into CLEAN_BUDGET, how often a full refresh clears ghosts
+  int scrollChoice = 1;     // fork: index into homescroll::SENSITIVITY, how far home scrolls for a finger's movement
   int upApp = APP_TIMER;    // fork: the app UP held for a second opens (-1: none)
   int downApp = APP_NOTES;  // fork: the same for DOWN
   int sleepFace = 1;        // fork: the sleep screen, 0 as it was (upstream), 1 the clock
@@ -345,6 +351,7 @@ static const int KEY_NONE = 99;      // fork: the "Nothing" row on the shortcut 
 // Fork: the ghosting budget show() allows before a full refresh (upstream: 60).
 static const int CLEAN_BUDGET[] = {30, 60, 120};
 static const StrId CLEAN_LABELS[] = {S_CLEAN_OFTEN, S_CLEAN_NORMAL, S_CLEAN_RARELY};
+static const StrId SCROLL_LABELS[] = {S_SCROLL_GENTLE, S_SCROLL_NORMAL, S_SCROLL_FAST};
 static Settings settings;
 static Preferences prefs;
 static int rotation;        // 0..3, quarter turns of the picture
@@ -373,6 +380,7 @@ struct Keyboard {
   bool alt = false;       // Russian: the Latin letters instead of the Cyrillic ones (the globe key)
   int shift = 0;          // 0 off, 1 the next letter, 2 caps lock
   uint32_t shiftAt = 0;   // the last tap on shift, for a double tap
+  bool erased = false;    // fork: the last key was backspace: the next one is the nearest, with no guessing
   int maxLen = 120;
   bool listening = false;
   bool masked = false;    // a password: dots, no capitals by itself, no microphone
@@ -425,6 +433,7 @@ static void askVoice(bool byTouch);  // fork, Ask: listen (OK held, or the micro
 static void action();                          // fork (v1.16.1): declared here, as Arduino makes no prototype for a function declared anywhere
 static void keyDo(int what, const char *why);  // fork (v1.16.1): a button's set up done (a11_main.ino)
 static void voiceCmdRun(const VoiceCmd &cmd, const String &say);  // fork: a spoken command (fork_voicecmd.ino)
+static void voiceCmdLate(VoiceCmd cmd, const String &say, const String &heard);  // fork: one that waited for WiFi
 static void askArrived(const String &say, const String &heard, const String &answer);
 static HassBoard *hassBoard;         // fork, Smart home (homeapp.ino): the states, in PSRAM, under dataLock
 static String hassError;             // fork, Smart home: why the last read failed, "" when it worked; under dataLock
@@ -566,10 +575,19 @@ static void rotateCanvas() {
   for (size_t i = 0; i < n; i++) rotated[n - 1 - i] = reverseBits(src[i]);
 }
 
-// The Listening / Thinking card over the screen (drawn last, by show()).
+// The Listening / Thinking banner over the screen (drawn last, by show()).
 static const char *listenHint;  // set while the microphone records: the card's small line
 static int voiceCardDemo;       // serial "listen show|think|off": the card on its own, for screenshots
 static void drawVoiceCard();
+// Fork: the countdown on that banner while the microphone records (fork_voicerec.ino).
+static const int REC_DOTS = 10, REC_DOT_MS = NOTES_MAX_SECONDS * 1000 / REC_DOTS;
+static volatile int recDots = REC_DOTS;  // the dots left
+static volatile bool recTick;            // this refresh only moves the countdown
+// Fork: a note or a question said from another screen leaves that screen up.
+static bool voiceAway;           // one is on its way now
+static String voiceSaid;         // what came of the last note, in the banner...
+static uint32_t voiceSaidUntil;  // ...until then (millis(); 0: nothing to say)
+static size_t voiceRecord(bool (*keepGoing)(), int16_t **pcm);
 static bool sleepingNow;  // deepSleep(): the screen stays, with a moon (fullScreenOn(), drawBar())
 static bool fullScreenOn();
 static void moonIcon(int x, int y, uint16_t ink, uint16_t paper);
@@ -582,14 +600,28 @@ static void moonIcon(int x, int y, uint16_t ink, uint16_t paper);
 // about once an hour on a board left on USB updating its clock, instead of
 // every 12 minutes.
 static void powerShown(bool full);  // fork (v1.16): fork_power.ino
+// Fork: keys tapped while the keyboard is redrawn are caught, and typed after (fork_taps.ino).
+static uint32_t pictures;       // render()s so far
+static bool typingOn;           // the picture before this one had the keyboard too
+static bool catchTaps;          // the keyboard has just been drawn over itself: catch taps during this refresh
+static tapcatch::Catcher tapCatch;
+static bool tapCatchStart();
+static void tapCatchStop();
+static bool showMoving;       // fork: home is scrolling: a picture on the way, not where it stops
+static uint32_t showMs = 400; // fork: how long the last quick refresh took (home's scrolling aims ahead by it)
 
 static void show(bool full) {
   if (!panel) return;
-  bool idle = (int32_t)(millis() - lastActivity) > 60000 || showTick;  // fork: a timer tick changes a few digits
+  bool idle = (int32_t)(millis() - lastActivity) > 60000 || showTick || recTick;  // fork: a timer tick changes a few digits, the countdown a dot
   showTick = false;
-  if (greyShown || partials + (idle ? 1 : 5) > CLEAN_BUDGET[settings.cleanChoice]) full = true;  // partial refreshes leave ghosts that add up
+  // Fork: a picture on the way costs less (the next one drives most of it again), and never
+  // flashes: a full refresh that falls due waits for the one where the scroll stops. Nor does the countdown.
+  int cost = idle ? 1 : showMoving ? 2 : 5;
+  bool due = !showMoving && !recTick && partials + cost > CLEAN_BUDGET[settings.cleanChoice];  // partial refreshes leave ghosts that add up
+  showMoving = false;
+  if (greyShown || due) full = true;
   greyShown = false;
-  partials = full ? 0 : partials + (idle ? 1 : 5);
+  partials = full ? 0 : partials + cost;
   (full ? fullRefreshes : partialRefreshes)++;
   drawVoiceCard();
   if (sleepingNow && fullScreenOn()) {  // no status bar: the moon in a small badge, top right
@@ -597,6 +629,8 @@ static void show(bool full) {
     canvas->drawRoundRect(W - 52, 8, 44, 36, 10, INK);
     moonIcon(W - 40, 17, INK, PAPER);
   }
+  bool catching = catchTaps && !listenHint && tapCatchStart();  // fork: not while the microphone listens: a tap stops that
+  catchTaps = false;
   uint32_t t = millis();
   rotateCanvas();
   esp_err_t err;
@@ -610,8 +644,10 @@ static void show(bool full) {
                                           SEEED_EPAPER_REFRESH_PARTIAL);
     if (err == ESP_OK) err = seeed_epaper_panel_commit(panel, &FULL, SEEED_EPAPER_REFRESH_PARTIAL);
   }
+  if (!full && err == ESP_OK) showMs = millis() - t;
   Serial.printf("screen: %s refresh in %lu ms: %s\n", full ? "full" : "partial",
                 (unsigned long)(millis() - t), esp_err_to_name(err));
+  if (catching) tapCatchStop();
   powerShown(full);
 }
 
@@ -894,6 +930,7 @@ static void settingsLoad() {
     settings.sleepChoice = FROM_UPSTREAM[constrain(prefs.getInt("sleep", 0), 0, 2)];
   }
   settings.cleanChoice = constrain(prefs.getInt("clean", 1), 0, 2);
+  settings.scrollChoice = constrain(prefs.getInt("scroll", 1), 0, homescroll::SENSITIVITIES - 1);
   settings.upApp = prefs.getInt("kup", APP_TIMER);
   settings.downApp = prefs.getInt("kdown", APP_NOTES);
   settings.sleepFace = constrain(prefs.getInt("sface", 1), 0, 1);
@@ -942,6 +979,7 @@ static void settingsSave() {
   prefs.putBool("fahrenheit", settings.fahrenheit);
   prefs.putInt("sleep2", settings.sleepChoice);
   prefs.putInt("clean", settings.cleanChoice);
+  prefs.putInt("scroll", settings.scrollChoice);
   prefs.putInt("kup", settings.upApp);
   prefs.putInt("kdown", settings.downApp);
   prefs.putInt("sface", settings.sleepFace);

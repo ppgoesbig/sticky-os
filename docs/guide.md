@@ -89,6 +89,7 @@ then 1, 2, 4 and every 5 minutes.
 | `wifi.networks` | Up to 8 networks, tried in order. Secret: only the names are ever listed | none |
 | `device.name` | A name for the board (Bluetooth shows it starting with "Sticky") | `Sticky-<id>` |
 | `device.timezone` | A POSIX TZ string; the app picks it from a city. Not set: the clock follows the weather's place (the UTC offset open-meteo gives for it, so summer time changes within the hour), and UTC until the first forecast | the weather's |
+| `device.timezone_auto` | Set the time zone from where the board is, so the clock is right after a trip. On WiFi, once a day (once an hour on a phone's hotspot, and at once on another network), the board sends the WiFi networks it sees to beaconDB and the place that gives to Open-Meteo, which knows the zone; without an answer it asks ip-api.com where its internet address is. An address of a phone network or a VPN can be in another region, so that alone never changes the clock: Settings → Display → Time zone offers it for a tap. Also a switch there, over a list to pick a zone from by hand (which turns this off) | on |
 | `weather.locate` | Find the town from the board's internet address (ip-api.com, once per start) | on |
 | `weather.place`, `weather.lat`, `weather.lon` | The town shown, and where the forecast is for (used until the lookup answers, or always when it's off) | none |
 | `openai.api_key` | Secret. Voice notes, dictation and sorting notes with AI. Without it, typed notes are sorted by how they start | none |
@@ -207,15 +208,18 @@ simplified Android phone's:
   time on its own, the rest beside it). There's no status bar over home, only
   the battery and Wi-Fi in the top right corner. Tap the time for Timer, the
   weather for Weather, the event for Calendar.
-- **An icon for every app** below it, in a grid (four across in landscape,
+- **An icon for every app** below it, in a grid (five across in landscape,
   three in portrait). Some icons are live: the clock's hands show the time,
   the calendar shows today's date, the weather icon shows the sky now, and the
   Claude gauge points at this week's usage. A black badge shows open tasks on
   Notes and minutes left on Timer. Quote is a speech bubble, Recipes a
   chef's hat, Games a folder showing four of its games small. Tapped, Games
   opens its own grid of games (see Games below).
-- **More apps than fit** (two rows show, landscape or portrait): swipe up for the next
-  rows, down to go back. A scroll bar on the right and an arrow at the bottom
+- **More apps than fit** (three rows show, landscape or portrait): drag up and the
+  apps follow your finger; flick and they carry on, slow down and stop on a whole
+  row. The faster the flick, the further they go; a touch stops them. (The e-paper
+  shows this as a few steps, not a film.) Settings > Display > Home scrolling sets
+  how far they move: Gentle, Normal or Fast. A scroll bar on the right and an arrow at the bottom
   show there is more.
 - **Buttons:** UP / DOWN move a ring from icon to icon (scrolling as needed),
   OK opens the ringed app.
@@ -246,7 +250,7 @@ timer adds an hourglass and its minutes left when there is room.
 | Weather | Now, and five days. Tap a day (or now, for today) for its hours, under the day's *High* and *Low* (beside the day in landscape, on a line of their own in portrait): in landscape a chart, the temperature as a line with its value every three hours, the chance of rain as bars under it (filled when rain is expected), the sky, the hour and the wind beneath; in portrait a row for each hour (sky, temperature, chance and amount of rain, wind), a page at a time. Swipe sideways (or the arrows) for the next or previous day; Back, OK, or a swipe down returns | api.open-meteo.com for the town found from the internet address, or the one in the settings (the coordinates are sent with each request). A day's hours are fetched when you open them and kept until the board restarts (fetched again after 3 hours) |
 | Calendar | Read only, made to be read from across the room. A black card on top: the event on now (until when, time left, what's next today), or what's next ("Free until 14:00", "in 25 min"; "Nothing else today" and tomorrow's first event in the evening). Under it the week, Monday first, today in a black circle and a dot under days with events still to come. Then the agenda: a heading for each day with that day's forecast high / low (five days), a row for each event (start time and title; a bar marks one that's on now), and "Nothing else today" at the end of today. Events are added on the phone | Your calendars' secret iCal links (`calendar.ics`, up to three: Google, iCloud, Outlook...; see [Calendar links](#calendar-links)), and measurement `calendar` in your InfluxDB bucket if you set one up (see `influx.h` for what writes it); the forecast from Weather |
 | Notes | Tasks and shopping with tick boxes, notes, measurements (a ruler, or a small box or cylinder when the sizes are clear) and feature requests (a bulb), sorted by kind: open tasks, shopping still to buy, notes, measurements, feature requests, then the ticked ones. Chips over the list show one kind (*All*, *To do*, *Shopping*, ...; the filter goes when you leave Notes). A note can hold subnotes, one level deep: its row shows how many. The round *Select* button (a small ticked list, left of the keyboard) picks several at once: tap items to tick them, *All* / *None* (the items shown), then *Delete N* (tap twice; a note's subnotes go with it), *Group* (name a new note, and the picked items go under it) or *Done*; leaving Notes ends it | Kept in the board's flash; changed by voice or by typing on the on-screen keyboard. *Settings > Files over WiFi* downloads a *Notes backup* and, under *Add to Notes*, takes one back, or a list (a file or pasted): it adds what Notes doesn't have yet and never deletes |
-| Timer | A countdown in large digits: 1, 3, 5, 10, 25 minutes or an hour; +1 and +5 minutes and Stop while it runs | The board. It rings even with button sounds off, and opens itself when the time is up. The board doesn't sleep while it runs |
+| Timer | It opens on a keypad at 0:00: type a length as hours and minutes (*4* *5* is 45 minutes, *1* *3* *0* an hour and a half), then *Start*. Under the digits are shortcuts for 5 and 10 minutes and *Focus* (25 minutes of work and a 5 minute break, four times, the last break 15 minutes). Then a countdown in large digits, with +1 and +5 minutes and Stop | The board. It rings even with button sounds off, and opens itself when the time is up. The board doesn't sleep while it runs |
 | Photos | Two albums, one after the other: the board's own photos, then the microSD card's JPEGs, in four greys, a new one every 10 minutes. The status bar says which album and where in it ("Board photos 2 / 5"). With none, it says how to add some. Double-tap the photo for full screen: the photo edge to edge, no status bar; double-tap again to bring it back | Photos sent from the setup app, kept in the board's flash (up to 100); the card's `photos` folder (baseline JPEG; progressive ones are refused) |
 | Quote | Quote of the Day in large serif italic, the author under it; a long quote wraps and gets smaller type. It changes at local midnight. *New quote* (or OK) shows another. Double-tap the quote for full screen: only the words, larger (up to 40 pt, still smaller for a long one), and the author, with ZenQuotes' credit in small type at the foot when it's theirs; double-tap again to bring back the heading and the button | Today's quote from ZenQuotes (`zenquotes.io/api/today`, free, no key), fetched once a day and kept in the board's flash (`/quote.txt`), so it shows offline too; *New quote* asks `/api/random`. Its quotes show ZenQuotes' attribution, as its free API asks. Without WiFi, with `quotes.online` off, or when ZenQuotes asks for a pause (it allows 5 requests in 30 s; the board waits 7 s between them), a quote comes from the board's own list of 54 public-domain quotes, and a quiet line under it says so |
 | Recipes | Say what you'd like to cook ("a quick vegetarian pasta for two") or type it, and the AI writes a recipe: the title, the time and how many it serves, the ingredients with tick boxes (tap one while you cook; the ticks last until another recipe is opened), the numbered steps, tips. A page at a time: large type (18 pt) with the board sideways, 12 pt held upright. Saved recipes are a list, newest first; *Delete* (tap twice) | Speech to text as for Notes (OpenAI or your relay), then the model in `notes.ai_model` answers as strict JSON (OpenAI structured outputs). The board reads it defensively (code fences and words around it, trailing commas, numbers as text, ingredients as plain strings, all capped, and anything the fonts lack folded to a look-alike) and keeps up to 30 in its flash (`/recipes/`; the 31st replaces the oldest). Failures say why: *AI key rejected: it's expired or wrong*, *The AI's recipe came back garbled. Try again.* |
@@ -286,27 +290,42 @@ Controls inside an app:
   up). Settings can fix it to one. The motion sensor's axes are set in
   `settings.h`.
 - **In Notes, tap the microphone, speak, and tap it again** (or hold OK and
-  speak, then let go): a voice note. While it records, a large card in the
-  middle of the screen shows a microphone, *Listening...* and *Speak now ·
-  tap to stop* (or *let go of OK to stop*); then the *Thinking...* card
-  while the AI works. The same cards show for every recording: Recipes'
+  speak, then let go): a voice note. While it records, a black banner in
+  the status bar's place shows a microphone, *Listening...* and *tap to
+  stop* (or *let go of OK to stop*); then *Thinking...* while the AI works.
+  The page under it stays readable: a note or a question said with OK held
+  from another screen leaves that screen up, with what came of a note in the
+  banner for a few seconds (tap it for Notes), and Ask opens once its answer
+  is there. A tap on *Thinking...* cancels. The same banner shows for every recording: Recipes'
   *Say a dish* and the keyboard's microphone (in Notes, Recipes and the
-  games; its Thinking card says *Turning speech into text*). The recording goes to OpenAI (or your
+  games; its Thinking banner says *Turning speech into text*). The recording goes to OpenAI (or your
   relay, `openai.relay_host`) for speech to text, then the words go to the
-  model in `notes.ai_model` with the current list. It can add tasks and notes, tick, untick and
+  model in `notes.ai_model` with the current list and when you said it (so
+  "tomorrow" becomes a date). Each item gets a short title, and *Your words*
+  under it when it's open (not one with subnotes or a measurement's diagram). It can add tasks and notes, tick, untick and
   remove items, and answer questions about the list. If the AI can't be
   reached, what was said is kept as a note. What the answer added gets a
   black *NEW* pill at the end of its row (and beside *Task* / *Note* when the
   item is open); a task it ticked or opened again gets an outlined *DONE* or
   *OPEN* pill. The pills go when you leave Notes or after two minutes, and
   the next answer replaces them (they are never saved).
+- **While it records,** ten dots on the banner run out over the 30 seconds a
+  recording can last; near the end it says how many are left.
+- **The keyboard's microphone** (dictation): with OpenRouter, a small, quick
+  model then takes out the "um"s and fixes the punctuation. When it doesn't
+  answer in 5 seconds, or changes what was said, the words stay as heard.
+- **A voice note said with no WiFi, or whose speech to text fails,** is kept on the board (12 at most) and
+  listed over the notes until it can be transcribed: its waveform, when it
+  was said, its length, and *To transcribe*. They go out by themselves,
+  oldest first, once the board is online; tapping one tries right away. What
+  comes out of one is dated when it was said, and never runs a spoken command.
 - **Weather:** tap a day for its hours (see the table). In portrait, swipe
   up / down for later and earlier hours.
 - **Quote:** *New quote*, OK or a swipe up for another (in full screen, OK or
   a swipe up); opening the app shows the day's quote again.
 - **Recipes:** *Say a dish* (tap, speak, tap again; or hold OK in the list,
   speak, let go) or *Type it* (the keyboard, its microphone dictates). While
-  the AI writes, the *Thinking...* card says *Writing a recipe · tap to
+  the AI writes, the *Thinking...* banner says *Writing a recipe · tap to
   cancel*: a tap anywhere on the list (or OK) cancels. A recipe opens when it's ready and is saved. In a recipe:
   tap an ingredient to tick it, swipe up / down (or OK) for the pages, Back
   (or a swipe down on the first page) for the list. A recipe left open stays
@@ -333,7 +352,10 @@ Controls inside an app:
   speak, tap anywhere to stop; if speech to text isn't set up or fails, the
   line above the keys says why. Cancel leaves without saving. The screen
   redraws once you pause (about a third of a second), so quick typing isn't
-  lost while the panel refreshes.
+  lost while the panel refreshes, and keys tapped during a refresh
+  are typed right after it. In English, a tap near the edge of a key goes to
+  the letter more likely to come next; the middle of a key always types that
+  key, and passwords are never guessed at.
 - **Type a note:** in Notes, tap the keyboard button left of the
   microphone. What you type goes to the AI exactly as a voice note's words do
   (without the AI it is sorted into a task, shopping or a note by how it starts).
@@ -493,7 +515,7 @@ it) and how far you are in the book.
   page, or press OK, to close the menu.
 - **Text:** seven text sizes (the smallest about 6 pt in print, the
   largest 12.5 pt), line spacing (tight, normal, loose), margins (narrow,
-  normal, wide) and *Even right edge* (justified lines) on or off. The page
+  normal, wide) and *Justify text* (an even right edge) on or off. The page
   changes as you choose and keeps your place; the choices are kept for
   every book.
 - **Bookmarks:** tap the top right corner of a page to add one (a ribbon

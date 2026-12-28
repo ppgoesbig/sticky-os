@@ -3,7 +3,10 @@ firmware/sticky-os/build/
 firmware/test/ebook/build/
 firmware/test/subway/build/
 firmware/test/voicecmd/build/
+firmware/test/voicewave/build/
 firmware/test/today/build/
+firmware/test/homescroll/build/
+firmware/test/tzone/build/
 firmware/test/measure/build/
 site/dist/
 node_modules/
@@ -18,3 +21,5 @@ firmware/sticky-os/private_seed.h
 __pycache__/
 firmware/test/mock/build/
 firmware/test/notesimport/build/
+firmware/test/kbpredict/build/
+firmware/test/tapcatch/build/

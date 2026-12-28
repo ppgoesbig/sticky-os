@@ -30,6 +30,7 @@ static bool sleepFaceOn();               // fork_sleep.ino
 static void sleepFaceRender(bool full);
 
 static void render(bool full) {
+  typingOn = keyboardShown, catchTaps = false, pictures++;  // fork
   keyboardShown = redrawDue = false;  // drawing the keyboard sets the first again
   canvas->fillScreen(PAPER);
   canvas->setTextColor(INK);

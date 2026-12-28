@@ -21,41 +21,19 @@ static int recipeRowHitTop, recipeRowsShown;  // the saved list's rows on screen
 
 static bool recipeThinking() { return recipeJob && notesPending(); }
 
-// ---- the Listening / Thinking card
+// ---- the Listening / Thinking banner
 
-// A big microphone, about 70 x 100 around cx, cy: the app icons' 3 px strokes.
-static void bigMicGlyph(int cx, int cy) {
-  canvas->fillRoundRect(cx - 18, cy - 48, 36, 62, 18, INK);  // the capsule
-  for (int k = 0; k < 4; k++) {
-    canvas->drawCircleHelper(cx, cy - 4, 32 - k, 4 | 8, INK);  // the cradle, lower half
-    canvas->drawFastVLine(cx - 32 + k, cy - 18, 15, INK);
-    canvas->drawFastVLine(cx + 32 - k, cy - 18, 15, INK);
-  }
-  canvas->fillRect(cx - 2, cy + 28, 5, 14, INK);  // the stand
-  canvas->fillRoundRect(cx - 22, cy + 40, 45, 5, 2, INK);
-}
-
-// A speech bubble with three dots: thinking.
-static void thinkGlyph(int cx, int cy) {
-  for (int k = 0; k < 4; k++) canvas->drawRoundRect(cx - 56 + k, cy - 38 + k, 112 - 2 * k, 70 - 2 * k, 22 - k, INK);
-  for (int k = 0; k < 4; k++) {  // the tail, bottom left
-    canvas->drawLine(cx - 30 + k, cy + 30, cx - 40 + k, cy + 46, INK);
-    canvas->drawLine(cx - 40 + k, cy + 46, cx - 12 + k, cy + 30, INK);
-  }
-  canvas->drawFastHLine(cx - 28, cy + 29, 16, PAPER);  // open the bubble into the tail
-  canvas->drawFastHLine(cx - 28, cy + 30, 16, PAPER);
-  canvas->drawFastHLine(cx - 28, cy + 31, 16, PAPER);
-  for (int i = -1; i <= 1; i++) canvas->fillCircle(cx + i * 30, cy - 3, 9, INK);
-}
-
-// What the card shows now: 0 nothing, 1 Listening, 2 Thinking; `hint` its small line ("a|b": a dot between).
+// What the banner shows now: 0 nothing, 1 Listening, 2 Thinking, 3 what came of it (voiceSay()); `hint` its small line ("a|b": a dot between).
 static int voiceCardState(const char *&hint) {
   if (voiceCardDemo) {
     hint = T(voiceCardDemo == 1 ? S_LISTEN_HINT : S_TAP_TO_CANCEL);
     return voiceCardDemo;
   }
   if (listenHint) return hint = listenHint, 1;
-  if (screen != SCREEN_APP || setupMode || updScreen || !notesPending()) return 0;
+  if (setupMode || updScreen || sleepingNow) return 0;
+  if (voiceAway && notesPending()) return hint = T(S_VOICE_CANCEL), 2;  // fork: said from another screen, which stays
+  if (voiceSaidUntil) return 3;
+  if (screen != SCREEN_APP || !notesPending()) return 0;
   bool typing = (app == APP_NOTES && notesTyping) || (app == APP_HABITS && habitsTyping) || (app == APP_RECIPES && recipeMode == RM_TYPING) || app == APP_GAMES ||
                 (app == APP_ASK && askTyping);
   if (notesKind() == JOB_DICTATE) return typing ? (hint = T(S_TURNING_SPEECH), 2) : 0;
@@ -65,33 +43,32 @@ static int voiceCardState(const char *&hint) {
   return 0;
 }
 
+// Fork: a banner in the status bar's place (upstream: a large card in the
+// middle), so what's on the page can be read while you speak.
 static void drawVoiceCard() {
   const char *hint = "";
   int state = voiceCardState(hint);
   if (!state) return;
-  int cw = min(W - 60, 460), ch = 290;
-  int cx = W / 2, x = cx - cw / 2, y = BODY_Y + (H - BODY_Y - ch) / 2;
-  canvas->fillRoundRect(x + 8, y + 8, cw, ch, 28, INK);  // a shadow: the card sits on top
-  canvas->fillRoundRect(x, y, cw, ch, 28, PAPER);
-  for (int k = 0; k < 3; k++) canvas->drawRoundRect(x + k, y + k, cw - 2 * k, ch - 2 * k, 28 - k, INK);
-  if (state == 1) bigMicGlyph(cx, y + 92);
-  else thinkGlyph(cx, y + 86);
-  canvas->setTextColor(INK);
-  textCentre(cx, y + 200, &FreeSansBold24pt7b, fitted(&FreeSansBold24pt7b, T(state == 1 ? S_LISTENING : S_THINKING), cw - 30).c_str());
-  // The small line; "a|b" is drawn "a  .  b" with a round dot (the fonts are 7-bit: no middle dot).
-  String h = hint;
-  int bar = h.indexOf('|');
-  int by = y + 248;
-  if (bar < 0) {
-    textCentre(cx, by, &FreeSans12pt7b, h.c_str());
-  } else {
-    String a = h.substring(0, bar), b = h.substring(bar + 1);
-    int wa = textW(&FreeSans12pt7b, a.c_str()), wb = textW(&FreeSans12pt7b, b.c_str()), gap = 26;
-    int left = cx - (wa + gap + wb) / 2;
-    text(left, by, &FreeSans12pt7b, a.c_str());
-    canvas->fillCircle(left + wa + gap / 2, by - 7, 3, INK);
-    text(left + wa + gap, by, &FreeSans12pt7b, b.c_str());
+  fdraw::measure = textW;
+  if (state == 3) {  // what came of a note said from another screen: two small lines
+    canvas->fillRect(0, 0, W, fdraw::VOICE_BANNER_H, INK);
+    canvas->setTextColor(PAPER);
+    std::vector<String> lines = wrapped(&FreeSans9pt7b, voiceSaid, W - 32);
+    for (int i = 0; i < (int)lines.size() && i < 2; i++) {
+      String line = i == 1 && lines.size() > 2 ? fitted(&FreeSans9pt7b, lines[1] + " " + lines[2], W - 32) : lines[i];
+      text(16, lines.size() > 1 ? 18 + 19 * i : 27, &FreeSans9pt7b, line.c_str());
+    }
+    canvas->setTextColor(INK);
+    return;
   }
+  // "Speak now|tap to stop": there's room for the second part only.
+  String h = hint;
+  h = h.substring(h.indexOf('|') + 1);
+  if (state == 1 && recDots <= 2) h = TP(S_REC_LEFT, (long)max(1, recDots * REC_DOT_MS / 1000));  // nearly out of time
+  fdraw::voiceBanner(*canvas, W, T(state == 1 ? S_LISTENING : S_THINKING), h.c_str(), state == 1 ? (int)recDots : -1, REC_DOTS,
+                     &FreeSansBold12pt7b, &FreeSans12pt7b, &FreeSans9pt7b);
+  micGlyph(26, 21, PAPER);
+  canvas->setTextColor(INK);
 }
 
 // Little pictures for the recipe pages, about s across.
@@ -430,7 +407,7 @@ static void recipeVoice(bool byTouch) {
   render(false);
   int16_t *pcm = nullptr;
   micTapPhase = 0;
-  size_t samples = byTouch ? micRecord(keepListeningTouch, &pcm) : micRecord([] { return digitalRead(PIN_BTN_OK) == LOW; }, &pcm);
+  size_t samples = byTouch ? voiceRecord(keepListeningTouch, &pcm) : voiceRecord([] { return digitalRead(PIN_BTN_OK) == LOW; }, &pcm);
   recipeListening = false;
   listenHint = nullptr;
   if (byTouch) waitForLift();

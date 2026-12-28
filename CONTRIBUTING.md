@@ -60,6 +60,7 @@ without touching the board:
 | `bus`, `bus next` | the Bus app's stops: `bus: <n> stops, showing <i>; <n> NextBuses requests today`, then each stop's code, source, name, departures and age, its last error, and a line a departure (`bus:   214 20:22 live Highgate Village`); `next` switches to the other stop, as a tap does; `up` and `down` turn the later pages, as a swipe does. `demo on` shows a made-up stop |
 | `today` | the Today app: linked or not, when the day was last read and why it failed, and what's on: `today: 2026-12-27, 12 blocks, state 3, block 2, next 3, 1860 s left, running` (state 0 no plan for today, 1 empty, 2 complete, 3 a block on). `demo on` shows a made-up day |
 | `cal` | the Calendar's sources: InfluxDB and each link (its label and host, never the address), how many events, the last read (status, bytes, time, ETag) and why it failed |
+| `timezone`, `timezone check` | the time zone in use, whether it follows the board, a zone offered and when it was last looked up; `check`: Settings → Display → Time zone → Check now |
 | `wifi scan` | Settings → WiFi → Add network (the network task scans) |
 | `hours <n>` | Weather: the hours of day n of the forecast (0 the first) |
 | `quote new` | the Quote app's *New quote* |
@@ -108,7 +109,10 @@ What each section needs:
 |---|---|---|
 | Translations | every translation: ids, placeholders, plurals, letters the fonts can draw | `firmware/test/i18n/run.sh` |
 | Calendar | the iCalendar parser and repeating events | `firmware/test/ics/run.sh` |
+| Keyboard | which key a tap is for (the likely letters reach further), typing the guide with a finger that lands a little off; the taps kept while the screen refreshes | `firmware/test/kbpredict/run.sh`, `firmware/test/tapcatch/run.sh` |
 | Today | the day as Today Timer's server sends it, and what's on now, against Today Timer's own answers (`days.txt`) | `firmware/test/today/run.sh` |
+| Home scrolling | dragging, flicks, slowing down onto a whole row, the sensitivities | `firmware/test/homescroll/run.sh` |
+| Time zone | the zones Settings offers, and what a lookup of where the board is changes | `firmware/test/tzone/run.sh` |
 | Books | the readers (EPUB, MOBI, AZW3, PDF), pages, library, fonts | `firmware/test/ebook/run.sh`, `firmware/test/ebook/fonts.sh` |
 | Games | the rules of Solitaire, Mines, Four in a Row and Chess (CrossPlay's own tests), and Sticky OS's code around them: Solitaire's taps, Mines' sizes, the board's play at each level; the daily Sudoku: a year of puzzles at each level (one solution, clues in range, the level's techniques), fixed dates' puzzles, timing; the daily Nonogram: the line solver against brute force, a year of puzzles at each size (one solution, found line by line), fixed dates' puzzles, the hint | `firmware/test/games/run.sh` |
 | Tutor | every exercise and lesson, in every language | `firmware/test/tutor7/run.sh` |

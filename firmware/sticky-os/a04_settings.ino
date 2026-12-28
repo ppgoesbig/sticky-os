@@ -515,6 +515,8 @@ static int settingsParent(int page) {
     case SP_LANGUAGE:
     case SP_ROTATION:
     case SP_TEMPERATURE:
+    case SP_SCROLL:
+    case SP_TIMEZONE:
     case SP_CLEAN: return SP_DISPLAY;
     case SP_SLEEP:
     case SP_SLEEP_FACE:
@@ -555,6 +557,12 @@ static void listScroll(int by, bool wrap = false) {
 static void startSetupMode();
 static void wifiStartJoin(const String &ssid, const String &pass, bool saved);
 static void batteryRows(std::vector<ListRow> &rows);  // fork, fork_battery.ino
+static void zoneRows(std::vector<ListRow> &rows);  // fork, fork_timezone.ino: this and the next five
+static String zoneName();
+static void zonePick(int i);
+static void zoneTake();
+static void zoneCheckNow();
+static void zoneAutoToggle();
 
 static std::vector<ListRow> settingsRows() {
   std::vector<ListRow> rows;
@@ -579,6 +587,9 @@ static std::vector<ListRow> settingsRows() {
       add(ROW_RADIO, 0, -1, T(S_CELSIUS), "", !settings.fahrenheit);
       add(ROW_RADIO, 1, -1, T(S_FAHRENHEIT), "", settings.fahrenheit);
       return rows;
+    case SP_TIMEZONE:  // fork
+      zoneRows(rows);
+      return rows;
     case SP_SLEEP:
       add(ROW_BACK, -1, -1, T(S_SET_SLEEP), "");
       for (int i = 0; i < SLEEP_CHOICES; i++) {
@@ -590,6 +601,11 @@ static std::vector<ListRow> settingsRows() {
     case SP_CLEAN:
       add(ROW_BACK, -1, -1, T(S_SET_CLEAN), "");
       for (int i = 0; i < 3; i++) add(ROW_RADIO, i, -1, T(CLEAN_LABELS[i]), i == 0 ? T(S_CLEAN_OFTEN_HINT) : i == 2 ? T(S_CLEAN_RARELY_HINT) : "", settings.cleanChoice == i);
+      return rows;
+    case SP_SCROLL:  // fork: home's sensitivity
+      add(ROW_BACK, -1, -1, T(S_SET_SCROLL), "");
+      for (int i = 0; i < homescroll::SENSITIVITIES; i++)
+        add(ROW_RADIO, i, -1, T(SCROLL_LABELS[i]), i == 0 ? T(S_SCROLL_GENTLE_HINT) : i == 1 ? T(S_SCROLL_NORMAL_HINT) : T(S_SCROLL_FAST_HINT), settings.scrollChoice == i);
       return rows;
     case SP_SLEEP_FACE:
       add(ROW_BACK, -1, -1, T(S_SET_SLEEP_FACE), "");
@@ -714,8 +730,10 @@ static std::vector<ListRow> settingsRows() {
       else utf8Copy(v, T(TURN_LABELS[settings.turn]), sizeof v);
       add(ROW_LINK, SP_ROTATION, SI_ROTATION, T(S_SET_ROTATION), v);
       add(ROW_LINK, SP_TEMPERATURE, SI_TEMPERATURE, T(S_SET_TEMPERATURE), T(settings.fahrenheit ? S_FAHRENHEIT : S_CELSIUS));
+      add(ROW_LINK, SP_TIMEZONE, SI_CLOCK12, T(S_SET_TIMEZONE), zoneName());
       add(ROW_HEADER, -1, -1, "", "");
       add(ROW_LINK, SP_CLEAN, SI_CLEAN, T(S_SET_CLEAN), T(CLEAN_LABELS[settings.cleanChoice]));
+      add(ROW_LINK, SP_SCROLL, SI_KEY_DOWN, T(S_SET_SCROLL), T(SCROLL_LABELS[settings.scrollChoice]));
       add(ROW_SWITCH, 106, SI_CLOCK12, T(S_SET_CLOCK12), T(settings.clock12 ? S_CLOCK12_ON : S_CLOCK12_OFF), settings.clock12);
       add(ROW_SWITCH, 107, SI_BATTERY, T(S_SET_BATTERY_PCT), T(settings.batteryPct ? S_SHOWN : S_HIDDEN), settings.batteryPct);
       return rows;
@@ -944,10 +962,12 @@ static void settingsTap(int x, int y) {
         render(true);
         return;
       }
-      if (settingsPage == SP_ROTATION) settings.turn = r.id;
+      if (settingsPage == SP_TIMEZONE) zonePick(r.id);  // fork
+      else if (settingsPage == SP_ROTATION) settings.turn = r.id;
       else if (settingsPage == SP_TEMPERATURE) settings.fahrenheit = r.id == 1;
       else if (settingsPage == SP_SLEEP) settings.sleepChoice = r.id;
       else if (settingsPage == SP_CLEAN) settings.cleanChoice = r.id;
+      else if (settingsPage == SP_SCROLL) settings.scrollChoice = r.id;
       else if (settingsPage == SP_SLEEP_FACE) settings.sleepFace = r.id;
       else if (settingsPage == SP_AMBIENT) settings.ambientChoice = r.id;
       else if (settingsPage == SP_KEY_UP) settings.upApp = r.id == KEY_NONE ? -1 : r.id;
@@ -987,6 +1007,9 @@ static void settingsTap(int x, int y) {
         pj::Val val;
         bool ok = pj::parse(text, strlen(text), val) && cfg::setInPlace("update.auto", val, err);
         Serial.printf("settings: update.auto %s%s%s\n", text, ok ? "" : ": ", err.c_str());
+        break;
+      } else if (r.id == 110) {  // fork: the time zone by itself
+        zoneAutoToggle();
         break;
       } else if (r.id == 108) {  // fork: Ask's web search
         askWebToggle();
@@ -1066,6 +1089,12 @@ static void settingsTap(int x, int y) {
           updInstallAsk = true;  // the network task installs; the loop shows the progress
           Serial.println("update: install asked from Settings");
           return;
+        case 700:  // fork: the time zone, Check now
+          zoneCheckNow();
+          return render(false);
+        case 701:  // fork: the one a lookup offers
+          zoneTake();
+          return render(false);
         case 601:
           updNote = "";
           updCheckAsk = true;

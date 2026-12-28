@@ -12,6 +12,7 @@ struct ImportedNote {
   uint32_t added = 0;  // unix seconds; 0: the text didn't say
   int parent = -1;     // the index (in what this returns) of the note it goes under; -1: the list itself
   std::string text;
+  std::string said;    // a backup's: the person's own words, after a tab
 };
 
 // Reads either kind of text, line by line:
