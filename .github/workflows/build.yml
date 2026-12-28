@@ -31,6 +31,8 @@ jobs:
         run: firmware/test/tapcatch/run.sh
       - name: Home scrolling (drags, flicks, slowing down)
         run: firmware/test/homescroll/run.sh
+      - name: Time zone (the list, and what a lookup changes)
+        run: firmware/test/tzone/run.sh
       - name: AI Notes spoken commands
         run: firmware/test/voicecmd/run.sh
       - name: Stored voice notes (waveform, length)

@@ -89,6 +89,17 @@ struct NetPlace {
   const char *how;
 };
 bool netLocate(NetPlace &p, String &error);
+// Fork: the time zone where the board is: from the WiFi networks it sees, else
+// from its internet address (never from weather.lat / weather.lon, which stay
+// home when the board travels).
+struct NetZone {
+  char name[48];     // "America/Chicago"
+  int32_t offset;    // seconds east of UTC, now
+  bool sure;         // false: only the address, and it's a phone network's or a VPN's, which can be in another region
+  const char *how;   // "wifi", "address"
+};
+bool netAccessPoint(uint8_t mac[6]);  // the one the board is on; false (and zeros) off WiFi
+bool netFindZone(NetZone &z, String &error);
 bool busConfigured();  // bus.key
 // MTA Bus Time (bus.h): the stops near a place, nearest first (n in, how many out).
 bool fetchBusStops(double lat, double lon, BusStop *out, int &n, String &error);

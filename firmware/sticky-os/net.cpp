@@ -31,6 +31,8 @@ bool timeKnown() { return time(nullptr) > 1700000000; }
 // Without device.timezone the clock follows the weather's place: open-meteo
 // answers (timezone=auto) with that place's offset from UTC, and it's fetched
 // every 30 minutes, so a change to or from summer time shows within the hour.
+// Fork: with device.timezone_auto on, zoneNetTick() (fork_timezone.ino) soon
+// sets device.timezone from where the board is, and this is only until then.
 // Written and read on the network task only (and in setup, before it starts).
 static char autoTz[24];
 
@@ -43,8 +45,8 @@ static const char *timezoneNow() {
 // The same choice as timezoneNow(), without touching the string the clock keeps a pointer to.
 String netTimezone() { return cfg::isSet("device.timezone") || !autoTz[0] ? cfg::str("device.timezone") : String(autoTz); }
 
-void netApplyTimezone() {
-  setenv("TZ", timezoneNow(), 1);
+void netApplyTimezone() {  // fork: from the loop too (Settings), so not through timezoneNow()'s string
+  setenv("TZ", netTimezone().c_str(), 1);  // setenv copies it
   tzset();
 }
 
@@ -813,6 +815,70 @@ bool netLocate(NetPlace &p, String &error) {
   }
   error = why;
   return false;
+}
+
+// The zone at a place: Open-Meteo's timezone=auto. Two decimals, as the weather's: about a kilometre.
+static bool zoneAtPlace(const NetPlace &p, NetZone &z) {
+  NetTls use;
+  WiFiClientSecure tls;
+  tls.setCACert(LETSENCRYPT_CA);  // as fetchWeather
+  tls.setHandshakeTimeout(NET_HANDSHAKE_S);
+  tls.setTimeout(8000);
+  HTTPClient http;
+  http.setTimeout(8000);
+  http.setConnectTimeout(NET_CONNECT_MS);
+  char url[160];
+  snprintf(url, sizeof url, "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=weather_code&timezone=auto&forecast_days=1", p.lat, p.lon);
+  if (!http.begin(tls, url)) return false;
+  int status = http.GET();
+  String body;
+  if (status == 200 && !netReadBody(http, body, 4096)) status = NET_ERR_BAD_BODY;
+  http.end();
+  String name = textAfter(body, "timezone");
+  float off = numberAfter(body, "utc_offset_seconds", 0);
+  if (status != 200 || !name.length() || isnan(off) || fabsf(off) > 14 * 3600) {
+    Serial.printf("time zone: Open-Meteo had no answer (%d)\n", status);
+    return false;
+  }
+  strlcpy(z.name, name.c_str(), sizeof z.name);
+  z.offset = (int32_t)off, z.sure = true, z.how = "wifi";
+  return true;
+}
+
+bool netAccessPoint(uint8_t mac[6]) {
+  memset(mac, 0, 6);
+  uint8_t *b = netUp() ? WiFi.BSSID() : nullptr;
+  if (b) memcpy(mac, b, 6);
+  return b;
+}
+
+bool netFindZone(NetZone &z, String &error) {
+  error = "";
+  if (!netUp()) return error = T(S_N_NO_WIFI), false;
+  NetPlace p;
+  String why;
+  if (locateByWifi(p, why) && p.metres < 50000 && zoneAtPlace(p, z)) return true;  // vaguer than 50 km could be over a border
+  HTTPClient http;
+  http.setTimeout(6000);
+  http.setConnectTimeout(NET_CONNECT_MS);
+  int status = HTTPC_ERROR_CONNECTION_REFUSED;
+  String body;
+  if (http.begin("http://ip-api.com/json/?fields=status,timezone,offset,mobile,proxy,hosting")) {
+    status = http.GET();
+    if (status == 200 && !netReadBody(http, body, 1024)) status = NET_ERR_BAD_BODY;
+    http.end();
+  }
+  String name = textAfter(body, "timezone");
+  float off = numberAfter(body, "offset", 0);
+  if (status != 200 || !name.length() || isnan(off) || fabsf(off) > 14 * 3600) {
+    Serial.printf("time zone: ip-api.com had no answer (%d)\n", status);
+    return error = T(S_ZONE_NOT_FOUND), false;
+  }
+  strlcpy(z.name, name.c_str(), sizeof z.name);
+  z.offset = (int32_t)off, z.how = "address";
+  // A phone's address is its carrier's, a VPN's is wherever that is.
+  z.sure = body.indexOf("\"mobile\":false") >= 0 && body.indexOf("\"proxy\":false") >= 0 && body.indexOf("\"hosting\":false") >= 0;
+  return true;
 }
 
 // A Bus Time reply (JSON) into PSRAM. The documented host first; the old one when that's not there.

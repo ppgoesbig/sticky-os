@@ -6,6 +6,7 @@ firmware/test/voicecmd/build/
 firmware/test/voicewave/build/
 firmware/test/today/build/
 firmware/test/homescroll/build/
+firmware/test/tzone/build/
 firmware/test/measure/build/
 site/dist/
 node_modules/

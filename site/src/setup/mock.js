@@ -29,6 +29,7 @@ const KEYS = [
     options: ['en', 'es', 'pt', 'fr', 'de', 'it', 'ru', 'tr', 'pl', 'ro'] },
   { key: 'device.name', type: 'string', secret: false, max_len: 24 },
   { key: 'device.timezone', type: 'string', secret: false, default: 'UTC0', max_len: 64 },
+  { key: 'device.timezone_auto', type: 'bool', secret: false, default: true },
   { key: 'weather.locate', type: 'bool', secret: false, default: true },
   { key: 'weather.place', type: 'string', secret: false, max_len: 40 },
   { key: 'weather.lat', type: 'string', secret: false, max_len: 12 },
