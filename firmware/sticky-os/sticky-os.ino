@@ -149,6 +149,7 @@
 #include "measure.h"   // fork: measurement notes' sizes, for their diagrams (a03_notes.ino)
 #include "src/sticky_drivers/epaper_panel.h"
 #include "src/sticky_drivers/gt911.h"
+#include "homescroll.h"
 #include "src/brand/brand.h"
 
 #ifndef STICKY_COMMIT  // upload.sh passes the git commit
@@ -290,7 +291,7 @@ enum Screen { SCREEN_HOME, SCREEN_APP, SCREEN_QUICK, SCREEN_WELCOME };
 // Settings, like Android's: a main list and a page for each choice. WiFi
 // has three: the saved networks, a scan to add one, and one saved network.
 enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE, SP_CLEAN, SP_KEY_UP, SP_KEY_DOWN, SP_SLEEP_FACE, SP_AMBIENT, SP_OK_MODE, SP_BATTERY, SP_FILES,
-                   SP_DISPLAY, SP_POWER, SP_BUTTONS, SP_AI, SP_OK_HOLD };  // fork: from SP_BATTERY on
+                   SP_DISPLAY, SP_POWER, SP_BUTTONS, SP_AI, SP_OK_HOLD, SP_SCROLL };  // fork: from SP_BATTERY on
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
 // ROW_BRAND: About's first page, a page of its own (drawAboutHome()).
@@ -304,6 +305,7 @@ struct ListRow {
 // The home screen's grid, worked out for the way the board is held.
 struct HomeLayout {
   int widgetH, cols, cellW, cellH, gridTop, rowsVisible;
+  int tile, tileY, icon, labelY, ring;  // in a cell: the tile's side and top, its icon, the name's baseline, the gap to the ring
 };
 // Fork: where the home widget's parts go (homeWidget()). Baselines, but weatherY: the middle of the sky.
 struct HomeWidget { int timeX, timeTop, dateX, dateY, colX, weatherY, eventY, height; };
@@ -328,6 +330,7 @@ struct Settings {
   uint32_t fullScreen = 0;  // apps shown full screen (a double tap in Photos or Quote), one bit each
   bool fullTried = false;   // full screen has been used once: Quote's hint stops showing
   int cleanChoice = 1;      // fork: index into CLEAN_BUDGET, how often a full refresh clears ghosts
+  int scrollChoice = 1;     // fork: index into homescroll::SENSITIVITY, how far home scrolls for a finger's movement
   int upApp = APP_TIMER;    // fork: the app UP held for a second opens (-1: none)
   int downApp = APP_NOTES;  // fork: the same for DOWN
   int sleepFace = 1;        // fork: the sleep screen, 0 as it was (upstream), 1 the clock
@@ -345,6 +348,7 @@ static const int KEY_NONE = 99;      // fork: the "Nothing" row on the shortcut 
 // Fork: the ghosting budget show() allows before a full refresh (upstream: 60).
 static const int CLEAN_BUDGET[] = {30, 60, 120};
 static const StrId CLEAN_LABELS[] = {S_CLEAN_OFTEN, S_CLEAN_NORMAL, S_CLEAN_RARELY};
+static const StrId SCROLL_LABELS[] = {S_SCROLL_GENTLE, S_SCROLL_NORMAL, S_SCROLL_FAST};
 static Settings settings;
 static Preferences prefs;
 static int rotation;        // 0..3, quarter turns of the picture
@@ -582,14 +586,21 @@ static void moonIcon(int x, int y, uint16_t ink, uint16_t paper);
 // about once an hour on a board left on USB updating its clock, instead of
 // every 12 minutes.
 static void powerShown(bool full);  // fork (v1.16): fork_power.ino
+static bool showMoving;       // fork: home is scrolling: a picture on the way, not where it stops
+static uint32_t showMs = 400; // fork: how long the last quick refresh took (home's scrolling aims ahead by it)
 
 static void show(bool full) {
   if (!panel) return;
   bool idle = (int32_t)(millis() - lastActivity) > 60000 || showTick;  // fork: a timer tick changes a few digits
   showTick = false;
-  if (greyShown || partials + (idle ? 1 : 5) > CLEAN_BUDGET[settings.cleanChoice]) full = true;  // partial refreshes leave ghosts that add up
+  // Fork: a picture on the way costs less (the next one drives most of it again), and never
+  // flashes: a full refresh that falls due waits for the one where the scroll stops.
+  int cost = idle ? 1 : showMoving ? 2 : 5;
+  bool due = !showMoving && partials + cost > CLEAN_BUDGET[settings.cleanChoice];  // partial refreshes leave ghosts that add up
+  showMoving = false;
+  if (greyShown || due) full = true;
   greyShown = false;
-  partials = full ? 0 : partials + (idle ? 1 : 5);
+  partials = full ? 0 : partials + cost;
   (full ? fullRefreshes : partialRefreshes)++;
   drawVoiceCard();
   if (sleepingNow && fullScreenOn()) {  // no status bar: the moon in a small badge, top right
@@ -610,6 +621,7 @@ static void show(bool full) {
                                           SEEED_EPAPER_REFRESH_PARTIAL);
     if (err == ESP_OK) err = seeed_epaper_panel_commit(panel, &FULL, SEEED_EPAPER_REFRESH_PARTIAL);
   }
+  if (!full && err == ESP_OK) showMs = millis() - t;
   Serial.printf("screen: %s refresh in %lu ms: %s\n", full ? "full" : "partial",
                 (unsigned long)(millis() - t), esp_err_to_name(err));
   powerShown(full);
@@ -894,6 +906,7 @@ static void settingsLoad() {
     settings.sleepChoice = FROM_UPSTREAM[constrain(prefs.getInt("sleep", 0), 0, 2)];
   }
   settings.cleanChoice = constrain(prefs.getInt("clean", 1), 0, 2);
+  settings.scrollChoice = constrain(prefs.getInt("scroll", 1), 0, homescroll::SENSITIVITIES - 1);
   settings.upApp = prefs.getInt("kup", APP_TIMER);
   settings.downApp = prefs.getInt("kdown", APP_NOTES);
   settings.sleepFace = constrain(prefs.getInt("sface", 1), 0, 1);
@@ -942,6 +955,7 @@ static void settingsSave() {
   prefs.putBool("fahrenheit", settings.fahrenheit);
   prefs.putInt("sleep2", settings.sleepChoice);
   prefs.putInt("clean", settings.cleanChoice);
+  prefs.putInt("scroll", settings.scrollChoice);
   prefs.putInt("kup", settings.upApp);
   prefs.putInt("kdown", settings.downApp);
   prefs.putInt("sface", settings.sleepFace);

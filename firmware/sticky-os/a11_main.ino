@@ -1365,14 +1365,16 @@ void loop() {
         touchDownAt = millis();
         touchDowns++;
         Serial.printf("touch: down at %d, %d (sensor %u, %u)\n", lastX, lastY, points[0].x, points[0].y);
-      }
+        homeTouchDown(lastY);  // fork: home's scrolling
+      } else homeTouchMove(lastX, lastY, downX, downY);
       wasTouching = true;
       lastSeen = lastActivity = millis();
     } else if (wasTouching && (count == 0 || millis() - lastSeen > 150)) {  // 0: lifted; kNoUpdate: no new report yet
       wasTouching = false;
       int dx = lastX - downX, dy = lastY - downY;
       bool quick = keyboardShown || (screen == SCREEN_APP && (fullScreenApp(app) || app == APP_BOOKS));  // typing, a double tap, page turns: taps come fast
-      if (millis() - lastTap > (quick ? 60u : 300u)) {
+      if (homeTouchUp()) lastTap = millis();  // fork: home scrolled (flicks may come as fast as they like)
+      else if (millis() - lastTap > (quick ? 60u : 300u)) {
         lastTap = millis();
         if (abs(dx) > 70 || abs(dy) > 70) swipe(downX, downY, dx, dy);
         else {
@@ -1382,6 +1384,7 @@ void loop() {
       }
     }
   }
+  homeTick();  // fork: home scrolling: the next picture of it
   // A tap held back for a second one that didn't come (none down since, in time): it acts now.
   if (tapWait.on && millis() - tapWait.at > DTAP_MS && !(wasTouching && touchDownAt - tapWait.at <= DTAP_MS)) tapWaitFire();
 
@@ -1533,6 +1536,7 @@ void loop() {
       Serial.printf("screen: turning to %d quarter turns\n", wanted);
       setRotation(wanted);
       wasTouching = false;
+      homeMotion.stop();  // fork: its rows aren't the same height the other way up
       render(true);
     }
     turnSeen = wanted;

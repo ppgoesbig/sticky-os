@@ -207,15 +207,18 @@ simplified Android phone's:
   time on its own, the rest beside it). There's no status bar over home, only
   the battery and Wi-Fi in the top right corner. Tap the time for Timer, the
   weather for Weather, the event for Calendar.
-- **An icon for every app** below it, in a grid (four across in landscape,
+- **An icon for every app** below it, in a grid (five across in landscape,
   three in portrait). Some icons are live: the clock's hands show the time,
   the calendar shows today's date, the weather icon shows the sky now, and the
   Claude gauge points at this week's usage. A black badge shows open tasks on
   Notes and minutes left on Timer. Quote is a speech bubble, Recipes a
   chef's hat, Games a folder showing four of its games small. Tapped, Games
   opens its own grid of games (see Games below).
-- **More apps than fit** (two rows show, landscape or portrait): swipe up for the next
-  rows, down to go back. A scroll bar on the right and an arrow at the bottom
+- **More apps than fit** (three rows show, landscape or portrait): drag up and the
+  apps follow your finger; flick and they carry on, slow down and stop on a whole
+  row. The faster the flick, the further they go; a touch stops them. (The e-paper
+  shows this as a few steps, not a film.) Settings > Display > Home scrolling sets
+  how far they move: Gentle, Normal or Fast. A scroll bar on the right and an arrow at the bottom
   show there is more.
 - **Buttons:** UP / DOWN move a ring from icon to icon (scrolling as needed),
   OK opens the ringed app.
