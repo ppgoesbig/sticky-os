@@ -110,6 +110,7 @@ What each section needs:
 | Calendar | the iCalendar parser and repeating events | `firmware/test/ics/run.sh` |
 | Keyboard | which key a tap is for (the likely letters reach further), typing the guide with a finger that lands a little off; the taps kept while the screen refreshes | `firmware/test/kbpredict/run.sh`, `firmware/test/tapcatch/run.sh` |
 | Today | the day as Today Timer's server sends it, and what's on now, against Today Timer's own answers (`days.txt`) | `firmware/test/today/run.sh` |
+| Home scrolling | dragging, flicks, slowing down onto a whole row, the sensitivities | `firmware/test/homescroll/run.sh` |
 | Books | the readers (EPUB, MOBI, AZW3, PDF), pages, library, fonts | `firmware/test/ebook/run.sh`, `firmware/test/ebook/fonts.sh` |
 | Games | the rules of Solitaire, Mines, Four in a Row and Chess (CrossPlay's own tests), and Sticky OS's code around them: Solitaire's taps, Mines' sizes, the board's play at each level; the daily Sudoku: a year of puzzles at each level (one solution, clues in range, the level's techniques), fixed dates' puzzles, timing; the daily Nonogram: the line solver against brute force, a year of puzzles at each size (one solution, found line by line), fixed dates' puzzles, the hint | `firmware/test/games/run.sh` |
 | Tutor | every exercise and lesson, in every language | `firmware/test/tutor7/run.sh` |

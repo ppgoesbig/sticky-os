@@ -29,6 +29,8 @@ jobs:
         run: firmware/test/kbpredict/run.sh
       - name: Keyboard (keys tapped during a refresh)
         run: firmware/test/tapcatch/run.sh
+      - name: Home scrolling (drags, flicks, slowing down)
+        run: firmware/test/homescroll/run.sh
       - name: AI Notes spoken commands
         run: firmware/test/voicecmd/run.sh
       - name: Notes' measurements (box, cylinder)

@@ -8,6 +8,13 @@ S(S_CLEAN_RARELY, "Rarely")
 S(S_CLEAN_OFTEN_HINT, "Crisper, more flashing")
 S(S_CLEAN_RARELY_HINT, "Less flashing, more ghosts")
 S(S_ABOUT_FORK, "Fork")  // About: the label before this fork's GitHub name
+S(S_SET_SCROLL, "Home scrolling")  // Settings, Display: how far home's apps move for a finger's movement
+S(S_SCROLL_GENTLE, "Gentle")
+S(S_SCROLL_NORMAL, "Normal")
+S(S_SCROLL_FAST, "Fast")
+S(S_SCROLL_GENTLE_HINT, "Moves less than your finger")
+S(S_SCROLL_NORMAL_HINT, "Moves with your finger")
+S(S_SCROLL_FAST_HINT, "Moves further than your finger")
 S(S_SET_KEY_UP, "Hold UP opens")  // Settings, Sound and power: the app UP held for a second opens
 S(S_SET_KEY_DOWN, "Hold DOWN opens")
 S(S_KEY_NOTHING, "Nothing")

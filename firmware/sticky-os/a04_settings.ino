@@ -515,6 +515,7 @@ static int settingsParent(int page) {
     case SP_LANGUAGE:
     case SP_ROTATION:
     case SP_TEMPERATURE:
+    case SP_SCROLL:
     case SP_CLEAN: return SP_DISPLAY;
     case SP_SLEEP:
     case SP_SLEEP_FACE:
@@ -590,6 +591,11 @@ static std::vector<ListRow> settingsRows() {
     case SP_CLEAN:
       add(ROW_BACK, -1, -1, T(S_SET_CLEAN), "");
       for (int i = 0; i < 3; i++) add(ROW_RADIO, i, -1, T(CLEAN_LABELS[i]), i == 0 ? T(S_CLEAN_OFTEN_HINT) : i == 2 ? T(S_CLEAN_RARELY_HINT) : "", settings.cleanChoice == i);
+      return rows;
+    case SP_SCROLL:  // fork: home's sensitivity
+      add(ROW_BACK, -1, -1, T(S_SET_SCROLL), "");
+      for (int i = 0; i < homescroll::SENSITIVITIES; i++)
+        add(ROW_RADIO, i, -1, T(SCROLL_LABELS[i]), i == 0 ? T(S_SCROLL_GENTLE_HINT) : i == 1 ? T(S_SCROLL_NORMAL_HINT) : T(S_SCROLL_FAST_HINT), settings.scrollChoice == i);
       return rows;
     case SP_SLEEP_FACE:
       add(ROW_BACK, -1, -1, T(S_SET_SLEEP_FACE), "");
@@ -716,6 +722,7 @@ static std::vector<ListRow> settingsRows() {
       add(ROW_LINK, SP_TEMPERATURE, SI_TEMPERATURE, T(S_SET_TEMPERATURE), T(settings.fahrenheit ? S_FAHRENHEIT : S_CELSIUS));
       add(ROW_HEADER, -1, -1, "", "");
       add(ROW_LINK, SP_CLEAN, SI_CLEAN, T(S_SET_CLEAN), T(CLEAN_LABELS[settings.cleanChoice]));
+      add(ROW_LINK, SP_SCROLL, SI_KEY_DOWN, T(S_SET_SCROLL), T(SCROLL_LABELS[settings.scrollChoice]));
       add(ROW_SWITCH, 106, SI_CLOCK12, T(S_SET_CLOCK12), T(settings.clock12 ? S_CLOCK12_ON : S_CLOCK12_OFF), settings.clock12);
       add(ROW_SWITCH, 107, SI_BATTERY, T(S_SET_BATTERY_PCT), T(settings.batteryPct ? S_SHOWN : S_HIDDEN), settings.batteryPct);
       return rows;
@@ -948,6 +955,7 @@ static void settingsTap(int x, int y) {
       else if (settingsPage == SP_TEMPERATURE) settings.fahrenheit = r.id == 1;
       else if (settingsPage == SP_SLEEP) settings.sleepChoice = r.id;
       else if (settingsPage == SP_CLEAN) settings.cleanChoice = r.id;
+      else if (settingsPage == SP_SCROLL) settings.scrollChoice = r.id;
       else if (settingsPage == SP_SLEEP_FACE) settings.sleepFace = r.id;
       else if (settingsPage == SP_AMBIENT) settings.ambientChoice = r.id;
       else if (settingsPage == SP_KEY_UP) settings.upApp = r.id == KEY_NONE ? -1 : r.id;

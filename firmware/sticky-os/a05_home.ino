@@ -200,6 +200,9 @@ static int appBadge(int a) {
 
 static int homeTop;    // the first row of icons on screen
 static int homeFocus;  // which of the shown apps has the ring (UP / DOWN / OK)
+static homescroll::Scroll homeMotion;  // fork: a scroll under way (homescroll.h)
+static float homeDrawn;                // fork: where the last picture had the apps, px from the top
+static bool homeDrawnMoving;           // fork: and that it was one on the way
 
 // Fork (v1.16): no Clock app: the sleep screen is the clock (fork_sleep.ino). Its number stays,
 // as the sleep screen's app and so the apps after it keep theirs.
@@ -216,7 +219,7 @@ static std::vector<int> homeApps() {
 // still on the left: the time in the Clock's digits, then the date, the weather
 // and the next event. Portrait: one under another, the time under the icons.
 // Landscape: the time alone on the left, the rest beside it, under the icons;
-// low enough to keep two rows of apps.
+// low enough to keep three rows of apps.
 static HomeWidget homeWidget() {
   HomeWidget w;
   const int digits = ClockDigits120.yAdvance;  // 120 px
@@ -228,7 +231,7 @@ static HomeWidget homeWidget() {
     w.eventY = w.weatherY + 70;
     w.height = w.eventY + 18;
   } else {
-    w.height = 166;  // (480 - 166 - 12) / 150: two rows
+    w.height = 166;  // (480 - 166 - 12) / 100: three rows
     w.timeX = 16, w.timeTop = (w.height - 6 - digits) / 2;
     w.colX = w.timeX + bigTimeW(&ClockDigits120, "00:00") + 32;
     w.dateX = w.colX, w.dateY = 66;  // clear of the icons
@@ -241,9 +244,13 @@ static HomeWidget homeWidget() {
 static HomeLayout homeLayout() {
   HomeLayout L;
   L.widgetH = homeWidget().height;
-  L.cols = TALL ? 3 : 4;
+  // Fork: three rows of apps either way up. Landscape has 100 px for each: smaller tiles, and five across.
+  L.cols = TALL ? 3 : 5;
   L.cellW = (W - 32) / L.cols;
-  L.cellH = TALL ? 165 : 150;
+  L.cellH = TALL ? 146 : 100;
+  L.tile = TALL ? 92 : 60, L.tileY = TALL ? 11 : 8, L.icon = TALL ? 54 : 36;
+  L.labelY = L.tileY + L.tile + (TALL ? 28 : 23);
+  L.ring = TALL ? 7 : 3;
   L.gridTop = L.widgetH;  // fork: no bar above it
   L.rowsVisible = max(1, (H - L.gridTop - 12) / L.cellH);
   return L;
@@ -267,11 +274,15 @@ static void homeKeepInView() {
 
 static bool homeCell(int slot, int &x, int &y, int &w, int &h) {  // false: scrolled off
   HomeLayout L = homeLayout();
-  int row = slot / L.cols - homeTop;
-  if (row < 0 || row >= L.rowsVisible) return false;
+  int row = slot / L.cols;
   w = L.cellW, h = L.cellH;
-  x = 16 + (slot % L.cols) * w, y = L.gridTop + row * h;
-  return true;
+  x = 16 + (slot % L.cols) * w;
+  if (homeMotion.moving()) {  // fork: on the way: rows partly in view too
+    y = L.gridTop + row * h - (int)lroundf(homeMotion.at());
+    return y + h > L.gridTop && y < H;
+  }
+  y = L.gridTop + (row - homeTop) * h;
+  return row >= homeTop && row < homeTop + L.rowsVisible;
 }
 
 static const CalEvent *nextEvent() {
@@ -326,42 +337,52 @@ static void drawHomeWidget() {
 }
 
 static void drawHome() {
-  homeKeepInView();
-  drawHomeWidget();
+  bool moving = homeMotion.moving();
+  if (!moving) homeKeepInView();
   HomeLayout L = homeLayout();
   auto apps = homeApps();
-  const int TILE = 92;
+  const int TILE = L.tile, R = TILE * 22 / 92;  // the corners in proportion
   for (int i = 0; i < (int)apps.size(); i++) {
     int x, y, w, h;
     if (!homeCell(i, x, y, w, h)) continue;
-    int cx = x + w / 2, ty = y + 12;
-    canvas->drawRoundRect(cx - TILE / 2, ty, TILE, TILE, 22, INK);
-    canvas->drawRoundRect(cx - TILE / 2 + 1, ty + 1, TILE - 2, TILE - 2, 21, INK);
-    appIcon(apps[i], cx, ty + TILE / 2, 54);
+    int cx = x + w / 2, ty = y + L.tileY;
+    canvas->drawRoundRect(cx - TILE / 2, ty, TILE, TILE, R, INK);
+    canvas->drawRoundRect(cx - TILE / 2 + 1, ty + 1, TILE - 2, TILE - 2, R - 1, INK);
+    appIconSmall(apps[i], cx, ty + TILE / 2, L.icon);
     int b = appBadge(apps[i]);
     if (b) badge(cx + TILE / 2 - 6, ty + 6, b);
     String label = fitted(&FreeSans12pt7b, appName(apps[i]), w - 8);
-    textCentre(cx, ty + TILE + 30, &FreeSans12pt7b, label.c_str());
+    textCentre(cx, y + L.labelY, &FreeSans12pt7b, label.c_str());
     if (i == homeFocus)  // the ring UP / DOWN moves and OK opens
-      for (int k = 0; k < 3; k++) canvas->drawRoundRect(cx - TILE / 2 - 7 - k, ty - 7 - k, TILE + 14 + 2 * k, TILE + 14 + 2 * k, 28, INK);
+      for (int k = 0; k < 3; k++) canvas->drawRoundRect(cx - TILE / 2 - L.ring - k, ty - L.ring - k, TILE + 2 * (L.ring + k), TILE + 2 * (L.ring + k), R + L.ring - 1, INK);
   }
+  if (moving) {  // fork: a row passing under the widget: it goes over it
+    canvas->fillRect(0, 0, W, L.gridTop - 5, PAPER);
+    drawBar();
+  }
+  drawHomeWidget();
 
   int rows = homeRows();
   if (rows > L.rowsVisible) {  // a scroll bar, and arrows where there is more
     int top = L.gridTop, len = L.rowsVisible * L.cellH;
+    float from = moving ? homeMotion.at() / L.cellH : homeTop;
+    int thumb = len * L.rowsVisible / rows, at = top + (int)lroundf(len * from / rows);
+    canvas->fillRect(W - 14, top, 14, H - top, PAPER);
     canvas->drawRoundRect(W - 12, top, 6, len, 3, INK);
-    int thumb = len * L.rowsVisible / rows, at = top + len * homeTop / rows;
     canvas->fillRoundRect(W - 12, at, 6, thumb, 3, INK);
     int cx = W / 2, bottom = top + len;
-    if (homeTop + L.rowsVisible < rows) {
-      thickLine(cx - 14, bottom - 2, cx, bottom + 8, 3);
-      thickLine(cx, bottom + 8, cx + 14, bottom - 2, 3);
+    if (!moving && homeTop + L.rowsVisible < rows) {
+      thickLine(cx - 14, bottom + 1, cx, bottom + 9, 3);
+      thickLine(cx, bottom + 9, cx + 14, bottom + 1, 3);
     }
   }
+  homeDrawn = moving ? homeMotion.at() : homeTop * (float)L.cellH;
+  homeDrawnMoving = showMoving = moving;
 }
 
 static void goHome() {
   tapWait.on = false;
+  homeMotion.stop();  // fork
   screen = SCREEN_HOME;
   noteOpen = -1;
   notesTyping = false;
@@ -381,17 +402,61 @@ static void goHome() {
   render(false);
 }
 
+// Fork: scrolling. A finger on home goes to homeMotion (homescroll.h) first;
+// homeTick() draws what it says, each picture as soon as the last one is up.
+
+// A screenful at once, eased: a sideways swipe, and serial "swipe".
 static void homeScroll(int pages) {
   HomeLayout L = homeLayout();
-  int before = homeTop;
-  homeTop = constrain(homeTop + pages * L.rowsVisible, 0, max(0, homeRows() - L.rowsVisible));
-  if (homeTop == before) return;
-  // The ring moves with the page, so UP / DOWN carry on from what's shown.
-  homeFocus = constrain(homeTop * L.cols + homeFocus % L.cols, 0, (int)homeApps().size() - 1);
+  int to = constrain(homeTop + pages * L.rowsVisible, 0, max(0, homeRows() - L.rowsVisible));
+  if (to == homeTop) return;
+  homeMotion.jump(to - homeTop, millis(), homeTop, homeRows(), L.rowsVisible, L.cellH);
+}
+
+static bool homeCaught;  // the finger down now stopped a glide: lifting it opens nothing
+
+static void homeTouchDown(int y) {
+  if (screen != SCREEN_HOME || setupMode) return;
+  HomeLayout L = homeLayout();
+  homeCaught = homeMotion.press(y, millis(), homeTop, homeRows(), L.rowsVisible, L.cellH,
+                                homescroll::SENSITIVITY[settings.scrollChoice]);
+}
+
+static void homeTouchMove(int x, int y, int x0, int y0) {
+  if (screen != SCREEN_HOME) return;
+  if (!homeCaught && y > y0 && y0 < BAR_H + 24) return;  // down from the top edge: quick settings (swipe())
+  homeMotion.move(y, x - x0, millis());
+}
+
+// The finger lifted: true if it was a scroll, so neither a tap nor a swipe.
+static bool homeTouchUp() {
+  if (screen != SCREEN_HOME) return false;
+  homeCaught = false;
+  return homeMotion.lift(millis());
+}
+
+// The loop, each pass: the next picture of a scroll under way.
+static void homeTick() {
+  if (homeMotion.phase() == homescroll::Scroll::IDLE) return;
+  if (screen != SCREEN_HOME || setupMode) return homeMotion.stop();  // a button opened something
+  if (homeMotion.phase() == homescroll::Scroll::DRAG) {
+    if (!homeMotion.follow(millis(), homeDrawn)) return;
+  } else if (homeMotion.phase() != homescroll::Scroll::GLIDE) {
+    return;
+  } else if (homeMotion.tick(millis(), showMs)) {  // there: a whole row at the top
+    HomeLayout L = homeLayout();
+    homeTop = homeMotion.target();
+    // The ring stays on its app while that shows; else it comes along, in its column, so UP / DOWN carry on from what's shown.
+    int row = constrain(homeFocus / L.cols, homeTop, homeTop + L.rowsVisible - 1), was = homeFocus;
+    homeFocus = min(row * L.cols + homeFocus % L.cols, (int)homeApps().size() - 1);
+    if (homeFocus != was || homeDrawnMoving || homeDrawn != homeTop * (float)L.cellH) render(false);
+    return;
+  }
   render(false);
 }
 
 static void homeMove(int move) {
+  homeMotion.stop();  // fork
   int n = homeApps().size();
   if (!n) return;
   homeFocus = ((homeFocus + move) % n + n) % n;
