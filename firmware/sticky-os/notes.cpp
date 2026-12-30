@@ -6,6 +6,7 @@
 #include <ESP_I2S.h>
 #include <HTTPClient.h>
 #include <LittleFS.h>
+#include "boardlock.h"
 #include <WiFiClientSecure.h>
 
 #include "driver/gpio.h"
@@ -135,19 +136,11 @@ static String lineOf(const NoteItem &i) {
 static void save() {
   listGen++;
   if (!storage || demoActive) return;  // demo: the owner's saved list stays as it was
-  // A new file, then renamed over the old one: a full flash keeps the old list.
-  static const char *TMP = "/notes.tmp";
-  File f = LittleFS.open(TMP, "w");
-  if (!f) return;
-  bool ok = true;
-  for (const NoteItem &i : items) ok = ok && f.print(lineOf(i)) > 0;
-  f.close();
-  // (LittleFS renames over an existing file; if it ever refused, the old one goes first.)
-  if (ok && !LittleFS.rename(TMP, FILE_PATH)) ok = LittleFS.remove(FILE_PATH) && LittleFS.rename(TMP, FILE_PATH);
-  if (!ok) {
-    LittleFS.remove(TMP);
+  // Whole, or the last one stays (a full flash). Encrypted with a PIN set (boardlock.h).
+  String all;
+  for (const NoteItem &i : items) all += lineOf(i);
+  if (!boardlock::fileWrite(FILE_PATH, all.c_str(), all.length()))
     Serial.println("notes: couldn't save the list (storage full?): the last saved one stays");
-  }
 }
 
 void notesBegin() {
@@ -156,9 +149,10 @@ void notesBegin() {
     Serial.println("notes: no storage, the list won't survive a restart");
     return;
   }
-  File f = LittleFS.open(FILE_PATH, "r");
-  while (f && f.available()) {
-    String line = f.readStringUntil('\n');
+  boardlock::Bytes saved;
+  boardlock::fileRead(FILE_PATH, saved);
+  String line;
+  while (saved.line(line)) {
     if (line.length() < 4) continue;
     const char *k = strchr(KIND_CHARS, line[0]);
     NoteItem it = made(k ? k - KIND_CHARS : NK_NOTE, line.substring(3), 0, line[1] == '1');
@@ -176,7 +170,6 @@ void notesBegin() {
     if (tab >= 0) it.said = it.text.substring(tab + 1), it.text.remove(tab);
     items.push_back(it);
   }
-  if (f) f.close();
   tidy();
   Serial.printf("notes: %d saved items\n", (int)items.size());
 }

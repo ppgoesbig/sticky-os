@@ -113,7 +113,7 @@ static bool appShown(int a);
 static std::vector<int> homeApps();
 static void openApp(int next);
 
-enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS, SI_ABOUT, SI_SETUP, SI_ADD, SI_UPDATE, SI_CHECK, SI_LANGUAGE, SI_CLEAN, SI_KEY_UP, SI_KEY_DOWN, SI_CLOCK12, SI_BATTERY, SI_OK_BUTTON, SI_FILES, SI_DISPLAY, SI_AI, SI_SEARCH };
+enum SetIcon { SI_ROTATION, SI_TEMPERATURE, SI_SOUND, SI_SLEEP, SI_WIFI, SI_APPS, SI_ABOUT, SI_SETUP, SI_ADD, SI_UPDATE, SI_CHECK, SI_LANGUAGE, SI_CLEAN, SI_KEY_UP, SI_KEY_DOWN, SI_CLOCK12, SI_BATTERY, SI_OK_BUTTON, SI_FILES, SI_DISPLAY, SI_AI, SI_SEARCH, SI_LOCK };
 // A list row's icon: -1 none, 0.. a settings picture (SetIcon), 100 + n app
 // n's icon, ICON_SIGNAL + bars * 2 + locked: a network's signal (Settings -> WiFi).
 static const int ICON_SIGNAL = 200;
@@ -228,6 +228,7 @@ static void settingsIcon(int which, int cx, int cy) {  // about 32 x 32
       }
       break;
     case SI_AI: askIcon(cx, cy, 32); break;  // fork: sparkles
+    case SI_LOCK: lockdraw::padlock(*canvas, cx, cy, 28); break;  // fork
     case SI_SEARCH:  // fork: a magnifying glass
       ring(cx - 3, cy - 3, 9, 3);
       thickLine(cx + 4, cy + 4, cx + 12, cy + 12, 4);
@@ -504,7 +505,8 @@ static int insetPageCount(const std::vector<ListRow> &rows) {
 
 // The pages drawn as inset groups.
 static bool settingsInset() {
-  return settingsPage == SP_MAIN || settingsPage == SP_DISPLAY || settingsPage == SP_POWER || settingsPage == SP_BUTTONS || settingsPage == SP_AI;
+  return settingsPage == SP_MAIN || settingsPage == SP_DISPLAY || settingsPage == SP_POWER || settingsPage == SP_BUTTONS || settingsPage == SP_AI ||
+         (settingsPage == SP_LOCK && boardlock::on());
 }
 
 // A page's way back: an option goes back to its section, a section to the main page.
@@ -525,6 +527,8 @@ static int settingsParent(int page) {
     case SP_OK_HOLD:
     case SP_KEY_UP:
     case SP_KEY_DOWN: return SP_BUTTONS;
+    case SP_LOCK_AFTER:
+    case SP_PIN: return SP_LOCK;
     default: return SP_MAIN;
   }
 }
@@ -589,6 +593,12 @@ static std::vector<ListRow> settingsRows() {
       return rows;
     case SP_TIMEZONE:  // fork
       zoneRows(rows);
+      return rows;
+    case SP_LOCK:  // fork: fork_lock.ino
+      lockRows(rows);
+      return rows;
+    case SP_LOCK_AFTER:
+      lockAfterRows(rows);
       return rows;
     case SP_SLEEP:
       add(ROW_BACK, -1, -1, T(S_SET_SLEEP), "");
@@ -670,6 +680,7 @@ static std::vector<ListRow> settingsRows() {
         bool on = current.length() && nets[i].ssid == current;
         if (on) snprintf(v, sizeof v, T(S_CONNECTED_DBM), netSignal());
         else utf8Copy(v, T(nets[i].pass.length() ? S_SAVED : S_SAVED_OPEN), sizeof v);
+        if (boardlock::trusted(nets[i].ssid, nets[i].pass)) strlcat(v, T(S_LOCK_NET_TRUSTED), sizeof v);  // fork
         add(ROW_LINK, 200 + i, ICON_SIGNAL + (on ? netBars() : 0) * 2 + (nets[i].pass.length() > 0), nets[i].ssid, v);
       }
       add(ROW_HEADER, -1, -1, "", "");
@@ -718,6 +729,11 @@ static std::vector<ListRow> settingsRows() {
       add(ROW_INFO, -1, -1, T(S_ORDER), v);
       add(ROW_INFO, -1, -1, T(S_SECURITY), T(n.pass.length() ? S_PASSWORD_SAVED : S_OPEN_NO_PASSWORD));
       add(ROW_HEADER, -1, -1, "", "");
+      if (boardlock::on()) {  // fork: a network with a password can put off the lock's PIN
+        bool trust = boardlock::trusted(n.ssid, n.pass);
+        if (n.pass.length()) add(ROW_SWITCH, 510, SI_LOCK, T(S_LOCK_TRUST), T(S_LOCK_TRUST_HINT), trust);
+        else add(ROW_INFO, -1, -1, T(S_LOCK_TRUST), T(S_LOCK_TRUST_OPEN));
+      }
       add(ROW_LINK, 500, SI_WIFI, T(S_CONNECT_NOW), T(on ? S_CONNECTED_REJOIN : S_JOIN_NOW));
       add(ROW_LINK, 501, -1, T(wifiForgetArmed ? S_FORGET_ARMED : S_FORGET),
           T(wifiForgetArmed ? S_FORGET_KEEP : S_FORGET_HINT));
@@ -813,6 +829,7 @@ static std::vector<ListRow> settingsRows() {
   snprintf(v, sizeof v, T(S_APPS_SHOWN), (int)homeApps().size(), APP_COUNT);
   add(ROW_LINK, SP_APPS, SI_APPS, T(S_SET_APPS_PAGE), v);
   add(ROW_LINK, SP_AI, SI_AI, T(S_SET_AI), askModelSummary());
+  add(ROW_LINK, SP_LOCK, SI_LOCK, T(S_SET_LOCK), boardlock::on() ? lockAfterText() : String(T(S_LOCK_IS_OFF)));  // fork
   add(ROW_HEADER, -1, -1, "", "");
   String shown = String(T(settings.clock12 ? S_CLOCK12_ON : S_CLOCK12_OFF)) + ", " + T(settings.fahrenheit ? S_FAHRENHEIT : S_CELSIUS);
   add(ROW_LINK, SP_DISPLAY, SI_DISPLAY, T(S_SET_DISPLAY_PAGE), shown);
@@ -839,6 +856,7 @@ static void drawSettings() {
     textCentre(W / 2, H / 2 + 46, &FreeSans12pt7b, T(S_TAKES_15S));
     return;
   }
+  if (settingsPage == SP_PIN) return lockDraw();  // fork
   if (settingsInset()) return drawInset(settingsRows());  // fork
   drawList(settingsRows());
   if (settingsPage == SP_FILES) drawFiles();  // fork
@@ -944,6 +962,7 @@ static void languageChoose(int lang) {
 }
 
 static void settingsTap(int x, int y) {
+  if (settingsPage == SP_PIN) return lockTap(x, y);  // fork
   int i = settingsInset() ? insetRowAt(x, y) : listRowAt(y);  // fork: inset groups sit side by side
   if (i < 0) return;
   ListRow r = listShown[i];
@@ -974,6 +993,7 @@ static void settingsTap(int x, int y) {
       else if (settingsPage == SP_KEY_DOWN) settings.downApp = r.id == KEY_NONE ? -1 : r.id;
       else if (settingsPage == SP_OK_MODE) settings.okPressDo = r.id;
       else if (settingsPage == SP_OK_HOLD) settings.okHoldDo = r.id;
+      else if (settingsPage == SP_LOCK_AFTER) boardlock::setIdleChoice(r.id);  // fork
       settingsSave();
       setRotation(wantedRotation());
       Serial.printf("settings: rotation %s, fahrenheit %d, sleep %d min\n", TURN_NAMES[settings.turn], settings.fahrenheit,
@@ -1008,6 +1028,8 @@ static void settingsTap(int x, int y) {
         bool ok = pj::parse(text, strlen(text), val) && cfg::setInPlace("update.auto", val, err);
         Serial.printf("settings: update.auto %s%s%s\n", text, ok ? "" : ": ", err.c_str());
         break;
+      } else if (r.id == 510) {  // fork: a trusted network
+        return lockTrustTap();
       } else if (r.id == 110) {  // fork: the time zone by itself
         zoneAutoToggle();
         break;
@@ -1049,6 +1071,7 @@ static void settingsTap(int x, int y) {
         if (!n.secure) return wifiStartJoin(n.ssid, "", false);
         return wifiType(n.ssid, "");
       }
+      if (r.id >= 800 && r.id <= 804) return lockSettingsTap(r.id);  // fork
       switch (r.id) {
         case 300: {  // add a network: scan first
           if (cfg::wifiNetworks().size() >= (size_t)cfg::MAX_WIFI) return;

@@ -268,6 +268,23 @@ Controls inside an app:
   are skipped). Not in Games: there they move a ring through the games and
   buttons, and a game keeps its swipes.
 - **Tap the status bar:** home (in full screen there is none: swipe up from the bottom edge, or UP and DOWN together).
+- **The lock** (Settings > Lock): a 6-digit PIN, asked for only after 12 hours
+  untouched (or 1, 4 or 24), or when the board starts from off. It encrypts your
+  notes, chats, recordings, habits, passwords and keys ([what it covers, and
+  what it doesn't](../SECURITY.md)). Back up your notes first (Settings > Files over
+  WiFi): with the PIN forgotten, they're gone.
+  - *Trusted WiFi:* open a saved network in Settings > WiFi and turn on
+    *Trusted*. While the board is on it the countdown keeps starting again. Asleep,
+    the board looks for it once when the PIN is due, and only locks if it isn't there
+    (a hidden network isn't found this way).
+  - Used every day away from a trusted WiFi, it asks every 3 days.
+  - After 5 wrong PINs it makes you wait: 30 seconds, then up to an hour.
+  - The first time, it stores a secret in the chip, for good. It asks before it does.
+  - Connecting the setup app over USB restarts the board, so it asks for the
+    PIN: type it within about 20 seconds, or connect over Bluetooth instead
+    (Settings > Connect to the setup app).
+  - Turn the lock off before going back to a version without it, or that version
+    won't see your notes and passwords.
 - **Settings and About** are longer than the screen: swipe up for the next
   page, down for the one before (the foot of the screen says "2 / 3"). OK
   also turns the page; on a page of choices in Settings, OK goes back.

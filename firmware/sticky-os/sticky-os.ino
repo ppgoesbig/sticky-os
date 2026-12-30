@@ -72,6 +72,7 @@
 #include "src/fonts/FreeSerifItalic40pt7b.h"
 #include "src/fonts/ClockDigits.h"  // fork: the Clock's and the Timer's digits
 #include "fork_draw.h"  // fork (v1.16): drawings a computer can render too (firmware/test/mock)
+#include "lock_draw.h"  // fork: the PIN pad
 #include "src/fonts/CodeLetters.h"  // fork: the Today app's code
 #include "today_draw.h"
 // The letters beyond ASCII for each of them (glyphs.h).
@@ -108,6 +109,8 @@
 #include "bookfonts.h"
 #include "booklib.h"
 #include "bookpage.h"
+#include "boardlock.h"  // fork: the lock (fork_lock.ino)
+#include "lockrule.h"
 #include "card.h"
 #include "config.h"
 #include "games.h"
@@ -294,7 +297,7 @@ enum Screen { SCREEN_HOME, SCREEN_APP, SCREEN_QUICK, SCREEN_WELCOME };
 // Settings, like Android's: a main list and a page for each choice. WiFi
 // has three: the saved networks, a scan to add one, and one saved network.
 enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_WIFI, SP_WIFI_SCAN, SP_WIFI_NET, SP_UPDATE, SP_LANGUAGE, SP_CLEAN, SP_KEY_UP, SP_KEY_DOWN, SP_SLEEP_FACE, SP_AMBIENT, SP_OK_MODE, SP_BATTERY, SP_FILES,
-                   SP_DISPLAY, SP_POWER, SP_BUTTONS, SP_AI, SP_OK_HOLD, SP_SCROLL, SP_TIMEZONE };  // fork: from SP_BATTERY on
+                   SP_DISPLAY, SP_POWER, SP_BUTTONS, SP_AI, SP_OK_HOLD, SP_SCROLL, SP_TIMEZONE, SP_LOCK, SP_LOCK_AFTER, SP_PIN };  // fork: from SP_BATTERY on
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
 // ROW_BRAND: About's first page, a page of its own (drawAboutHome()).

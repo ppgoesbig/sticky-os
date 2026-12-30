@@ -23,3 +23,4 @@ firmware/test/mock/build/
 firmware/test/notesimport/build/
 firmware/test/kbpredict/build/
 firmware/test/tapcatch/build/
+firmware/test/lock/build/

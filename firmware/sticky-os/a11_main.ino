@@ -542,7 +542,7 @@ static void swipe(int x0, int y0, int dx, int dy) {
   if (app == APP_WEATHER && hourlyDate) return hourlySwipe(dx, dy);  // a day's hours: sideways the next day
   if (app == APP_RECIPES && recipesSwipe(dx, dy)) return;
   if (app == APP_NOTES && notesTyping) return;            // typing: a sloppy tap mustn't change app
-  if (app == APP_SETTINGS && (wifiTyping || wifiJoining)) return;
+  if (app == APP_SETTINGS && (wifiTyping || wifiJoining || settingsPage == SP_PIN)) return;
   if (app == APP_NOTES && noteOpen >= 0) return noteOpenSwipe(dx, dy, vertical);  // sideways steps through them, down closes it
   if (app == APP_ASK && askSwipe(dx, dy)) return;  // fork: its lists, and the chat's earlier questions
   if ((app == APP_SETTINGS || app == APP_ABOUT) && vertical) return listScroll(dy < 0 ? 1 : -1);
@@ -1230,8 +1230,9 @@ void setup() {
   Serial.printf("sticky: Sticky OS %s, %s, source https://%s\n", updVersion(), SITE_URL, SOURCE_URL_SHORT);
   Serial.printf("sticky: reset reason %d\n", (int)esp_reset_reason());  // fork: 9 a brownout, 4-7 a crash (crashReport)
   crashReport();  // fork: the last crash's place, from the core dump (fork_crash.ino)
+  boardlock::begin();  // fork: before the settings, whose private ones it keeps
   cfg::begin();
-  cfgSeedFromBuild();  // the author's board: its values, once, from an optional git-ignored header
+  if (boardlock::open()) cfgSeedFromBuild();  // the author's board: its values, once, from an optional git-ignored header
   netApplyTimezone();
   i18nSet(i18nFind(cfg::str("device.language").c_str()));  // English when unset or unknown
   for (int pin : {PIN_BTN_OK, PIN_BTN_UP, PIN_BTN_DOWN}) pinMode(pin, INPUT_PULLUP);
@@ -1255,22 +1256,26 @@ void setup() {
   restartRecord();  // fork: About's Last restart (fork_crash.ino)
   bool ambient = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER && sleepSwapApp >= 0;  // fork
   if (!ambient) sleepFaceRestore();
-  if (!ambient) timerRestore();  // fork: a timer that was running carries on (a06_timer.ino)
+  if (esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_TIMER) timerRestore();  // fork: a timer that was running carries on (a06_timer.ino)
   setupMode = prefs.getBool("setup_next", false);
   if (setupMode) prefs.remove("setup_next");  // once: a failed start doesn't come back to it
   if (screen == SCREEN_QUICK || screen == SCREEN_WELCOME || (screen == SCREEN_APP && !appShown(app))) screen = SCREEN_HOME;
-  if (cfg::wifiNetworks().empty() && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_UNDEFINED) screen = SCREEN_WELCOME;
+  if (boardlock::open() && cfg::wifiNetworks().empty() && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_UNDEFINED) screen = SCREEN_WELCOME;
   if (sensorBus) motionBegin();
   setRotation(wantedRotation());
+  lockWake(esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER, ambient);  // fork: may lock the board, or put it back to sleep
   // Fork (v1.16): the clock's minute, as early as it can be: no files, apps or radio started.
   if (ambient && !setupMode) ambientWake();  // doesn't return
   // The boot screen, the right way up, after a start from off or a restart:
   // a full refresh, so the screen that follows can be a quick partial one.
-  bool bootShown = screenOk && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_UNDEFINED;
+  bool wasLocked = !boardlock::open();
+  if (wasLocked) lockRun();  // fork: nothing goes on until the PIN is right (fork_lock.ino)
+  bool bootShown = screenOk && !wasLocked && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_UNDEFINED;
   if (bootShown) {
     drawBoot();
     show(true);
   }
+  lockConvert();  // fork: the lock was just turned on or off
   notesBegin();  // mounts LittleFS
   recipesBegin();
   gamesBegin();
@@ -1531,6 +1536,7 @@ void loop() {
   // Typed: draw it once the taps pause, so none is missed while the panel refreshes.
   if (redrawDue && !wasTouching && millis() - redrawAskedAt > REDRAW_AFTER_MS) render(false);
   todayTick();  // fork: Today's Done, when its second tap doesn't come
+  lockTick();  // fork: when the PIN is due (fork_lock.ino)
   filesTick();  // fork: Settings > Files over WiFi's web server, while its page is open
   voiceQueueTick();  // fork: voice notes said offline, out once online
 
@@ -1583,7 +1589,7 @@ void loop() {
 
   // On battery, sleep after the chosen time without a touch or a button.
   int sleepMin = SLEEP_MINUTES[settings.sleepChoice];
-  if (sleepMin && !now.usb && !timerRunning && !setupMode && millis() - lastActivity > sleepMin * 60000UL) deepSleep();
+  if (sleepMin && !now.usb && !timerRunning && !setupMode && !lockClearing() && millis() - lastActivity > sleepMin * 60000UL) deepSleep();
 
   // Once a minute: fresh readings, anything due from the network, and the new time on screen.
   time_t t = time(nullptr);

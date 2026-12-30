@@ -1,5 +1,6 @@
 #include "config.h"
 #include <Preferences.h>
+#include "boardlock.h"
 #include "esp_heap_caps.h"
 #ifndef CFG_HOST_TEST
 #include "mbedtls/x509_crt.h"
@@ -128,6 +129,64 @@ static std::vector<WifiCred> unpackWifi(const uint8_t *b, size_t n) {
   return out;
 }
 
+// ---- the lock (fork, boardlock.h): with a PIN set, a slot's private values
+// (its passwords, keys and links, and the town and stops near you) aren't keys of
+// their own but one encrypted blob, "sealed": for each, u8 length + NVS key,
+// u16 length + value. While the board is locked they read as not set.
+
+static const char *SEALED = "sealed";
+static bool isPrivate(const CfgKey &k) {
+  static const char *const WHERE[] = {"weather.place", "weather.lat", "weather.lon", "subway.stations", "bus.stops"};
+  for (const char *w : WHERE)
+    if (!strcmp(k.name, w)) return true;
+  return k.secret;
+}
+
+static std::vector<uint8_t> packSealed(const Slot &in) {
+  std::vector<uint8_t> b;
+  for (size_t i = 0; i < N; i++) {
+    const CfgKey &k = KEYS[i];
+    if (!in.set[i] || !isPrivate(k)) continue;
+    std::vector<uint8_t> v;
+    if (k.type == CFG_WIFI) v = packWifi(in.wifi);
+    else v.assign(in.val[i].c_str(), in.val[i].c_str() + in.val[i].length());
+    b.push_back(strlen(k.nvs));
+    b.insert(b.end(), k.nvs, k.nvs + strlen(k.nvs));
+    b.push_back(v.size() & 0xFF), b.push_back(v.size() >> 8);
+    b.insert(b.end(), v.begin(), v.end());
+  }
+  return b;
+}
+
+static void unpackSealed(const std::vector<uint8_t> &b, Slot &out) {
+  size_t at = 0;
+  while (at < b.size()) {
+    size_t kl = b[at++];
+    if (at + kl + 2 > b.size()) return;
+    String key;
+    key.concat((const char *)&b[at], kl);
+    at += kl;
+    size_t vl = b[at] | b[at + 1] << 8;
+    at += 2;
+    if (at + vl > b.size()) return;
+    for (size_t i = 0; i < N; i++) {
+      if (key != KEYS[i].nvs) continue;
+      out.set[i] = true;
+      if (KEYS[i].type == CFG_WIFI) out.wifi = unpackWifi(b.data() + at, vl);
+      else {
+        out.val[i] = "";
+        if (vl) out.val[i].concat((const char *)&b[at], vl);
+      }
+    }
+    at += vl;
+  }
+}
+
+static bool putSealed(Preferences &p, uint8_t s, const Slot &in) {
+  std::vector<uint8_t> box;
+  return boardlock::sealBytes(slotNs(s), packSealed(in), box) && p.putBytes(SEALED, box.data(), box.size()) == box.size();
+}
+
 // ---- slots
 
 static void loadSlot(uint8_t s, Slot &out) {
@@ -162,18 +221,25 @@ static void loadSlot(uint8_t s, Slot &out) {
       }
     }
   }
+  size_t n = p.isKey(SEALED) && boardlock::on() && boardlock::open() ? p.getBytesLength(SEALED) : 0;
+  if (n) {
+    std::vector<uint8_t> b(n);
+    if (p.getBytes(SEALED, b.data(), n) == n && boardlock::openBytes(slotNs(s), b)) unpackSealed(b, out);
+    else logf("config: slot %u's private settings don't open\n", s);
+  }
   p.end();
 }
 
 static bool writeSlot(uint8_t s, const Slot &in, String &err) {
   Preferences p;
+  const bool seal = boardlock::sealing();
   if (!p.begin(slotNs(s), false)) return err = "storage unavailable", false;
   p.clear();
   // Roughly what this needs, in 32-byte NVS entries, against what's free
   // in the whole partition (shared with WiFi, the apps, BLE...).
-  size_t need = 0;
+  size_t need = seal ? 6 + packSealed(in).size() / 32 : 0;
   for (size_t i = 0; i < N; i++) {
-    if (!in.set[i]) continue;
+    if (!in.set[i] || (seal && isPrivate(KEYS[i]))) continue;
     size_t bytes = KEYS[i].type == CFG_WIFI ? packWifi(in.wifi).size() : in.val[i].length() + 1;
     need += KEYS[i].type == CFG_STR || KEYS[i].type == CFG_WIFI ? 2 + bytes / 32 : 1;
   }
@@ -181,9 +247,10 @@ static bool writeSlot(uint8_t s, const Slot &in, String &err) {
     p.end();
     return err = "storage full", false;
   }
-  bool ok = true;
+  bool ok = !seal || putSealed(p, s, in);
+  if (!ok) err = "could not write the private settings";
   for (size_t i = 0; i < N && ok; i++) {
-    if (!in.set[i]) continue;
+    if (!in.set[i] || (seal && isPrivate(KEYS[i]))) continue;
     const CfgKey &k = KEYS[i];
     switch (k.type) {
       case CFG_STR:
@@ -216,6 +283,66 @@ void cfgTestReboot() { started = false, didRevert = false, bootCounted = false; 
 
 namespace cfg {
 
+static void load() {
+  Slot s;
+  loadSlot(active, s);
+  {
+    Locked l;
+    live = s;
+  }
+  fallbackSsids.clear();
+  if (trial) {
+    Slot prev;
+    loadSlot(active ^ 1, prev);
+    for (const WifiCred &w : prev.wifi) fallbackSsids.push_back(w.ssid);
+  }
+}
+
+void unlocked() {
+  load();
+  logf("config: unlocked, %u keys set, %u WiFi networks\n", (unsigned)countSet(live), (unsigned)live.wifi.size());
+}
+
+// Each step adds the new form before it takes the old one away, so a cut in
+// the power leaves one of them whole.
+bool convert() {
+  bool allOk = true;
+  for (uint8_t s = 0; s < 2; s++) {
+    Preferences p;
+    if (!p.begin(slotNs(s), true)) continue;  // never written
+    p.end();
+    Slot all;
+    loadSlot(s, all);
+    if (!p.begin(slotNs(s), false)) return false;
+    bool ok;
+    if (boardlock::sealing()) {
+      ok = putSealed(p, s, all);
+      if (ok) {  // it must open again before the plain values go
+        size_t n = p.getBytesLength(SEALED);
+        std::vector<uint8_t> b(n);
+        ok = n && p.getBytes(SEALED, b.data(), n) == n && boardlock::openBytes(slotNs(s), b) && b == packSealed(all);
+      }
+      for (size_t i = 0; ok && i < N; i++)
+        if (isPrivate(KEYS[i]) && p.isKey(KEYS[i].nvs)) ok = p.remove(KEYS[i].nvs);
+    } else {
+      ok = true;
+      for (size_t i = 0; ok && i < N; i++) {
+        const CfgKey &k = KEYS[i];
+        if (!all.set[i] || !isPrivate(k)) continue;
+        if (k.type == CFG_WIFI) {
+          std::vector<uint8_t> b = packWifi(all.wifi);
+          ok = b.empty() || p.putBytes(k.nvs, b.data(), b.size()) == b.size();
+        } else ok = p.putString(k.nvs, all.val[i]) == all.val[i].length();  // private ones are all text
+      }
+      if (ok && p.isKey(SEALED)) ok = p.remove(SEALED);
+    }
+    p.end();
+    if (!ok) logf("config: slot %u couldn't be changed over\n", s);
+    allOk = allOk && ok;
+  }
+  return allOk;
+}
+
 bool begin() {
   if (started) return true;
   started = true;
@@ -243,12 +370,7 @@ bool begin() {
     }
   }
   m.end();
-  loadSlot(active, live);
-  if (trial) {
-    Slot prev;
-    loadSlot(active ^ 1, prev);
-    for (const WifiCred &w : prev.wifi) fallbackSsids.push_back(w.ssid);
-  }
+  load();
   logf("config: slot %u, generation %u, %u keys set, %u WiFi networks%s\n", active, (unsigned)gen,
        (unsigned)countSet(live), (unsigned)live.wifi.size(), trial ? ", on trial" : "");
   return true;
@@ -689,7 +811,13 @@ bool setInPlace(const char *name, const pj::Val &value, String &err) {
     }
     if (!p.begin(slotNs(s), false)) return err = "storage unavailable", false;
     bool ok = false;
-    switch (k.type) {
+    if (boardlock::sealing() && isPrivate(k)) {
+      p.end();  // loadSlot opens it itself
+      Slot all;
+      loadSlot(s, all);
+      all.set[i] = true, all.val[i] = text;
+      ok = p.begin(slotNs(s), false) && putSealed(p, s, all);
+    } else switch (k.type) {
       case CFG_STR:
       case CFG_FLOAT: ok = p.putString(k.nvs, text) == text.length(); break;
       case CFG_INT: ok = p.putInt(k.nvs, text.toInt()) == 4; break;
@@ -710,7 +838,7 @@ bool setInPlace(const char *name, const pj::Val &value, String &err) {
 
 // The slots that exist (the live one always): what an in-place write goes to.
 template <typename Write>
-static bool writeBothSlots(Write write, String &err) {
+static bool writeBothSlots(Write write, String &err) {  // write(p, slot)
   for (uint8_t s : {active, (uint8_t)(active ^ 1)}) {
     Preferences p;
     if (!p.begin(slotNs(s), true)) {  // never written: nothing a revert could go back to
@@ -719,7 +847,7 @@ static bool writeBothSlots(Write write, String &err) {
       p.end();
     }
     if (!p.begin(slotNs(s), false)) return err = "storage unavailable", false;
-    bool ok = write(p);
+    bool ok = write(p, s);
     p.end();
     if (!ok) return err = "could not write the WiFi list", false;
   }
@@ -740,7 +868,14 @@ bool setWifiInPlace(const std::vector<WifiCred> &list, String &err) {
   std::vector<WifiCred> checkedList, current = wifiNetworks();
   if (!convert(k, v, text, &checkedList, current, err)) return false;
   std::vector<uint8_t> b = packWifi(checkedList);
-  if (!writeBothSlots([&](Preferences &p) {
+  if (!writeBothSlots([&](Preferences &p, uint8_t s) {
+        if (boardlock::sealing()) {
+          p.end();
+          Slot all;
+          loadSlot(s, all);
+          all.wifi = checkedList, all.set[i] = !checkedList.empty();
+          return p.begin(slotNs(s), false) && putSealed(p, s, all);
+        }
         if (b.empty()) return p.remove(k.nvs) || !p.isKey(k.nvs);
         return p.putBytes(k.nvs, b.data(), b.size()) == b.size();
       }, err))
