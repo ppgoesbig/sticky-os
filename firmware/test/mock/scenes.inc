@@ -260,4 +260,14 @@ int main() {
     GFXcanvas1 c(480, 800); dayFace(c, 480, 800, g, &ClockDigits200, &ClockDigits240, &FreeSansBold18pt7b, &FreeSans12pt7b); save(c, "sleep_port.pbm"); }
   { GFXcanvas1 c(800, 480); nightSky(c, 800, 480, 20261206); save(c, "night_land.pbm"); }
   { GFXcanvas1 c(480, 800); nightSky(c, 480, 800, 20261206); save(c, "night_port.pbm"); }
+  { lockdraw::Fonts lf = {&FreeSansBold18pt7b, &FreeSansBold12pt7b, &FreeSansBold9pt7b};
+    { GFXcanvas1 c(800, 480); c.fillScreen(PAPER); lockdraw::pad(c, 800, 480, lf, "Enter your PIN", 3, "", "", "Forgot?", "Del"); save(c, "lock_land.pbm"); }
+    { GFXcanvas1 c(800, 480); c.fillScreen(PAPER); lockdraw::pad(c, 800, 480, lf, "Enter your PIN", 0, "Too many tries. Wait 15 min.", "", "Forgot?", "Del"); save(c, "lock_wait.pbm"); }
+    { GFXcanvas1 c(480, 800); c.fillScreen(PAPER); lockdraw::pad(c, 480, 800, lf, "Enter your PIN", 3, "Wrong PIN", "", "Forgot?", "Del"); save(c, "lock_port.pbm"); }
+    { GFXcanvas1 c(800, 480); c.fillScreen(PAPER); lockdraw::asleep(c, 800, 480, lf, "Locked", "Press OK, then enter your PIN"); save(c, "lock_asleep.pbm"); }
+    { GFXcanvas1 c(60, 60); c.fillScreen(PAPER); lockdraw::padlock(c, 30, 30, 28); save(c, "lock_icon.pbm"); }
+    // How wide the Settings rows' words are: the inset pages cut them with "..." (275 px on a link row, bold titles too).
+    for (const char *t : {"After 12 h untouched", "24, each restarts the countdown", "Open a network to trust it", "Decrypts your data again", "Tap to restart and try again"})
+      printf("mock: %d px of 275: %s\n", textWidth(*new GFXcanvas1(1000, 8), &FreeSans9pt7b, t), t);
+  }
 }

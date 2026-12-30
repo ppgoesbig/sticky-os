@@ -29,11 +29,12 @@ static std::vector<int> vqIds() {
   if (!dir || !dir.isDirectory()) return ids;
   for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
     String name = f.name();
-    name = name.substring(name.lastIndexOf('/') + 1);
+    name = boardlock::plainName(name.substring(name.lastIndexOf('/') + 1));
     int id = name.toInt();
     if (id > 0 && name.endsWith(".pcm")) ids.push_back(id);
   }
   std::sort(ids.begin(), ids.end());
+  ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
   return ids;
 }
 
@@ -44,8 +45,7 @@ static String vqInfoPath(int id) {
 }
 
 static void vqInfoWrite(int id, const VoiceInfo &info) {
-  File f = LittleFS.open(vqInfoPath(id), "w");
-  if (!f || f.write((const uint8_t *)&info, sizeof info) != sizeof info) Serial.printf("voice queue: no info kept for note %d\n", id);
+  if (!boardlock::fileWrite(vqInfoPath(id).c_str(), &info, sizeof info)) Serial.printf("voice queue: no info kept for note %d\n", id);
 }
 
 // A recording with no info of its own (kept by an older firmware): its file's
@@ -53,19 +53,20 @@ static void vqInfoWrite(int id, const VoiceInfo &info) {
 static VoiceInfo vqInfoMake(int id) {
   VoiceInfo info = {};
   info.magic = VOICE_INFO_MAGIC;
-  File f = LittleFS.open(vqPath(id), "r");
-  if (!f) return info;
+  time_t at = 0;
+  if (LittleFS.exists(vqPath(id))) at = LittleFS.open(vqPath(id), "r").getLastWrite();  // (an encrypted one's time isn't its own)
+  boardlock::Bytes f;
+  if (!boardlock::fileRead(vqPath(id).c_str(), f)) return info;
   size_t samples = f.size() / 2;
   info.ms = samples / 16;
-  time_t at = f.getLastWrite();
   if (at > 1700000000) info.at = at;
-  static int16_t part[1024];  // not on the loop's stack
+  static int16_t part[1024];  // not on the loop's stack; and the file's bytes may lie at an odd address
   float levels[VOICE_BARS] = {};
   for (int i = 0; i < VOICE_BARS; i++) {
     size_t from = voiceBarAt(samples, i), n = min(voiceBarAt(samples, i + 1) - from, sizeof part / 2);
-    if (f.seek(from * 2)) levels[i] = voiceLevel(part, f.read((uint8_t *)part, n * 2) / 2);
+    memcpy(part, f.data() + from * 2, n * 2);
+    levels[i] = voiceLevel(part, n);
   }
-  f.close();
   voiceScale(levels, info.bars);
   vqInfoWrite(id, info);
   return info;
@@ -73,9 +74,10 @@ static VoiceInfo vqInfoMake(int id) {
 
 static VoiceInfo vqInfo(int id) {
   VoiceInfo info = {};
-  File f = LittleFS.exists(vqInfoPath(id)) ? LittleFS.open(vqInfoPath(id), "r") : File();
-  bool ok = f && f.read((uint8_t *)&info, sizeof info) == sizeof info && info.magic == VOICE_INFO_MAGIC;
-  if (f) f.close();
+  boardlock::Bytes f;
+  bool ok = boardlock::fileRead(vqInfoPath(id).c_str(), f) && f.size() == sizeof info;
+  if (ok) memcpy(&info, f.data(), sizeof info);
+  ok = ok && info.magic == VOICE_INFO_MAGIC;
   return ok ? info : vqInfoMake(id);
 }
 
@@ -94,8 +96,8 @@ static const std::vector<VoiceStored> &voiceQueueStored() {
 static void vqChanged() { vqCountCache = -1, vqStoredKnown = false; }
 
 static void vqRemove(int id) {
-  if (LittleFS.exists(vqInfoPath(id))) LittleFS.remove(vqInfoPath(id));  // first: a recording never gets another's
-  LittleFS.remove(vqPath(id));
+  boardlock::fileRemove(vqInfoPath(id).c_str());  // first: a recording never gets another's
+  boardlock::fileRemove(vqPath(id).c_str());
   vqChanged();
 }
 
@@ -114,11 +116,7 @@ static bool voiceQueueSave(const int16_t *pcm, size_t samples) {
   }
   LittleFS.mkdir("/voiceq");
   int id = ids.empty() ? 1 : ids.back() + 1;
-  File f = LittleFS.open(vqPath(id), "w");
-  bool ok = f && f.write((const uint8_t *)pcm, bytes) == bytes;
-  if (f) f.close();
-  if (!ok) {
-    LittleFS.remove(vqPath(id));
+  if (!boardlock::fileWrite(vqPath(id).c_str(), pcm, bytes)) {
     Serial.println("voice queue: couldn't save the note");
     return false;
   }
@@ -179,11 +177,10 @@ static void voiceQueueTick() {
   if (!netUp() || !notesAiConfigured() || voiceBusy || notesPending() || notesBusy() || setupMode) return;
   auto ids = vqIds();
   if (ids.empty()) return void(vqCountCache = 0);
-  File f = LittleFS.open(vqPath(ids[0]), "r");
-  size_t bytes = f ? f.size() : 0;
-  int16_t *pcm = bytes ? (int16_t *)heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM) : nullptr;
-  bool ok = pcm && f.read((uint8_t *)pcm, bytes) == bytes;
-  if (f) f.close();
+  boardlock::Bytes f;
+  bool ok = boardlock::fileRead(vqPath(ids[0]).c_str(), f) && f.size();
+  size_t bytes = f.size();
+  int16_t *pcm = ok ? (int16_t *)f.take() : nullptr;  // the job frees it
   if (!ok) {  // unreadable: it would block the rest
     free(pcm);
     vqRemove(ids[0]);

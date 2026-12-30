@@ -153,13 +153,13 @@ static void sleepFaceRender(bool full) {
 }
 
 // The time to wake by, as the board goes to sleep: the next minute (or 15,
-// 30, 60), or 6 AM at night.
+// 30, 60), or 6 AM at night. And when the lock is due, if that comes first.
 static void ambientArm() {
   int minutes = AMBIENT_MIN[settings.ambientChoice];
-  if (settings.sleepFace != 1 || !minutes) return;
+  uint64_t s = 0;  // 0: no wake for the clock
   time_t t = time(nullptr);
-  uint64_t s;
-  if (!timeKnown()) s = (uint64_t)minutes * 60;
+  if (settings.sleepFace != 1 || !minutes) s = 0;
+  else if (!timeKnown()) s = (uint64_t)minutes * 60;
   else if (faceNight) {
     struct tm m = *localtime(&t);
     if (m.tm_hour >= NIGHT_FROM) m.tm_mday++;  // mktime carries it into the next month
@@ -170,8 +170,14 @@ static void ambientArm() {
     int toMinute = 60 - (int)(t % 60) + 1;
     s = (uint64_t)(minutes - 1) * 60 + toMinute;
   }
+  bool forClock = s > 0;
+  if (boardlock::on() && boardlock::open()) {  // and when the PIN is due, to look for a trusted network or lock
+    uint64_t due = boardlock::secondsLeft() + 2;
+    if (!s || due < s) s = due, forClock = false;
+  }
+  if (!s) return;
   esp_sleep_enable_timer_wakeup(s * 1000000ULL);
-  Serial.printf("power: wakes by itself in %llu s to redraw the clock\n", (unsigned long long)s);
+  Serial.printf("power: wakes by itself in %llu s to %s\n", (unsigned long long)s, forClock ? "redraw the clock" : "see to the lock");
 }
 
 // setup(), on a wake by the timer: redraw what changed and sleep again, no

@@ -286,3 +286,49 @@ S(S_ZONE_TAKE, "Use %s?")  // the offered zone, bold 12pt: "Use Central (Chicago
 S(S_ZONE_TAKE_HINT, "It's %s there. Tap to switch.")  // "It's 9:12 PM there."
 S(S_ZONE_NOW, "Now")  // a zone that isn't on the list: its rule and time
 S(S_ZONE_PICK, "Or pick one")  // a header over the list
+S(S_SET_LOCK, "Lock")  // Settings: a row and its page
+S(S_LOCK_IS_OFF, "Off")
+S(S_LOCK_WHAT, "A 6-digit PIN that Sticky asks for only after 12 hours untouched, or when it starts from off. Your notes, chats, recordings, habits, passwords and keys are encrypted with it. Forget the PIN and they are gone, so back up your notes first (Files over WiFi).")
+S(S_LOCK_SET, "Set a PIN")
+S(S_LOCK_SET_HINT, "Turns the lock on")
+S(S_LOCK_AFTER, "Ask for the PIN")
+S(S_LOCK_AFTER_V, "After %d h untouched")  // 9pt, ~270 px
+S(S_LOCK_CAP, "It also asks after %d days in use without the PIN or a trusted WiFi.")
+S(S_LOCK_TRUSTED, "Trusted WiFi")
+S(S_LOCK_TRUSTED_N, "%d, each restarts the countdown")  // 9pt, ~270 px
+S(S_LOCK_TRUSTED_NONE, "Open a network to trust it")
+S(S_LOCK_PARTLY, "Not all encrypted yet")
+S(S_LOCK_PARTLY_HINT, "Tap to restart and try again")
+S(S_LOCK_NOW, "Lock now")
+S(S_LOCK_CHANGE, "Change PIN")
+S(S_LOCK_OFF, "Turn off")
+S(S_LOCK_OFF_HINT, "Decrypts your data again")
+S(S_LOCK_TRUST, "Trusted")  // a network's page: a switch
+S(S_LOCK_TRUST_HINT, "Joining it restarts the lock's countdown")
+S(S_LOCK_TRUST_OPEN, "Only a network with a password can be trusted")
+S(S_LOCK_NET_TRUSTED, ", trusted")  // after a network's "Saved" in the list
+S(S_LOCK_ENTER, "Enter your PIN")  // over the keypad, bold 18pt, ~430 px
+S(S_LOCK_NEW, "Choose a PIN")
+S(S_LOCK_AGAIN, "Type it once more")
+S(S_LOCK_FORGOT_KEY, "Forgot?")  // a key, bold 9pt, ~80 px
+S(S_LOCK_CHECKING, "Checking...")
+S(S_LOCK_WRONG, "Wrong PIN")
+S(S_LOCK_WAIT, "Too many tries. Wait %d min.")
+S(S_LOCK_WAIT_SOON, "Too many tries. Wait a moment.")
+S(S_LOCK_WEAK, "Too easy to guess. Pick another.")
+S(S_LOCK_DIFFERENT, "They didn't match. Start again.")
+S(S_LOCK_CANT, "Couldn't set it: %s")
+S(S_LOCK_BROKEN, "The chip didn't answer. Try again.")
+S(S_LOCK_CHIP, "One permanent step")
+S(S_LOCK_CHIP_BODY, "Sticky will store a secret key inside its chip, so your data can only be opened on this board. This can't be undone, even if you turn the lock off later. It doesn't get in the way of anything: updates and your own builds still install as before.")
+S(S_LOCK_CHIP_YES, "Continue")
+S(S_LOCK_FORGOT, "Forgot your PIN?")
+S(S_LOCK_FORGOT_BODY, "Without it, your private data can't be opened. You can erase it and start again: notes, chats, recordings, habits, and all settings with their passwords and keys. Photos, recipes and the SD card stay.")
+S(S_LOCK_ERASE, "Erase")
+S(S_LOCK_ERASE_SURE, "Tap again to erase")
+S(S_LOCK_ERASING, "Erasing...")
+S(S_LOCK_LOCKED, "Locked")
+S(S_LOCK_ASLEEP, "Press OK, then enter your PIN")
+S(S_LOCK_TURNING_ON, "Encrypting your data")
+S(S_LOCK_TURNING_OFF, "Turning the lock off")
+S(S_LOCK_MOMENT, "This takes a moment")

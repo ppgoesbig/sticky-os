@@ -41,6 +41,10 @@ jobs:
         run: firmware/test/measure/run.sh
       - name: Notes' import (backups and lists)
         run: firmware/test/notesimport/run.sh
+      - name: The lock (encryption, when it asks, power cuts while it changes over)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq libmbedtls-dev
+          firmware/test/lock/run.sh
       - name: Translations
         run: firmware/test/i18n/run.sh
       - name: Books (readers, pager, library, fonts)

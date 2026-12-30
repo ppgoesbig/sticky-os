@@ -302,17 +302,17 @@ static void filesChats() {
   FilesOut out;
   out.print("# Ask chats\n");
   for (int id : askChatIds()) {
-    File f = LittleFS.open(askPath(id), "r");
-    if (!f) continue;
-    auto head = askHeadFields(f.readStringUntil('\n'));
+    boardlock::Bytes f;
+    String line;
+    if (!boardlock::fileRead(askPath(id).c_str(), f) || !f.line(line)) continue;
+    auto head = askHeadFields(line);
     if (head.size() < 6 || head[0] != "v1") continue;
     char d[32] = "";
     time_t t = strtoul(head[2].c_str(), nullptr, 10);
     if (t) strftime(d, sizeof d, "%Y-%m-%d %H:%M, ", localtime(&t));
     out.print("\n## " + askUnesc(head[5]) + "\n\n_" + d + askModelName(head[1]) + "_\n\n");
     int q = 0;
-    while (f.available()) {
-      String line = f.readStringUntil('\n');
+    while (f.line(line)) {
       if (line.startsWith("Q\t")) out.print("**Q" + String(++q) + ":** " + askUnesc(line.substring(2)) + "\n\n");
       else if (line.startsWith("A\t")) out.print(askUnesc(line.substring(2)) + "\n\n");
       else if (line.startsWith("R\t")) out.print("_(A reply to Q" + String(line.substring(2).toInt() + 1) + ")_\n\n");

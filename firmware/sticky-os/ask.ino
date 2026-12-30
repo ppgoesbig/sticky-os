@@ -155,11 +155,12 @@ static std::vector<int> askChatIds() {
   if (!dir || !dir.isDirectory()) return ids;
   for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
     String name = f.name();
-    name = name.substring(name.lastIndexOf('/') + 1);  // "000012.txt"
+    name = boardlock::plainName(name.substring(name.lastIndexOf('/') + 1));  // "000012.txt"
     int id = name.toInt();
     if (id > 0 && name.endsWith(".txt")) ids.push_back(id);
   }
   std::sort(ids.begin(), ids.end(), [](int a, int b) { return a > b; });
+  ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
   return ids;
 }
 
@@ -185,22 +186,21 @@ static void askSave() {
     prefs.putInt("askseq", askChatId);
     askChatStarted = now;
     auto ids = askChatIds();
-    for (size_t i = ASK_KEEP_CHATS - 1; i < ids.size(); i++) LittleFS.remove(askPath(ids[i]));
+    for (size_t i = ASK_KEEP_CHATS - 1; i < ids.size(); i++) boardlock::fileRemove(askPath(ids[i]).c_str());
   }
   LittleFS.mkdir("/ask");
-  File f = LittleFS.open(askPath(askChatId), "w");
-  if (!f) {
+  char head[96];
+  snprintf(head, sizeof head, "\t%lu\t%lu\t%u\t", (unsigned long)askChatStarted, (unsigned long)now, (unsigned)askTurns.size());
+  String all = "v1\t" + String(askModelId()) + head + askEsc(askTurns[0].q.substring(0, 160)) + "\n";
+  for (size_t i = 0; i < askTurns.size(); i++) {
+    const AskTurn &t = askTurns[i];
+    all += "Q\t" + askEsc(t.q) + "\nA\t" + askEsc(t.a) + "\n";
+    if (t.parent != (int)i - 1) all += "R\t" + String(t.parent) + "\n";
+  }
+  if (!boardlock::fileWrite(askPath(askChatId).c_str(), all.c_str(), all.length())) {
     Serial.println("ask: can't save the chat");
     return;
   }
-  f.printf("v1\t%s\t%lu\t%lu\t%u\t", askModelId().c_str(), (unsigned long)askChatStarted, (unsigned long)now, (unsigned)askTurns.size());
-  f.print(askEsc(askTurns[0].q.substring(0, 160)) + "\n");
-  for (size_t i = 0; i < askTurns.size(); i++) {
-    const AskTurn &t = askTurns[i];
-    f.print("Q\t" + askEsc(t.q) + "\nA\t" + askEsc(t.a) + "\n");
-    if (t.parent != (int)i - 1) f.printf("R\t%d\n", t.parent);
-  }
-  f.close();
   prefs.putInt("askopen", askChatId);
 }
 
@@ -215,13 +215,13 @@ static void askNew() {
 
 // A saved chat back on screen; false: it couldn't be read.
 static bool askLoad(int id) {
-  File f = LittleFS.open(askPath(id), "r");
-  if (!f) return false;
-  auto head = askHeadFields(f.readStringUntil('\n'));
+  boardlock::Bytes f;
+  String line;
+  if (!boardlock::fileRead(askPath(id).c_str(), f) || !f.line(line)) return false;
+  auto head = askHeadFields(line);
   if (head.size() < 3 || head[0] != "v1") return false;
   askNew();
-  while (f.available()) {
-    String line = f.readStringUntil('\n');
+  while (f.line(line)) {
     if (line.startsWith("Q\t")) askTurns.push_back({askUnesc(line.substring(2)), "", (int)askTurns.size() - 1});
     else if (line.startsWith("A\t") && askTurns.size()) askTurns.back().a = askUnesc(line.substring(2));
     else if (line.startsWith("R\t") && askTurns.size()) {
@@ -251,10 +251,10 @@ static void askStart() {
   askPrefsLoad();
   if (!askTurns.empty() || !prefs.isKey("askopen") || !timeKnown()) return;
   int id = prefs.getInt("askopen", 0);
-  File f = LittleFS.open(askPath(id), "r");
-  if (!f) return;
-  auto head = askHeadFields(f.readStringUntil('\n'));
-  f.close();
+  boardlock::Bytes f;
+  String line;
+  if (!boardlock::fileRead(askPath(id).c_str(), f) || !f.line(line)) return;
+  auto head = askHeadFields(line);
   uint32_t saved = head.size() > 3 ? strtoul(head[3].c_str(), nullptr, 10) : 0;
   if (saved && (uint32_t)time(nullptr) - saved < 2 * 3600) askLoad(id);
 }
@@ -271,16 +271,17 @@ static std::vector<AskChatInfo> askIndex;
 static void askIndexLoad() {
   askIndex.clear();
   for (int id : askChatIds()) {
-    File f = LittleFS.open(askPath(id), "r");
-    if (!f) continue;
-    auto head = askHeadFields(f.readStringUntil('\n'));
+    boardlock::Bytes f;
+    String line;
+    if (!boardlock::fileRead(askPath(id).c_str(), f) || !f.line(line)) continue;
+    auto head = askHeadFields(line);
     if (head.size() < 6 || head[0] != "v1") continue;
     askIndex.push_back({id, (uint32_t)strtoul(head[2].c_str(), nullptr, 10), (int)head[4].toInt(), head[1], askUnesc(head[5])});
   }
 }
 
 static void askClearAll() {
-  for (int id : askChatIds()) LittleFS.remove(askPath(id));
+  for (int id : askChatIds()) boardlock::fileRemove(askPath(id).c_str());
   prefs.remove("askopen");
   askIndex.clear();
   askNew();

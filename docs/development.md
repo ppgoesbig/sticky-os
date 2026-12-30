@@ -113,6 +113,12 @@ Moving from the old 8 MB layout empties LittleFS. Back up the notes first
 with the serial command `fsget /notes.txt`, and put them back with
 `fsput /notes.txt <base64>` (then restart).
 
+With the fork's lock on (Settings > Lock), private files are encrypted beside
+their old names (`/notes.txt.x`) and the private settings are one blob
+(`sealed`) in each settings slot; `fsget` gives the encrypted bytes. See
+`boardlock.h`, `sealbox.h` and `lockrule.h`; the tests, with a power cut at
+every write, are in `firmware/test/lock` (they need mbedTLS: `libmbedtls-dev`).
+
 **Releases.** Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: it
 builds that version in CI (never with the git-ignored seed files) and
 publishes `sticky-os.bin` (the app, for updates), `sticky-os.bin.sha256`, and

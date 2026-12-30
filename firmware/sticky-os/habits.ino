@@ -48,10 +48,10 @@ static void habitsLoad() {
   if (habitsLoaded) return;
   habitsLoaded = true;
   habits.clear();
-  File f = LittleFS.open(HABITS_FILE, "r");
-  if (!f) return;
-  while (f.available() && (int)habits.size() < HABITS_MAX) {
-    String line = f.readStringUntil('\n');
+  boardlock::Bytes f;
+  String line;
+  if (!boardlock::fileRead(HABITS_FILE, f)) return;
+  while ((int)habits.size() < HABITS_MAX && f.line(line)) {
     int tab = line.indexOf('\t');
     if (tab <= 0) continue;
     Habit h;
@@ -67,23 +67,20 @@ static void habitsLoad() {
     }
     habits.push_back(h);
   }
-  f.close();
   Serial.printf("habits: %d loaded\n", (int)habits.size());
 }
 
 static void habitsSave() {
-  File f = LittleFS.open(HABITS_FILE, "w");
-  if (!f) return (void)Serial.println("habits: can't write /habits.txt");
+  String all;
   for (auto &h : habits) {
-    f.print(h.name);
-    f.print('\t');
+    all += h.name + "\t";
     for (size_t i = 0; i < h.done.size() && i < (size_t)HABIT_DAYS_KEPT; i++) {
-      if (i) f.print(',');
-      f.print(h.done[i]);
+      if (i) all += ',';
+      all += String(h.done[i]);
     }
-    f.print('\n');
+    all += '\n';
   }
-  f.close();
+  if (!boardlock::fileWrite(HABITS_FILE, all.c_str(), all.length())) Serial.println("habits: can't write /habits.txt");
 }
 
 static void habitToggle(int i, long day) {

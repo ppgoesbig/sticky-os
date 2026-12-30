@@ -72,6 +72,8 @@ static const int MAX_WIFI = 8;
 // trialBootFailed()) goes back to the previous slot if that one was ever confirmed.
 static const int TRIAL_BOOTS = 3;
 bool begin();
+void unlocked();  // fork: the lock (boardlock.h) opened: reads the private settings, which begin() couldn't
+bool convert();   // fork: the lock was turned on or off: both slots' private settings, encrypted or plain
 bool reverted();  // begin() just went back to the previous config
 
 // The trial, counted by the network code: a boot counts only when it tried
