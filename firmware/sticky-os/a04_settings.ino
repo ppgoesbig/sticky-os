@@ -289,8 +289,11 @@ static int listTextW(const ListRow &r) {
   return W - listTextX(r) - (control ? 90 : 28);
 }
 
+static bool relnotesHave();  // fork, fork_relnotes.ino: this and the next
+static int relnoteHeight(const ListRow &r);
 static int listRowHeight(const ListRow &r) {
-  if (r.kind == ROW_BRAND) return H - 34 - (BODY_Y + 6);  // the whole page (listPages())
+  if (r.kind == ROW_BRAND) return H - 34 - (BODY_Y + 6) - (relnotesHave() ? 56 : 0);  // the whole page (listPages()), but fork: What's new's row
+  if (r.kind == ROW_NOTE || r.kind == ROW_FOLD) return relnoteHeight(r);  // fork
   if (r.kind == ROW_GRAPH) return TALL ? 290 : 230;  // fork
   if (r.kind == ROW_HEADER) return 44;
   if (r.kind == ROW_BACK) return 58;
@@ -305,6 +308,7 @@ static std::vector<int> listPages(const std::vector<ListRow> &rows) {
   for (int i = 0; i < (int)rows.size(); i++) {
     int h = listRowHeight(rows[i]);
     if (rows[i].kind == ROW_HEADER && i + 1 < (int)rows.size()) h += listRowHeight(rows[i + 1]);
+    if (rows[i].kind == ROW_FOLD && rows[i].on && i + 1 < (int)rows.size()) h += listRowHeight(rows[i + 1]);  // fork: nor an open release
     if (y + h > bottom && i > starts.back()) {
       starts.push_back(i);
       y = BODY_Y + 6;
@@ -315,6 +319,7 @@ static std::vector<int> listPages(const std::vector<ListRow> &rows) {
 }
 
 static void drawAboutHome(int top, int h);
+static void relnoteDraw(const ListRow &r, int y);  // fork, fork_relnotes.ino
 
 static std::vector<ListRow> listShown;     // the rows of the page on screen, for taps
 static std::vector<std::pair<int, int>> listHit;  // their top and bottom on screen
@@ -339,6 +344,8 @@ static void drawList(const std::vector<ListRow> &rows) {
       drawAboutHome(y, h);
     } else if (r.kind == ROW_GRAPH) {  // fork
       batteryGraph(y, h);
+    } else if (r.kind == ROW_NOTE || r.kind == ROW_FOLD) {  // fork
+      relnoteDraw(r, y);
     } else if (r.kind == ROW_BACK) {
       thickLine(LIST_LEFT + 12, y + 20, LIST_LEFT + 2, y + 30, 3);
       thickLine(LIST_LEFT + 2, y + 30, LIST_LEFT + 12, y + 40, 3);
@@ -755,7 +762,7 @@ static std::vector<ListRow> settingsRows() {
       add(ROW_LINK, SP_KEY_UP, SI_KEY_UP, T(S_SET_KEY_UP), keyActionName(settings.upApp));
       add(ROW_LINK, SP_KEY_DOWN, SI_KEY_DOWN, T(S_SET_KEY_DOWN), keyActionName(settings.downApp));
       add(ROW_HEADER, -1, -1, "", "");
-      add(ROW_SWITCH, 100, SI_SOUND, T(S_BUTTON_SOUNDS), T(settings.sound ? S_SOUND_ON : S_SOUND_OFF), settings.sound);
+      add(ROW_SWITCH, 100, SI_SOUND, T(S_BUTTON_SOUNDS), T(settings.mute ? S_SOUND_MUTED : settings.sound ? S_SOUND_ON : S_SOUND_OFF), settings.sound);
       return rows;
     case SP_AI:
       add(ROW_BACK, -1, -1, T(S_SET_AI), "");
@@ -1110,9 +1117,17 @@ static void settingsTap(int x, int y) {
 
 // ---- About
 
+static void relnoteRows(std::vector<ListRow> &rows);  // fork, fork_relnotes.ino: this and the next
+static void relnoteTap(int id);
+
 static std::vector<ListRow> aboutRows() {
   std::vector<ListRow> rows;
+  if (aboutNotes) {  // fork
+    relnoteRows(rows);
+    return rows;
+  }
   rows.push_back({ROW_BRAND, -1, -1, "", "", false});
+  if (relnotesHave()) rows.push_back({ROW_LINK, 0, -1, T(S_ABOUT_NEW), "", false});  // fork: at the foot of the first page
   for (auto &line : aboutLines()) rows.push_back({ROW_INFO, -1, -1, line.first, line.second, false});
   return rows;
 }
@@ -1120,7 +1135,8 @@ static std::vector<ListRow> aboutRows() {
 // About's first page: the logo, what Sticky OS is (and that Seeed didn't
 // make it), and where it lives: the website (also as a QR code), the source
 // and the videos. In landscape the code is on the right; in portrait under
-// the addresses. The rest of About follows a page at a time.
+// the addresses. The rest of About follows a page at a time. Fork: What's new
+// is the row under all this, so the lines are closer and the code gives way.
 static void drawAboutHome(int top, int h) {
   int x = LIST_LEFT + 4, qr = 240;  // the code's square, its quiet zone included
   int qx = TALL ? (W - qr) / 2 : W - qr - 24, width = TALL ? W - 2 * x : qx - x - 16;
@@ -1136,12 +1152,25 @@ static void drawAboutHome(int top, int h) {
   for (auto &home : homes) {
     text(x, y + 12, &FreeSans9pt7b, T(home.label));
     text(x, y + 40, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, home.where, width).c_str());
-    y += 58;
+    y += 54;
   }
   int qy = TALL ? y + 8 : top + 14;
-  if (qy + qr + 32 > top + h) return;  // no room: the address is there in words
+  int side = min(qr, top + h - 32 - qy);
+  qx += (qr - side) / 2, qr = side;
+  if (qr < 160) return;  // no room: the address is there in words
   drawQr(qx, qy, qr, SITE_URL);
   textCentre(qx + qr / 2, qy + qr + 22, &FreeSans9pt7b, SITE_URL_SHORT);
 }
 
 static void drawAbout() { drawList(aboutRows()); }
+
+// Fork: What's new, its releases, and its way back. (Nothing else to tap: swipe or OK turns the pages.)
+static void aboutTap(int y) {
+  int i = listRowAt(y);
+  if (i < 0) return;
+  ListRow r = listShown[i];
+  if (r.kind == ROW_FOLD) relnoteTap(r.id);
+  else if (r.kind == ROW_LINK || r.kind == ROW_BACK) aboutNotes = r.kind == ROW_LINK, relnoteOpen = 0, listPage = 0;
+  else return;
+  render(false);
+}

@@ -183,7 +183,11 @@ static void drawTimer() {
     String all = phase + "   " + line;
     utf8Copy(line, all.c_str(), sizeof line);
   }
-  textCentre(W / 2, below + (TALL ? 60 : 40), TALL ? &FreeSansBold18pt7b : &FreeSansBold12pt7b, line);
+  const GFXfont *endFont = TALL ? &FreeSansBold18pt7b : &FreeSansBold12pt7b;
+  int endY = below + (TALL ? 60 : 40), mark = settings.mute ? 40 : 0;  // fork: muted, a crossed-out speaker after it: it won't ring
+  if (textW(endFont, line) + mark > W - 32) endFont = &FreeSansBold12pt7b;
+  textCentre((W - mark) / 2, endY, endFont, line);
+  if (mark) fdraw::iconSound(*canvas, (W - mark + textW(endFont, line)) / 2 + 26, endY - (endFont == &FreeSansBold12pt7b ? 8 : 12), 26, false, INK);
 
   for (int i = 0; i < 3; i++) {
     int bx, by, w, h;
@@ -218,9 +222,53 @@ static void timerTap(int x, int y) {
   }
 }
 
-// The time is up: show the timer whatever is on screen, and ring (even with sounds off).
+// Fork: the whole screen the other way round, black for white.
+static void flashFlip() {
+  uint8_t *b = canvas->getBuffer();
+  for (size_t i = 0, n = (W + 7) / 8 * H; i < n; i++) b[i] ^= 0xFF;
+  catchTaps = true;   // a tap during the refresh counts (fork_taps.ino)
+  showMoving = true;  // never the slow, clean refresh half way
+  show(false);
+}
+
+// Fork: the picture on screen flashes, `flashes` times black and back, about one a
+// second, with `beeps` beeps each time unless muted. A button or a tap stops it, and does
+// nothing else. A clean refresh at the end takes off the ghosts.
+static void timerAlert(int flashes, int beeps, int beepMs, int everyMs) {
+  upPresses = downPresses = okPresses = 0;  // counted by their interrupts, also during a refresh
+  GTPoint points[GT911::kMaxTouchPoints];
+  auto stopped = [&] {
+    return upPresses || downPresses || okPresses || tapCatch.count || tapCatch.down || (touchOk && touch.read_points(points) > 0);
+  };
+  bool stop = false;
+  for (int i = 0; i < flashes && !stop; i++) {
+    flashFlip();
+    stop = stopped();
+    for (int k = 0; k < beeps && !stop; k++) {
+      if (!settings.mute) tone(PIN_BUZZER, 2800, beepMs);
+      delay(everyMs);
+      stop = stopped();
+    }
+    noTone(PIN_BUZZER);
+    flashFlip();
+    stop = stop || stopped();
+  }
+  if (stop) {  // let go first, so that it isn't also a press or a tap
+    for (uint32_t t = millis(); millis() - t < 1500 &&
+         (digitalRead(PIN_BTN_OK) == LOW || digitalRead(PIN_BTN_UP) == LOW || digitalRead(PIN_BTN_DOWN) == LOW);) delay(20);
+    if (touchOk) waitForLift();
+  }
+  tapCatch.count = 0, tapCatch.down = false;
+  render(true);
+  upPresses = downPresses = okPresses = 0;
+  lastActivity = millis();
+}
+
+// The time is up: show the timer whatever is on screen, flash it (fork: muted or not)
+// and ring (even with button sounds off, but not when muted).
 static void timerRing() {
-  if (pomoOn) {  // fork: the Focus cycle goes on by itself, with a short ring
+  bool focus = pomoOn;
+  if (focus) {  // fork: the Focus cycle goes on by itself, with a short ring
     if (pomoBreak) {
       if (pomoRound >= POMO_ROUNDS) pomoRound = 0;
       pomoRound++;
@@ -231,38 +279,19 @@ static void timerRing() {
       pomoPhase(pomoRound >= POMO_ROUNDS ? POMO_LONG_MIN : POMO_BREAK_MIN);
     }
     Serial.printf("timer: focus cycle, %s %d\n", pomoBreak ? "break after" : "focus", pomoRound);
-    screen = SCREEN_APP;
-    app = APP_TIMER;
-    noteOpen = -1;
-    render(false);
-    for (int k = 0; k < (pomoBreak ? 2 : 3); k++) {
-      tone(PIN_BUZZER, 2800, 120);
-      delay(220);
-    }
-    noTone(PIN_BUZZER);
-    lastActivity = millis();
-    return;
+  } else {
+    timerRunning = false;
+    timerSave();
+    time_t t = time(nullptr);
+    char line[64];
+    tStrftime(line, sizeof line, T(timeKnown() ? S_TIMER_UP_AT : S_TIMER_UP), localtime(&t));
+    timerSay = line;
+    Serial.println("timer: ringing");
   }
-  timerRunning = false;
-  timerSave();
-  time_t t = time(nullptr);
-  char line[64];
-  tStrftime(line, sizeof line, T(timeKnown() ? S_TIMER_UP_AT : S_TIMER_UP), localtime(&t));
-  timerSay = line;
-  Serial.println("timer: ringing");
   screen = SCREEN_APP;
   app = APP_TIMER;
   noteOpen = -1;
   render(false);
-  for (int round = 0; round < 4; round++) {
-    for (int k = 0; k < 3; k++) {
-      tone(PIN_BUZZER, 2800, 90);
-      delay(160);
-    }
-    noTone(PIN_BUZZER);
-    delay(500);
-    if (digitalRead(PIN_BTN_OK) == LOW || digitalRead(PIN_BTN_UP) == LOW || digitalRead(PIN_BTN_DOWN) == LOW) break;
-  }
-  noTone(PIN_BUZZER);
-  lastActivity = millis();
+  if (focus) timerAlert(2, pomoBreak ? 2 : 3, 120, 220);
+  else timerAlert(4, 3, 90, 160);
 }
