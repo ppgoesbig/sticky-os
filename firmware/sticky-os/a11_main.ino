@@ -1265,9 +1265,9 @@ void setup() {
   // Fork (v1.16): the clock's minute, as early as it can be: no files, apps or radio started.
   if (ambient && !setupMode) ambientWake();  // doesn't return
   // The boot screen, the right way up, after a start from off or a restart:
-  // a full refresh, so the screen that follows can be a quick partial one.
-  bool bootShown = screenOk && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_UNDEFINED;
-  if (bootShown) {
+  // a full refresh, and so is the screen that follows (fork: the boot screen is
+  // black, and a partial one over it would leave its ghost).
+  if (screenOk && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_UNDEFINED) {
     drawBoot();
     show(true);
   }
@@ -1331,7 +1331,7 @@ void setup() {
     xTaskCreatePinnedToCore(netTask, "net", 12288, nullptr, 1, &netTaskHandle, 0);
     notesWorkerBegin();
   }
-  render(!bootShown);  // on screen at once; the network fills things in as it answers
+  render(true);  // on screen at once; the network fills things in as it answers
   lastActivity = millis();
   beep(2000, 60);
   Serial.printf("sticky: ready%s, %u KB free, %u KB PSRAM free\n", setupMode ? " (Bluetooth setup mode)" : "",

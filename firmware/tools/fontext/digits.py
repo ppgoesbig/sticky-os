@@ -18,7 +18,7 @@ height (yAdvance) is the digits' height.
 import sys
 from PIL import ImageFont
 
-SIZES = [('ClockDigits240', 240), ('ClockDigits200', 200), ('ClockDigits178', 178), ('ClockDigits120', 120)]
+SIZES = [('ClockDigits240', 240), ('ClockDigits200', 200), ('ClockDigits178', 178), ('ClockDigits120', 120), ('ClockDigits72', 72)]
 FIRST, LAST = 0x2D, 0x3A
 CODE = 'CDFHJKLMNPRTVWXY'  # the letters Today Timer's codes are made of (LETTERS in its screens server)
 CODE_SIZES = [('CodeLetters80', 80)]

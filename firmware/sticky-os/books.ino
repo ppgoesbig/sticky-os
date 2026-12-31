@@ -1802,21 +1802,3 @@ void booksCommand(String cmd) {
     Serial.printf("book: unknown \"%s\"\n", cmd.c_str());
   }
 }
-
-// The app's icon: an open book.
-void booksIcon(int cx, int cy, int s) {
-  int w = s / 2, h = s * 70 / 100, t = max(3, s / 16), y = cy - h / 2;
-  for (int side = -1; side <= 1; side += 2) {
-    int x0 = cx, x1 = cx + side * w;
-    for (int k = 0; k < t; k++) {
-      canvas->drawLine(x0, y + 6 + k, x1, y + k, INK);           // the top edge, rising outwards
-      canvas->drawLine(x1 - side * k, y, x1 - side * k, y + h - 6, INK);  // the outer edge
-      canvas->drawLine(x0, y + h + k, x1, y + h - 6 + k, INK);   // the bottom edge
-    }
-    for (int l = 0; l < 3; l++) {  // lines of text
-      int ly = y + 16 + l * (h - 24) / 3;
-      thickLine(cx + side * 8, ly + 4, cx + side * (w - 10), ly, 2);
-    }
-  }
-  canvas->fillRect(cx - t / 2, y + 6, t, h, INK);  // the spine
-}

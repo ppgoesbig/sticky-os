@@ -313,13 +313,6 @@ static void gameIcon(int g, int cx, int cy, int s) {
   }
 }
 
-// The Games folder on the home screen: four of its games, small, like a phone's folder.
-static void gamesFolderIcon(int cx, int cy, int s) {
-  static const int SHOWN[4] = {GAME_2048, GAME_MEMORY, GAME_QUIZ, GAME_XO};
-  int mini = s * 44 / 100, step = s * 54 / 100;
-  for (int i = 0; i < 4; i++) gameIcon(SHOWN[i], cx - step / 2 + (i % 2) * step, cy - step / 2 + (i / 2) * step, mini);
-}
-
 // ---- the games shown (Settings -> Home screen can hide any)
 
 static bool gameShown(int g) { return !(settings.gamesHidden & (1u << g)); }

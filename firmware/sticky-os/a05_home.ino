@@ -19,160 +19,53 @@ static int openTasks() {
   return n;
 }
 
-static void quoteMarks(int x, int y, int r, uint16_t c);
-static void chefHat(int cx, int cy, int s, int t);
-
-// Each app's picture, drawn to fit a square of side s around cx, cy. Some
-// are live: the clock's hands, today's date, the sky outside, this week's usage.
-static void appIcon(int a, int cx, int cy, int s) {
-  int r = s / 2, t = max(3, s / 16);
-  time_t now_t = time(nullptr);
-  struct tm tm = *localtime(&now_t);
-  switch (a) {
-    case APP_CLOCK: {
-      ring(cx, cy, r, t);
-      for (int i = 0; i < 12; i += 3) {
-        float ang = i * PI / 6;
-        canvas->fillCircle(cx + sin(ang) * (r - t - 5), cy - cos(ang) * (r - t - 5), 2, INK);
-      }
-      int h = timeKnown() ? tm.tm_hour % 12 : 10, m = timeKnown() ? tm.tm_min : 10;
-      float ha = (h + m / 60.0f) * PI / 6, ma = m * PI / 30;
-      thickLine(cx, cy, cx + sin(ha) * r * 0.45f, cy - cos(ha) * r * 0.45f, t);
-      thickLine(cx, cy, cx + sin(ma) * r * 0.7f, cy - cos(ma) * r * 0.7f, t - 1);
-      canvas->fillCircle(cx, cy, t, INK);
-      break;
-    }
-    case APP_WEATHER: skyIcon(cx, cy, s, weather.ok ? weather.code : 2); break;
-    case APP_CALENDAR: {
-      int x = cx - r, y = cy - r + 4, w = s, h = s - 4;
-      canvas->fillRoundRect(x, y, w, h, 8, INK);
-      canvas->fillRoundRect(x + t, y + h / 4, w - 2 * t, h * 3 / 4 - t, 4, PAPER);
-      canvas->fillRoundRect(x + w / 4 - 3, y - 6, 7, 14, 3, INK);
-      canvas->fillRoundRect(x + w * 3 / 4 - 3, y - 6, 7, 14, 3, INK);
-      char day[4];
-      snprintf(day, sizeof day, "%d", timeKnown() ? tm.tm_mday : 1);
-      textCentre(cx, y + h - t - 8, &FreeSansBold18pt7b, day);
-      break;
-    }
-    case APP_NOTES: {
-      int x = cx - r + 4, y = cy - r;
-      canvas->fillRoundRect(x, y, s - 8, s, 7, INK);  // the page: a t px frame, as the other icons
-      canvas->fillRoundRect(x + t, y + t, s - 8 - 2 * t, s - 2 * t, 4, PAPER);
-      for (int i = 0; i < 3; i++) {
-        int ry = y + s * (22 + i * 26) / 100;
-        canvas->drawRect(x + 8, ry, 11, 11, INK);
-        canvas->drawRect(x + 9, ry + 1, 9, 9, INK);
-        if (i == 0) thickLine(x + 10, ry + 5, x + 13, ry + 9, 2), thickLine(x + 13, ry + 9, x + 19, ry - 1, 2);
-        canvas->fillRect(x + 25, ry + 4, s - 8 - 34, 4, INK);
-      }
-      break;
-    }
-    case APP_TIMER: {
-      int cyy = cy + 4, rr = r - 4;
-      ring(cx, cyy, rr, t);
-      canvas->fillRect(cx - 6, cy - r - 4, 12, 6, INK);
-      canvas->fillRect(cx - 2, cy - r, 4, 6, INK);
-      thickLine(cx + rr - 2, cyy - rr + 2, cx + rr + 4, cyy - rr - 4, 3);
-      // The part of the hour still to run, as a solid slice (a fan of thin triangles).
-      float part = timerRunning ? (timerSecondsLeft() % 3600) / 3600.0f : 0.25f, end = part * 2 * PI;
-      int sr = rr - t - 3;
-      for (float ang = 0; ang < end; ang += 0.12f) {
-        float to = min(ang + 0.12f, end);
-        canvas->fillTriangle(cx, cyy, cx + sin(ang) * sr, cyy - cos(ang) * sr, cx + sin(to) * sr, cyy - cos(to) * sr, INK);
-      }
-      thickLine(cx, cyy, cx, cyy - rr + t + 3, 3);
-      break;
-    }
-    case APP_PHOTOS: {
-      int x = cx - r, y = cy - r * 3 / 4, w = s, h = s * 3 / 4;
-      canvas->fillRoundRect(x, y, w, h, 7, INK);  // a solid frame: nested outlines leave nicks at the corners
-      canvas->fillRoundRect(x + t, y + t, w - 2 * t, h - 2 * t, 4, PAPER);
-      canvas->fillTriangle(x + t, y + h - t, x + w * 38 / 100, y + h * 40 / 100, x + w * 66 / 100, y + h - t, INK);
-      canvas->fillTriangle(x + w * 45 / 100, y + h - t, x + w * 70 / 100, y + h * 55 / 100, x + w - t, y + h - t, INK);
-      canvas->fillCircle(x + w * 74 / 100, y + h * 30 / 100, s / 12, INK);
-      break;
-    }
-    case APP_CLAUDE: {  // a gauge with this week's usage
-      int cyy = cy + r / 3, rr = r;
-      canvas->fillCircle(cx, cyy, rr, INK);
-      canvas->fillCircle(cx, cyy, rr - t - 1, PAPER);
-      canvas->fillRect(cx - rr - 1, cyy + 1, 2 * rr + 2, rr + 1, PAPER);
-      int pct = claude.ok ? constrain(claude.weekPct, 0, 100) : 0;
-      for (int i = 0; i <= 4; i++) {
-        float ang = PI - i * PI / 4;
-        thickLine(cx + cos(ang) * (rr - t - 4), cyy - sin(ang) * (rr - t - 4), cx + cos(ang) * (rr - t - 9),
-                  cyy - sin(ang) * (rr - t - 9), 2);
-      }
-      float ang = PI - pct * PI / 100;
-      thickLine(cx, cyy, cx + cos(ang) * (rr - t - 8), cyy - sin(ang) * (rr - t - 8), t);
-      canvas->fillCircle(cx, cyy, t + 1, INK);
-      canvas->fillRect(cx - rr, cyy + t + 6, 2 * rr, t, INK);
-      break;
-    }
-    case APP_SETTINGS: {  // a gear in outline, as the other icons: eight teeth on a ring, and the hub
-      int body = r * 70 / 100;
-      for (int i = 0; i < 8; i++) {
-        float ang = i * PI / 4;
-        thickLine(cx, cy, cx + cos(ang) * (r - 3), cy + sin(ang) * (r - 3), s / 6);
-      }
-      canvas->fillCircle(cx, cy, body, INK);
-      canvas->fillCircle(cx, cy, body - t, PAPER);
-      ring(cx, cy, body * 45 / 100, t);
-      break;
-    }
-    case APP_QUOTE: {  // a speech bubble with an opening quote mark
-      int x = cx - r, y = cy - r * 78 / 100, w = s, h = s * 68 / 100, tx = x + w * 22 / 100;
-      for (int k = 0; k < t; k++) canvas->drawRoundRect(x + k, y + k, w - 2 * k, h - 2 * k, 12 - k, INK);
-      canvas->fillTriangle(tx, y + h - t, tx + w * 26 / 100, y + h - t, tx - w * 4 / 100, y + h + s * 24 / 100, INK);
-      canvas->fillTriangle(tx + t, y + h - t, tx + w * 26 / 100 - t * 2, y + h - t, tx - w * 4 / 100 + t / 2 + 1, y + h + s * 24 / 100 - t * 2 - 2, PAPER);
-      quoteMarks(cx - s * 17 / 100, y + h * 66 / 100, max(4, s * 12 / 100), INK);
-      break;
-    }
-    case APP_RECIPES: chefHat(cx, cy, s, t); break;
-    case APP_GAMES: gamesFolderIcon(cx, cy, s * 135 / 100); break;  // a folder: four of its games, small
-    case APP_BOOKS: booksIcon(cx, cy, s); break;
-    case APP_SUBWAY: subwayIcon(cx, cy, s, t); break;  // fork (v1.16)
-    case APP_HABITS: habitsIcon(cx, cy, s, t); break;
-    case APP_HASS: hassIcon(cx, cy, s, t); break;
-    case APP_ASK: askIcon(cx, cy, s); break;
-    case APP_TODAY: todayAppIcon(cx, cy, s, t); break;
-    case APP_ABOUT: {
-      ring(cx, cy, r, t);
-      canvas->fillCircle(cx, cy - r * 45 / 100, t, INK);
-      canvas->fillRoundRect(cx - t / 2 - 1, cy - r * 18 / 100, t + 2, r * 70 / 100, 2, INK);
-      break;
-    }
+static appicons::Icon skyAppIcon(int code) {
+  switch (skyOf(code)) {
+    case SKY_CLEAR: return appicons::SUN;
+    case SKY_PARTLY: return appicons::PARTLY;
+    case SKY_CLOUD: return appicons::CLOUD;
+    case SKY_FOG: return appicons::FOG;
+    case SKY_SNOW: return appicons::SNOW;
+    case SKY_THUNDER: return appicons::THUNDER;
+    default: return appicons::RAIN;
   }
 }
 
-// Fork (v1.16.1): an app's icon at a list's size (Settings, 30-34 px), as it
-// looks on home. appIcon()'s lines, gaps and fonts are in pixels for home's
-// 54, so drawn small it came out different (a date too big for its page,
-// lines run together). Drawn at 54 off screen, then shrunk: a pixel is ink
-// where 40% of what it covers is.
-static void appIconSmall(int a, int cx, int cy, int s) {
-  static const int HOME = 54, SIDE = 100;  // room for the icons that reach past their square (Games, Calendar's rings)
-  static TextCanvas *big;
-  if (s >= HOME) return appIcon(a, cx, cy, s);
-  if (!big) big = new TextCanvas(SIDE, SIDE);
-  if (!big || !big->getBuffer()) return appIcon(a, cx, cy, s);
-  TextCanvas *screenCanvas = canvas;
-  canvas = big;
-  big->fillScreen(PAPER);
-  big->setTextColor(INK);
-  appIcon(a, SIDE / 2, SIDE / 2, HOME);
-  canvas = screenCanvas;
-  canvas->setTextColor(INK);
-  int d = (SIDE * s + HOME / 2) / HOME, x0 = cx - d / 2, y0 = cy - d / 2;
-  for (int dy = 0; dy < d; dy++) {
-    int sy0 = dy * SIDE / d, sy1 = max(sy0 + 1, (dy + 1) * SIDE / d);
-    for (int dx = 0; dx < d; dx++) {
-      int sx0 = dx * SIDE / d, sx1 = max(sx0 + 1, (dx + 1) * SIDE / d), inked = 0;
-      for (int y = sy0; y < sy1; y++)
-        for (int x = sx0; x < sx1; x++) inked += big->getPixel(x, y) == INK;
-      if (inked * 10 >= (sx1 - sx0) * (sy1 - sy0) * 4) canvas->drawPixel(x0 + dx, y0 + dy, INK);
-    }
+// Each app's picture, fitted to a square of side s around cx, cy: appicons.h draws
+// them all, at any size. Some are live: today's date, the sky outside, the time left
+// on the timer, this week's usage.
+static void appIcon(int a, int cx, int cy, int s) {
+  using namespace appicons;
+  time_t now_t = time(nullptr);
+  struct tm tm = *localtime(&now_t);
+  Live live;
+  live.big = &FreeSansBold18pt7b, live.mid = &FreeSansBold12pt7b, live.small = &FreeSansBold9pt7b;
+  if (timeKnown()) live.day = tm.tm_mday, live.hour = tm.tm_hour, live.minute = tm.tm_min;
+  Icon icon = ABOUT;
+  switch (a) {
+    case APP_CLOCK: icon = CLOCK; break;
+    case APP_WEATHER: icon = skyAppIcon(weather.ok ? weather.code : 2); break;
+    case APP_CALENDAR: icon = CALENDAR; break;
+    case APP_NOTES: icon = NOTES; break;
+    case APP_TIMER:
+      icon = TIMER;
+      if (timerRunning) live.part = (timerSecondsLeft() % 3600) / 3600.0f;  // the part of the hour still to run
+      break;
+    case APP_PHOTOS: icon = PHOTOS; break;
+    case APP_CLAUDE: icon = GAUGE, live.part = claude.ok ? constrain(claude.weekPct, 0, 100) / 100.0f : 0; break;
+    case APP_SETTINGS: icon = SETTINGS; break;
+    case APP_QUOTE: icon = QUOTE; break;
+    case APP_RECIPES: icon = RECIPES; break;
+    case APP_GAMES: icon = GAMES; break;
+    case APP_BOOKS: icon = BOOKS; break;
+    case APP_SUBWAY: icon = TRANSIT; break;
+    case APP_HABITS: icon = HABITS; break;
+    case APP_HASS: icon = HOUSE; break;
+    case APP_ASK: icon = ASK; break;
+    case APP_TODAY: icon = TODAY; break;
   }
+  draw(*canvas, icon, cx, cy, s, live, INK, PAPER);
+  canvas->setFont(nullptr);
 }
 
 // A number in a black disc at the icon's corner: open tasks, minutes left.
@@ -215,42 +108,47 @@ static std::vector<int> homeApps() {
   return out;
 }
 
-// Fork: no status bar over home (only its icons, top right), and a bigger widget,
-// still on the left: the time in the Clock's digits, then the date, the weather
-// and the next event. Portrait: one under another, the time under the icons.
-// Landscape: the time alone on the left, the rest beside it, under the icons;
-// low enough to keep three rows of apps.
+// Fork: no status bar over home (only its icons, top right), and a compact widget on
+// two edges and shared lines. The left edge (16 px in): the time, its top level with the
+// icons. The right edge: the icons, and the weather on the time's foot. Upright, a line
+// under them has the date on the left and the next event on the right; in landscape both
+// are beside the time, on the icons' line and the time's foot.
+static int homeEventX, homeWeatherX;  // where these two were drawn, for a tap
+
+// From a digit's cell's left edge to its ink, so the time's ink starts on the edge.
+static int homeTimeInk(char c) {
+  const GFXfont &f = ClockDigits72;
+  int cell = 0;
+  for (char d = '0'; d <= '9'; d++) cell = max<int>(cell, f.glyph[d - f.first].xAdvance);
+  const GFXglyph &g = f.glyph[c - f.first];
+  return (cell - g.xAdvance) / 2 + g.xOffset;
+}
+
 static HomeWidget homeWidget() {
   HomeWidget w;
-  const int digits = ClockDigits120.yAdvance;  // 120 px
-  if (TALL) {
-    w.timeX = 10, w.timeTop = 50;  // the time is nearly as wide as the screen
-    w.dateX = 24, w.dateY = w.timeTop + digits + 42;
-    w.colX = 24;
-    w.weatherY = w.dateY + 50;
-    w.eventY = w.weatherY + 70;
-    w.height = w.eventY + 18;
-  } else {
-    w.height = 166;  // (480 - 166 - 12) / 100: three rows
-    w.timeX = 16, w.timeTop = (w.height - 6 - digits) / 2;
-    w.colX = w.timeX + bigTimeW(&ClockDigits120, "00:00") + 32;
-    w.dateX = w.colX, w.dateY = 66;  // clear of the icons
-    w.weatherY = 100;
-    w.eventY = 150;
-  }
+  char t[8];
+  time_t t0 = time(nullptr);
+  struct tm tm = *localtime(&t0);
+  if (timeKnown()) clockDigitsText(t, sizeof t, tm);
+  else strlcpy(t, "00:00", sizeof t);
+  w.timeX = 16 - homeTimeInk(t[0]), w.timeTop = 12;
+  w.colX = w.timeX + bigTimeW(&ClockDigits72, t) + 24;
+  w.weatherY = 84;  // the time's foot
+  if (TALL) w.dateX = 16, w.dateY = w.eventY = 116, w.height = 138;
+  else w.dateX = w.colX, w.dateY = 29, w.eventY = 84, w.height = 105;  // (480 - 105 - 12) / 121: three rows
   return w;
 }
 
 static HomeLayout homeLayout() {
   HomeLayout L;
   L.widgetH = homeWidget().height;
-  // Fork: three rows of apps either way up. Landscape has 100 px for each: smaller tiles, and five across.
+  // Fork: four rows of three upright, three rows of five in landscape.
   L.cols = TALL ? 3 : 5;
   L.cellW = (W - 32) / L.cols;
-  L.cellH = TALL ? 146 : 100;
-  L.tile = TALL ? 92 : 60, L.tileY = TALL ? 11 : 8, L.icon = TALL ? 54 : 36;
-  L.labelY = L.tileY + L.tile + (TALL ? 28 : 23);
-  L.ring = TALL ? 7 : 3;
+  L.cellH = TALL ? 162 : 121;
+  L.tile = TALL ? 110 : 84, L.tileY = TALL ? 11 : 8, L.icon = TALL ? 66 : 54;
+  L.labelY = L.tileY + L.tile + (TALL ? 30 : 25);
+  L.ring = TALL ? 5 : 3;
   L.gridTop = L.widgetH;  // fork: no bar above it
   L.rowsVisible = max(1, (H - L.gridTop - 12) / L.cellH);
   return L;
@@ -299,28 +197,46 @@ static void drawHomeWidget() {
   struct tm tm = *localtime(&t);
   HomeLayout L = homeLayout();
   HomeWidget w = homeWidget();
+  const int right = W - 16;
+  int dateEnd = 0;
   if (timeKnown()) {
     clockDigitsText(line, sizeof line, tm);
-    bigTime(&ClockDigits120, line, w.timeX + bigTimeW(&ClockDigits120, line) / 2, w.timeTop);
-    tStrftime(line, sizeof line, T(S_FMT_WEEKDAY_DAY_MONTH), &tm);
-    const GFXfont *f = TALL ? &FreeSans18pt7b : &FreeSans12pt7b;  // landscape: beside the time, less room
-    text(w.dateX, w.dateY, f, fitted(f, line, W - 24 - w.dateX).c_str());
+    bigTime(&ClockDigits72, line, w.timeX + bigTimeW(&ClockDigits72, line) / 2, w.timeTop);
+    tStrftime(line, sizeof line, i18nLang() == L_EN ? "%a %b %e" : T(S_FMT_DAY_DATE), &tm);  // "Mon Dec 28"
+    text(w.dateX, w.dateY, &FreeSans12pt7b, line);
+    dateEnd = w.dateX + textW(&FreeSans12pt7b, line);
   } else {
-    text(24, w.timeTop + 70, &FreeSansBold18pt7b, fitted(&FreeSansBold18pt7b, T(netUp() ? S_CLOCK_SETTING_TIME : S_NO_WIFI_YET), w.colX - 40).c_str());
+    text(16, w.timeTop + 45, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, T(netUp() ? S_CLOCK_SETTING_TIME : S_NO_WIFI_YET), w.colX - 32).c_str());
   }
 
-  int x = w.colX, room = W - 24 - x;
+  // The weather, on the right edge.
   if (weather.ok) {
-    int sky = TALL ? 58 : 52;  // landscape: between the date and the event
-    skyIcon(x + sky / 2, w.weatherY, sky, weather.code);
-    int end = tempText(x + sky + 14, w.weatherY + 17, &FreeSansBold24pt7b, shownTemp(weather.temp), 0, tempUnit());
-    text(end + 14, w.weatherY + 17, &FreeSans12pt7b, fitted(&FreeSans12pt7b, weatherPlace(), W - end - 38).c_str());
+    const int sky = 34, ringR = 3;
+    const GFXfont *f = &FreeSansBold12pt7b;
+    float temp = shownTemp(weather.temp);
+    String number = String(wholeTemp(temp));
+    // As tempText() sets it: the number, the ring, the unit. (Its advance: with a digit after it, less that digit.)
+    int tw = textW(f, (number + "0").c_str()) - textW(f, "0") + 2 * ringR + 5 + textW(f, tempUnit());
+    homeWeatherX = right - tw - 8 - sky;
+    appIcon(APP_WEATHER, homeWeatherX + sky / 2, w.weatherY - 9, sky);
+    tempText(right - tw, w.weatherY, f, temp, 0, tempUnit(), ringR);
   } else {
-    text(x, w.weatherY + 8, &FreeSans12pt7b, fitted(&FreeSans12pt7b, T(!weatherConfigured() ? S_HOME_WEATHER_SETUP
-                                                                    : netUp()              ? S_HOME_WEATHER_COMING
-                                                                                           : S_HOME_NO_WEATHER), room).c_str());
+    const char *why = T(!weatherConfigured() ? S_HOME_WEATHER_SETUP : netUp() ? S_HOME_WEATHER_COMING : S_HOME_NO_WEATHER);
+    int room = right - w.colX;
+    if (TALL) {  // a narrow column: up to two small lines
+      std::vector<String> lines = wrapped(&FreeSans9pt7b, why, room);
+      if (lines.size() > 2) lines[1] = fitted(&FreeSans9pt7b, lines[1] + " " + lines[2], room), lines.resize(2);
+      for (int i = 0; i < (int)lines.size(); i++) textRight(right, w.weatherY - 18 * ((int)lines.size() - 1 - i), &FreeSans9pt7b, lines[i].c_str());
+      homeWeatherX = w.colX;
+    } else {
+      String l = fitted(&FreeSans12pt7b, why, room);
+      textRight(right, w.weatherY, &FreeSans12pt7b, l.c_str());
+      homeWeatherX = right - textW(&FreeSans12pt7b, l.c_str());
+    }
   }
 
+  // The next event: upright, on the right edge after the date; in landscape, beside the time, up to the weather.
+  String row, bare;  // bare: without "Next:", where that doesn't fit
   const CalEvent *e = nextEvent();
   if (e) {
     time_t st = e->start;
@@ -328,10 +244,18 @@ static void drawHomeWidget() {
     bool today = s.tm_yday == tm.tm_yday && s.tm_year == tm.tm_year;
     if (e->allDay) tStrftime(line, sizeof line, today ? T(S_TODAY) : "%a", &s);
     else tStrftime(line, sizeof line, today ? "%H:%M" : T(S_FMT_DAY_HM), &s);
-    String row = TF(S_HOME_NEXT, line, e->title);
-    text(x, w.eventY, &FreeSans12pt7b, fitted(&FreeSans12pt7b, row, room).c_str());
+    row = TF(S_HOME_NEXT, line, e->title);
+    bare = String(line) + "  " + e->title;
   } else if (calendarOk) {
-    text(x, w.eventY, &FreeSans12pt7b, T(S_HOME_NOTHING));
+    row = T(S_HOME_NOTHING);
+  }
+  int from = TALL ? dateEnd + 24 : w.colX, room = (TALL ? right : homeWeatherX - 24) - from;
+  homeEventX = from;
+  if (row.length() && room >= 120) {  // less: landscape, a long word on the weather
+    if (bare.length() && textW(&FreeSans12pt7b, row.c_str()) > room) row = bare;
+    row = fitted(&FreeSans12pt7b, row, room);
+    if (TALL) homeEventX = right - textW(&FreeSans12pt7b, row.c_str());
+    text(homeEventX, w.eventY, &FreeSans12pt7b, row.c_str());
   }
   canvas->drawFastHLine(16, L.gridTop - 6, W - 32, INK);
 }
@@ -348,7 +272,7 @@ static void drawHome() {
     int cx = x + w / 2, ty = y + L.tileY;
     canvas->drawRoundRect(cx - TILE / 2, ty, TILE, TILE, R, INK);
     canvas->drawRoundRect(cx - TILE / 2 + 1, ty + 1, TILE - 2, TILE - 2, R - 1, INK);
-    appIconSmall(apps[i], cx, ty + TILE / 2, L.icon);
+    appIcon(apps[i], cx, ty + TILE / 2, L.icon);
     int b = appBadge(apps[i]);
     if (b) badge(cx + TILE / 2 - 6, ty + 6, b);
     String label = fitted(&FreeSans12pt7b, appName(apps[i]), w - 8);
@@ -469,8 +393,9 @@ static void homeTap(int x, int y) {
   if (y < L.gridTop - 6) {  // the widget: the part tapped opens its app
     // Fork: the time opens the Timer (there's no Clock app now).
     HomeWidget w = homeWidget();
-    if (TALL) openApp(y < w.dateY + 14 ? APP_TIMER : y < w.weatherY + 40 ? APP_WEATHER : APP_CALENDAR);
-    else openApp(x < w.colX - 12 || y < w.dateY + 8 ? APP_TIMER : y < w.weatherY + 30 ? APP_WEATHER : APP_CALENDAR);
+    bool event = TALL ? y >= w.weatherY + 8 && x >= homeEventX - 12 : y >= w.dateY + 16 && x >= w.colX - 12 && x < homeWeatherX - 12;
+    bool sky = y >= 40 && x >= homeWeatherX - 12;
+    openApp(event ? APP_CALENDAR : sky ? APP_WEATHER : APP_TIMER);
     return;
   }
   auto apps = homeApps();

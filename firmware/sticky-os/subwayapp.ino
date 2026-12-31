@@ -588,8 +588,6 @@ static bool subwaySwipe(int dx, int dy) {
   return true;
 }
 
-static void subwayIcon(int cx, int cy, int s, int t) { fdraw::subwayIcon(*canvas, cx, cy, s, t); }
-
 // ---------------------------------------------------------------- demo, serial
 
 // Demo mode (screenshots): Times Sq with trains every few minutes. Under dataLock.

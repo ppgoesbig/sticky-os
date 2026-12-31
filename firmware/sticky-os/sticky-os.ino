@@ -71,6 +71,7 @@
 #include "src/fonts/FreeSerifItalic32pt7b.h"  // the Quote app's full screen
 #include "src/fonts/FreeSerifItalic40pt7b.h"
 #include "src/fonts/ClockDigits.h"  // fork: the Clock's and the Timer's digits
+#include "appicons.h"  // fork: the app icons
 #include "fork_draw.h"  // fork (v1.16): drawings a computer can render too (firmware/test/mock)
 #include "src/fonts/CodeLetters.h"  // fork: the Today app's code
 #include "today_draw.h"
@@ -310,7 +311,7 @@ struct HomeLayout {
   int widgetH, cols, cellW, cellH, gridTop, rowsVisible;
   int tile, tileY, icon, labelY, ring;  // in a cell: the tile's side and top, its icon, the name's baseline, the gap to the ring
 };
-// Fork: where the home widget's parts go (homeWidget()). Baselines, but weatherY: the middle of the sky.
+// Fork: where the home widget's parts go (homeWidget()). Baselines, but timeTop.
 struct HomeWidget { int timeX, timeTop, dateX, dateY, colX, weatherY, eventY, height; };
 
 // Settings, kept in the board's flash.

@@ -191,8 +191,6 @@ static void drawToday() {
   fdraw::todayScreen(*canvas, W, H, BODY_Y, *v, FONTS);
 }
 
-static void todayAppIcon(int cx, int cy, int s, int t) { fdraw::todayIcon(*canvas, cx, cy, s, t); }
-
 // ---------------------------------------------------------------- taps
 
 // The block on now, "" when there's none to finish. Under dataLock.

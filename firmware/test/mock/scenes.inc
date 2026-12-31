@@ -202,7 +202,18 @@ static void bannerShots() {
     save(c, tall ? "banner_port.pbm" : "banner_land.pbm");
   }
 }
-int main() {
+static void appIconShots() {  // every app icon at home's size and a list's, then the calendar's 31 days
+  appicons::Live l;
+  l.big = &FreeSansBold18pt7b, l.mid = &FreeSansBold12pt7b, l.small = &FreeSansBold9pt7b, l.day = 28;
+  GFXcanvas1 c(24 * 72, 72 + 48 + 2 * 72); c.fillScreen(PAPER);
+  for (int i = 0; i <= appicons::ABOUT; i++) {
+    appicons::draw(c, (appicons::Icon)i, 36 + i * 72, 36, 66, l, INK, PAPER);
+    appicons::draw(c, (appicons::Icon)i, 36 + i * 72, 96, 32, l, INK, PAPER);
+  }
+  for (int d = 1; d <= 31; d++) l.day = d, appicons::draw(c, appicons::CALENDAR, 36 + (d - 1) % 24 * 72, 156 + (d - 1) / 24 * 72, 66, l, INK, PAPER);
+  save(c, "app_icons.pbm");
+}
+int main() { appIconShots();
   voiceShots();
   bannerShots();
   eightballShots();

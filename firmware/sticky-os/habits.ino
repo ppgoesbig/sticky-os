@@ -230,12 +230,3 @@ static int habitsLeftToday() {
   for (auto &h : habits) n += !habitDone(h, today);
   return n;
 }
-
-// The icon: a tick inside a circle, and a row of dots under it.
-static void habitsIcon(int cx, int cy, int s, int t) {
-  int r = s * 32 / 100;
-  ring(cx, cy - s * 10 / 100, r, t);
-  thickLine(cx - r / 2, cy - s * 10 / 100, cx - r / 8, cy - s * 10 / 100 + r * 4 / 10, t);
-  thickLine(cx - r / 8, cy - s * 10 / 100 + r * 4 / 10, cx + r / 2, cy - s * 10 / 100 - r * 4 / 10, t);
-  for (int k = 0; k < 5; k++) canvas->fillCircle(cx - s * 36 / 100 + k * s * 18 / 100, cy + s * 40 / 100, max(2, t - 1), INK);
-}
