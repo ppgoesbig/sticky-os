@@ -129,18 +129,45 @@ static void render(bool full) {
 
 // ---------------------------------------------------------------- the boot screen
 
-// A start from off or a restart (not a wake from sleep) shows this while the
-// rest gets ready: the Reading Lines mark, "Sticky OS" and "Starting...", as
-// the brand's boot screen (site/src/brand/assets/panel/boot-1bit-800x480.png:
-// the S's top at 75, the type's at 281, the line on 431). In portrait the
-// same block, centred. No status bar: nothing in it is known yet.
+// Fork: the Reading Lines S in white on black, so large it
+// runs off the right edge; "Sticky OS", "Starting..." and the version at the bottom left.
+// Shown after a start from off or a restart (not a wake from sleep) while the rest gets
+// ready. No status bar: nothing in it is known yet.
+
+// Half of the S's bend: from radius ri to ro around cx, cy, to its left (side -1) or right.
+static void bootBend(int cx, float cy, float ri, float ro, int side) {
+  for (int y = ceilf(cy - ro); y <= cy + ro; y++) {
+    float dy = y - cy;
+    int xo = lroundf(sqrtf(ro * ro - dy * dy)), xi = fabsf(dy) < ri ? lroundf(sqrtf(ri * ri - dy * dy)) : 0;
+    canvas->drawFastHLine(side < 0 ? cx - xo : cx + xi, y, xo - xi, PAPER);
+  }
+}
+
+// The brand's mark (sticky-os-mark-1bit.svg, a 64-unit grid), its middle at cx, cy, k px a unit.
+static void bootMark(int cx, int cy, float k) {
+  auto X = [&](float u) { return cx + (int)lroundf((u - 32) * k); };
+  auto Y = [&](float u) { return cy + (int)lroundf((u - 32) * k); };
+  const int half = lroundf(4 * k);
+  auto bar = [&](float u0, float u1, float v) { canvas->fillRect(X(u0), Y(v) - half, X(u1) - X(u0), 2 * half + 1, PAPER); };
+  bar(23.5f, 50, 13), bar(23.5f, 40.5f, 32), bar(15, 40.5f, 51);
+  auto bend = [&](float u, int top, int bottom, int side) {  // from one bar to the next
+    float r = (bottom - top) / 2.0f;
+    bootBend(X(u), top + r, r - half - 0.5f, r + half + 0.5f, side);
+  };
+  bend(23.5f, Y(13), Y(32), -1), bend(40.5f, Y(32), Y(51), 1);
+  canvas->fillCircle(X(50), Y(13), half, PAPER);
+  canvas->fillCircle(X(15), Y(51), half, PAPER);
+}
+
 static void drawBoot() {
-  canvas->fillScreen(PAPER);
+  canvas->fillScreen(INK);
+  if (TALL) bootMark(334, 330, 13.5f);
+  else bootMark(590, 250, 11.5f);
+  int y = H - (TALL ? 110 : 114);
+  canvas->drawBitmap(28, y, BRAND_WORD_BOOT.bits, BRAND_WORD_BOOT.w, BRAND_WORD_BOOT.h, PAPER);
+  canvas->setTextColor(PAPER);
+  text(32, H - 21, &FreeSans9pt7b, (String(T(S_BOOT_STARTING)) + "   " + updVersion()).c_str());
   canvas->setTextColor(INK);
-  int top = (H - 480) / 2;  // 0 in landscape, 160 in portrait
-  brandDraw(BRAND_MARK_BOOT, (W - BRAND_MARK_BOOT.w) / 2, top + 75);
-  brandDraw(BRAND_WORD_BOOT, (W - BRAND_WORD_BOOT.w) / 2, top + 281);
-  textCentre(W / 2, top + 431, &FreeSans12pt7b, T(S_BOOT_STARTING));
 }
 
 // ---------------------------------------------------------------- welcome and setup mode
