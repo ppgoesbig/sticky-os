@@ -387,11 +387,6 @@ static void sparkle(int cx, int cy, int r) {
   canvas->fillTriangle(cx + r, cy, cx, cy - w, cx, cy + w, INK);
 }
 
-static void askIcon(int cx, int cy, int s) {
-  sparkle(cx - s * 8 / 100, cy + s * 8 / 100, s * 40 / 100);
-  sparkle(cx + s * 32 / 100, cy - s * 30 / 100, s * 16 / 100);
-}
-
 // The answer as the fonts can draw it, its line breaks kept (textFold makes them spaces).
 static String askFold(const String &s) {
   String out;

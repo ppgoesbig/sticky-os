@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Adafruit_GFX.h>
 #include "fork_draw.h"
+#include "appicons.h"
 #include "eightball_draw.h"
 #include "today_draw.h"
 #include "voicerow.h"

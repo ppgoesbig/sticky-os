@@ -119,7 +119,3 @@ static void hassNetTick() {
   if (!nextAt) nextAt = 1;
   fetchDone[APP_HASS] = true;
 }
-
-static void hassIcon(int cx, int cy, int s, int t) {  // fork (v1.16): a house with a WiFi fan in it (fork_draw.h)
-  fdraw::smartHome(*canvas, cx, cy, s, t);
-}

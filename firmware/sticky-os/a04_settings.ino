@@ -108,7 +108,6 @@ static void ring(int cx, int cy, int r, int t) {
 }
 
 static void appIcon(int a, int cx, int cy, int s);
-static void appIconSmall(int a, int cx, int cy, int s);
 static bool appShown(int a);
 static std::vector<int> homeApps();
 static void openApp(int next);
@@ -169,7 +168,7 @@ static void settingsIcon(int which, int cx, int cy) {  // about 32 x 32
     case SI_APPS:  // four little tiles
       for (int i = 0; i < 4; i++) canvas->fillRoundRect(cx - 13 + (i % 2) * 15, cy - 13 + (i / 2) * 15, 11, 11, 3, INK);
       break;
-    case SI_ABOUT: appIconSmall(APP_ABOUT, cx, cy, 28); break;
+    case SI_ABOUT: appIcon(APP_ABOUT, cx, cy, 28); break;
     case SI_SETUP:  // a laptop, for the setup app
       canvas->drawRoundRect(cx - 12, cy - 11, 24, 16, 2, INK);
       canvas->drawRoundRect(cx - 11, cy - 10, 22, 14, 1, INK);
@@ -227,7 +226,7 @@ static void settingsIcon(int which, int cx, int cy) {  // about 32 x 32
         thickLine(cx + cosf(a) * 11, cy + sinf(a) * 11, cx + cosf(a) * 15, cy + sinf(a) * 15, 2);
       }
       break;
-    case SI_AI: askIcon(cx, cy, 32); break;  // fork: sparkles
+    case SI_AI: appIcon(APP_ASK, cx, cy, 30); break;  // fork: sparkles
     case SI_SEARCH:  // fork: a magnifying glass
       ring(cx - 3, cy - 3, 9, 3);
       thickLine(cx + 4, cy + 4, cx + 12, cy + 12, 4);
@@ -350,7 +349,7 @@ static void drawList(const std::vector<ListRow> &rows) {
       int cy = y + h / 2;
       if (r.icon >= ICON_GAME) gameIcon(r.icon - ICON_GAME, LIST_LEFT + 22, cy, 34);
       else if (r.icon >= ICON_SIGNAL) signalIcon(LIST_LEFT + 22, cy, (r.icon - ICON_SIGNAL) / 2, (r.icon - ICON_SIGNAL) & 1);
-      else if (r.icon >= 100) appIconSmall(r.icon - 100, LIST_LEFT + 22, cy, 34);
+      else if (r.icon >= 100) appIcon(r.icon - 100, LIST_LEFT + 22, cy, 34);
       else if (r.icon >= 0) settingsIcon(r.icon, LIST_LEFT + 22, cy);
       const GFXfont *titleFont = info ? &FreeSans12pt7b : &FreeSansBold12pt7b;
       int titleY = r.summary.length() ? y + 30 : cy + 8;  // alone, the title sits level with its switch or circle
@@ -469,7 +468,7 @@ static void drawInset(const std::vector<ListRow> &rows) {
     int cy = p.y + p.h / 2, right = p.x + p.w - 14, ix = p.x + 30;
     if (r.icon >= ICON_GAME) gameIcon(r.icon - ICON_GAME, ix, cy, 30);
     else if (r.icon >= ICON_SIGNAL) signalIcon(ix, cy, (r.icon - ICON_SIGNAL) / 2, (r.icon - ICON_SIGNAL) & 1);
-    else if (r.icon >= 100) appIconSmall(r.icon - 100, ix, cy, 30);
+    else if (r.icon >= 100) appIcon(r.icon - 100, ix, cy, 30);
     else if (r.icon >= 0) settingsIcon(r.icon, ix, cy);
     int tx = r.icon >= 0 ? p.x + 58 : p.x + 18;
     int control = r.kind == ROW_SWITCH ? 56 : r.kind == ROW_RADIO ? 28 : r.kind == ROW_LINK ? 12 : 0;

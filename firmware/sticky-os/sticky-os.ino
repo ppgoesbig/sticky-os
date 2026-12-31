@@ -71,6 +71,7 @@
 #include "src/fonts/FreeSerifItalic32pt7b.h"  // the Quote app's full screen
 #include "src/fonts/FreeSerifItalic40pt7b.h"
 #include "src/fonts/ClockDigits.h"  // fork: the Clock's and the Timer's digits
+#include "appicons.h"  // fork: the app icons
 #include "fork_draw.h"  // fork (v1.16): drawings a computer can render too (firmware/test/mock)
 #include "src/fonts/CodeLetters.h"  // fork: the Today app's code
 #include "today_draw.h"
