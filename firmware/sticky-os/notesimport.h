@@ -7,7 +7,7 @@
 #include <vector>
 
 struct ImportedNote {
-  uint8_t kind = 2;    // as NoteKind: 0 task, 1 shopping, 2 note, 3 measurement, 4 feature request
+  uint8_t kind = 2;    // as NoteKind: 0 task, 1 shopping, 2 note, 3 measurement, 4 feature request, 5 question
   bool done = false;   // ticked (tasks and shopping only)
   uint32_t added = 0;  // unix seconds; 0: the text didn't say
   int parent = -1;     // the index (in what this returns) of the note it goes under; -1: the list itself

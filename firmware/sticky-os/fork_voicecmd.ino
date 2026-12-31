@@ -33,25 +33,39 @@ static void voiceTimerStart(int seconds) {
   timerSave();
 }
 
+// "5 min", "1 h 30 min", "45 s", "2 min 30 s"
+static String voiceLasts(int seconds) {
+  String s = seconds >= 60 ? calDuration(seconds - seconds % 60) : String();
+  if (seconds % 60 || !s.length()) s += (s.length() ? " " : "") + String(seconds % 60) + " s";
+  return s;
+}
+// ...and what the AI said, when it also added something ("... and buy milk"); else that only says the same again.
+static String voiceWith(const String &did, const String &say) { return say.length() && notesMarked() ? did + ". " + say : did; }
+
 // `say`: the AI's words, when it sent the command (a task it added, say), for Notes.
 static void voiceCmdRun(const VoiceCmd &cmd, const String &say) {
   Serial.printf("voice command: %d, %d s, \"%s\"\n", cmd.kind, cmd.seconds, cmd.app);
   notesSay = say;
   notesPage = 0;
+  String did;  // fork: for the banner: what was done, and what the AI said with it (a task it added)
   switch (cmd.kind) {
     case VC_TIMER:
       voiceTimerStart(cmd.seconds);
+      did = TF(S_VOICE_TIMER, voiceLasts(cmd.seconds).c_str());
       break;
     case VC_FOCUS:
       pomoOn = true, pomoRound = 1, pomoBreak = false;
       pomoPhase(POMO_FOCUS_MIN);
+      did = T(S_VOICE_FOCUS);
       break;
     case VC_TIMER_STOP:
+      did = T(timerRunning ? S_VOICE_STOPPED : S_VOICE_NO_TIMER);
       if (timerRunning) timerSay = T(S_TIMER_STOPPED);
       timerRunning = false, pomoOn = false;
       timerSave();
       break;
     case VC_TIMER_ADD:
+      did = TF(timerRunning ? S_VOICE_ADDED : S_VOICE_TIMER, voiceLasts(cmd.seconds).c_str());
       if (!timerRunning) voiceTimerStart(cmd.seconds);  // nothing to add to: a timer of that length
       else {
         timerRingsAt += (uint32_t)cmd.seconds * 1000UL;
@@ -62,18 +76,23 @@ static void voiceCmdRun(const VoiceCmd &cmd, const String &say) {
     case VC_OPEN: {
       int a = voiceCmdApp(cmd.app);
       beep(2600, 30);
-      if (a < 0) return goHome();
+      if (a < 0) {
+        voiceDid(VS_APP, voiceWith(T(S_VOICE_HOME), say));
+        return goHome();
+      }
       if (!appShown(a) && a != APP_SETTINGS) {  // hidden in Settings: say so in Notes
         notesSay = TF(S_VOICE_APP_HIDDEN, T(APP_LABELS[a]));
-        if (screen == SCREEN_APP && app == APP_NOTES) render(false);
-        return;
+        voiceDid(VS_PLAIN, notesSay);
+        return render(false);
       }
+      voiceDid(VS_APP, voiceWith(TF(S_VOICE_OPENED, T(APP_LABELS[a])), say));
       return openApp(a);
     }
     default:
       return;
   }
   beep(2600, 30);
+  voiceDid(VS_TIMER, voiceWith(did, say));
   openApp(APP_TIMER);  // every timer command shows the Timer
 }
 

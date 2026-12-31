@@ -96,6 +96,8 @@ S(S_N_NOTES_ADDED_SHOP, " Added it to shopping.")  // follows S_N_NOTES_NO_KEY a
 S(S_NOTE_SHOP, "Shopping")  // Notes: what the open item is, bold 12pt
 S(S_NOTE_SHOP_DONE, "Shopping, bought")
 S(S_NOTE_MEASURE, "Measurement")
+S(S_NOTE_QUESTION, "Question")
+S(S_NOTE_EDIT, "Edit")  // a held note's menu, bold 12pt; also above the keyboard
 S(S_NOTE_VOLUME, "Volume: %s")  // under a measurement's diagram; %s is like "432 L" or "35 in³"
 S(S_NOTE_CHIP_ALL, "All")  // Notes: the filter buttons over the list, bold 12pt: every kind
 S(S_NOTE_CHIP_TASK, "To do")  // only tasks
@@ -103,10 +105,11 @@ S(S_NOTE_CHIP_SHOP, "Shopping")
 S(S_NOTE_CHIP_NOTE, "Notes")
 S(S_NOTE_CHIP_MEASURE, "Measurements")
 S(S_NOTE_CHIP_FEATURE, "Features")  // feature requests
+S(S_NOTE_CHIP_QUESTION, "Questions")
 S(S_NOTE_CHIP_SHOP_S, "Shop")  // the same, short, when the full ones don't fit (portrait)
 S(S_NOTE_CHIP_MEASURE_S, "Sizes")
 S(S_NOTE_CHIP_FEATURE_S, "Ideas")
-S(S_NOTE_CHANGE_TYPE, "Change type")  // a button (a quarter of the width): Task, Shopping, Note, Measurement, Feature request in turn
+S(S_NOTE_CHANGE_TYPE, "Change type")  // a button (a quarter of the width): the list of types
 S(S_NOTE_ADD_SUB, "Add subnote")  // a button (a quarter of the width): types a subnote under this note
 S(S_NOTE_SUB_TYPE, "Add a subnote")  // above the keyboard, bold 12pt
 S(S_NOTE_SUB_HINT, "Goes under this note")  // the empty field
@@ -247,6 +250,13 @@ S(S_BUTTONS_SUM, "OK: %s, hold: %s")  // under Buttons, 9pt, ~260 px
 S(S_TIMER_PAD_HINT, "hours : minutes")  // under the typed length, 12pt
 S(S_TIMER_START, "Start")  // the keypad's start key, bold 12pt, ~90 px
 S(S_TIMER_DEL, "Del")  // the keypad's delete key, bold 12pt, ~90 px
+S(S_VOICE_TIMER, "Timer started: %s")  // the banner once a spoken command has run, bold 12pt: "Timer started: 5 min"
+S(S_VOICE_FOCUS, "Focus started")
+S(S_VOICE_STOPPED, "Timer stopped")
+S(S_VOICE_NO_TIMER, "No timer was running")
+S(S_VOICE_ADDED, "Added to the timer: %s")
+S(S_VOICE_OPENED, "Opened %s")  // an app's name
+S(S_VOICE_HOME, "Opened Home")
 S(S_VOICE_APP_HIDDEN, "%s is hidden. Show it in Settings > Apps.")  // Notes, after "open <app>" said for a hidden app
 S(S_VOICE_TOO_LATE, "Heard too late to run: \"%s\"")  // Notes' strip: a command said with no WiFi, heard once online
 S(S_APP_TODAY, "Today")  // the Today Timer app's name: under its icon (12pt, ~180 px), the status bar

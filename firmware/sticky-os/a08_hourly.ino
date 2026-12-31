@@ -91,7 +91,7 @@ static int hourlyBackW() { return TALL ? 104 : 116; }
 // The heading: Back, the day and its summary, and the arrows to the next and previous day.
 static void hourlyHead(const HourlyDay *d) {
   int y = BODY_Y + 10, bw = hourlyBackW(), ab = 48;
-  pillButton(16, y, bw, 48, fitted(&FreeSansBold12pt7b, T(S_BACK), bw - 16).c_str(), false, &FreeSansBold12pt7b);
+  pillButton(16, y, bw, 48, T(S_BACK), false, &FreeSansBold12pt7b);
   long today = localDate(time(nullptr));
   int at = hourlyDayIndex(hourlyDate);
   bool prev = at > 0 && weather.dayDate[at - 1] >= today, next = at >= 0 && at + 1 < weather.days;

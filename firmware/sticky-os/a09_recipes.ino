@@ -50,13 +50,19 @@ static void drawVoiceCard() {
   int state = voiceCardState(hint);
   if (!state) return;
   fdraw::measure = textW;
-  if (state == 3) {  // what came of a note said from another screen: two small lines
+  if (state == 3) {  // what came of what was said
     canvas->fillRect(0, 0, W, fdraw::VOICE_BANNER_H, INK);
     canvas->setTextColor(PAPER);
-    std::vector<String> lines = wrapped(&FreeSans9pt7b, voiceSaid, W - 32);
-    for (int i = 0; i < (int)lines.size() && i < 2; i++) {
-      String line = i == 1 && lines.size() > 2 ? fitted(&FreeSans9pt7b, lines[1] + " " + lines[2], W - 32) : lines[i];
-      text(16, lines.size() > 1 ? 18 + 19 * i : 27, &FreeSans9pt7b, line.c_str());
+    // Fork: a picture of what was done, then the words: large on one line, else two small ones.
+    voiceDidIcon(12, 8);
+    const int x = 52, room = W - x - 16;
+    if (textW(&FreeSansBold12pt7b, voiceSaid.c_str()) <= room) text(x, 30, &FreeSansBold12pt7b, voiceSaid.c_str());
+    else {
+      std::vector<String> lines = wrapped(&FreeSans9pt7b, voiceSaid, room);
+      for (int i = 0; i < (int)lines.size() && i < 2; i++) {
+        String line = i == 1 && lines.size() > 2 ? fitted(&FreeSans9pt7b, lines[1] + " " + lines[2], room) : lines[i];
+        text(x, lines.size() > 1 ? 18 + 19 * i : 28, &FreeSans9pt7b, line.c_str());
+      }
     }
     canvas->setTextColor(INK);
     return;
@@ -270,10 +276,10 @@ static void drawRecipeOpen() {
   }
   // The foot: Back, where this page is, Delete (tap twice).
   int fy = H - RECIPE_FOOT_H + 6, bh = RECIPE_FOOT_H - 16, bw = TALL ? 120 : 150;
-  pillButton(16, fy, bw, bh, fitted(&FreeSansBold12pt7b, T(S_BACK), bw - 16).c_str(), false, &FreeSansBold12pt7b);
+  pillButton(16, fy, bw, bh, T(S_BACK), false, &FreeSansBold12pt7b);
   bool demoOne = r.file.startsWith("demo:") || !r.file.length();
   if (!demoOne || recipesDemoOn())
-    pillButton(W - 16 - bw, fy, bw, bh, fitted(&FreeSansBold12pt7b, T(recipeDeleteArmed ? S_RECIPE_SURE : S_NOTE_DELETE), bw - 16).c_str(), recipeDeleteArmed, &FreeSansBold12pt7b);
+    pillButton(W - 16 - bw, fy, bw, bh, T(recipeDeleteArmed ? S_RECIPE_SURE : S_NOTE_DELETE), recipeDeleteArmed, &FreeSansBold12pt7b);
   if (recipePages > 1) {
     snprintf(line, sizeof line, "%d / %d", recipePage + 1, recipePages);
     textCentre(W / 2, fy + bh / 2 - (TALL ? 2 : 0), &FreeSansBold12pt7b, line);
@@ -301,7 +307,7 @@ static void drawRecipeList() {
     if (k == 0) micGlyph(x + 40, y + bh / 2, fg);
     else keyboardGlyph(x + 42, y + bh / 2, fg);
     canvas->setTextColor(fg);
-    text(x + 74, y + bh / 2 + 8, &FreeSansBold12pt7b, T(k == 0 ? (recipeListening ? S_LISTENING : S_RECIPE_SAY) : S_RECIPE_TYPE));
+    buttonLabel(x + 66 + (bw - 78) / 2, y + bh / 2, bw - 70, T(k == 0 ? (recipeListening ? S_LISTENING : S_RECIPE_SAY) : S_RECIPE_TYPE), &FreeSansBold12pt7b);  // fork: kept in
     canvas->setTextColor(INK);
   }
   // What's happening, or what the AI said.

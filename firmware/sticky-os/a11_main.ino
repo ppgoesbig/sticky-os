@@ -318,7 +318,7 @@ static void typedNoteResult(int r) {
   if (r == KB_CHANGED) return redrawSoon();
   if (r == KB_CANCEL) {
     notesTyping = false;
-    noteKbParent = -1, noteKbGroup = false;  // fork: a subnote or a group's name, not wanted now
+    noteKbParent = -1, noteKbGroup = false, noteKbEdit = -1;  // fork: a subnote or a group's name, not wanted now
     if (noteJobPending()) notesCancel();  // dictation on its way: nobody wants it now
     return render(false);
   }
@@ -343,7 +343,7 @@ static void typedNoteTap(int x, int y) { typedNoteResult(keyboardTap(noteKb, x, 
 static void typeNote() {
   keyboardBegin(noteKb, "", T(S_NOTE_TYPE), T(S_NOTE_TYPE_HINT), 300);
   notesTyping = true;
-  noteKbParent = -1, noteKbGroup = false;
+  noteKbParent = -1, noteKbGroup = false, noteKbEdit = -1;
   noteOpen = -1;
   render(false);
 }
@@ -352,6 +352,7 @@ static void typeNote() {
 // byTouch: started from the microphone button, so a second tap stops it;
 // otherwise OK is being held and letting go stops it.
 static void voiceNote(bool byTouch = false) {
+  noteMenu = -1;  // fork
   bool stay = !byTouch && voiceCanStay(APP_NOTES);  // fork: the page you're on stays, the banner over it
   if (notesBusy() && stay) return voiceAway ? (void)0 : voiceSay(T(notesPending() ? S_NOTE_STILL_WORKING : S_NOTE_STILL_FINISHING));
   if (notesBusy()) {  // the last one is still on the network
@@ -413,6 +414,7 @@ static void notesPoll() {
   String say, heard, raw;
   NotesJob kind;
   if (!notesFinish(say, heard, kind, &raw)) return;
+  noteMenu = -1;  // fork: the list may have moved under it
   bool queued = kind == JOB_NOTE && vqSending();  // fork: said earlier, with no WiFi
   bool away = voiceAway;  // fork: said from another screen
   voiceAway = false;
@@ -432,7 +434,6 @@ static void notesPoll() {
     if (serialVoice) Serial.printf("voice: command \"%s\"\n", heard.c_str()), serialVoice = false;
     if (queued) return voiceCmdLate(cmd, say, heard);
     voiceCmdRun(cmd, say);
-    if (away && notesSay.length() && !(screen == SCREEN_APP && app == APP_NOTES)) voiceSay(notesSay);  // fork: a task it added, or why it couldn't
     return;
   }
   bool recipeTyping = screen == SCREEN_APP && app == APP_RECIPES && recipeMode == RM_TYPING;  // the same keyboard
@@ -453,7 +454,10 @@ static void notesPoll() {
   } else {
     notesSay = say;
     notesPage = 0;
-    if (away && !(screen == SCREEN_APP && app == APP_NOTES)) return voiceSay(say);  // fork: in the banner, the page stays
+    bool inNotes = screen == SCREEN_APP && app == APP_NOTES;
+    // Fork: in the banner, over whatever page is up: what it did, with its picture.
+    if (away || (inNotes && !notesTyping)) voiceDid(notesMarked() ? VS_NOTE : VS_PLAIN, say);
+    if (away && !inNotes) return render(false);
   }
   if (serialVoice) Serial.printf("voice: %s\n", say.c_str()), serialVoice = false;
   if (screen == SCREEN_APP && (app == APP_NOTES || (app == APP_RECIPES && recipeTyping) || gameTyping || app == APP_HABITS || app == APP_ASK)) render(false);
@@ -489,6 +493,7 @@ static void moveBy(int move) {
   if (screen == SCREEN_HOME) return homeMove(move);
   if (app == APP_GAMES) return gamesMove(move);  // as at home: the ring (2048: the tiles)
   if (app == APP_BOOKS) return booksMove(move);  // the pages, or the ring in the library
+  if (app == APP_NOTES && noteMenu >= 0) return noteMenuClose();  // fork
   if (app == APP_NOTES && noteOpen >= 0 && !notesTyping) {
     noteStep(move);
     render(false);
@@ -543,6 +548,7 @@ static void swipe(int x0, int y0, int dx, int dy) {
   if (app == APP_RECIPES && recipesSwipe(dx, dy)) return;
   if (app == APP_NOTES && notesTyping) return;            // typing: a sloppy tap mustn't change app
   if (app == APP_SETTINGS && (wifiTyping || wifiJoining)) return;
+  if (app == APP_NOTES && noteMenu >= 0) return noteMenuClose();  // fork
   if (app == APP_NOTES && noteOpen >= 0) return noteOpenSwipe(dx, dy, vertical);  // sideways steps through them, down closes it
   if (app == APP_ASK && askSwipe(dx, dy)) return;  // fork: its lists, and the chat's earlier questions
   if ((app == APP_SETTINGS || app == APP_ABOUT) && vertical) return listScroll(dy < 0 ? 1 : -1);
@@ -642,6 +648,7 @@ static void action() {  // OK, or a tap in the middle of the screen
     return;
   }
   if (app == APP_NOTES && notesTyping) return typedNoteResult(KB_DONE);  // OK: Done
+  if (app == APP_NOTES && noteMenu >= 0) return noteMenuClose();  // fork
   if (app == APP_NOTES && noteJobPending()) return notesStop();  // OK: Cancel while it's thinking
   if (app == APP_NOTES && noteOpen >= 0) {  // one item open: OK goes back to the list (fork: a subnote, to its note)
     noteBack();
@@ -706,8 +713,10 @@ static void tap(int x, int y) {
   if (screen == SCREEN_WELCOME) return welcomeTap(x, y);
   if (voiceBannerTap(y)) return;  // fork
   if (screen == SCREEN_QUICK) return quickTap(x, y);
+  if (screen == SCREEN_HOME && y < BAR_H && barTimerX >= 0 && x >= barTimerX - 12) return openApp(APP_TIMER);  // fork
   if (screen == SCREEN_HOME) return homeTap(x, y);
   bool full = fullScreenOn();
+  if (y < BAR_H + 10 && barTimerX >= 0 && x >= barTimerX - 12 && !full) return openApp(APP_TIMER);  // fork: the running timer in the bar
   if (y < BAR_H + 10 && !full) return goHome();  // the status bar, with its house: home (full screen has none)
   if (fullScreenApp(app) && !(app == APP_QUOTE && !full && onQuoteButton(x, y))) return contentTap(x, y);
   if (app == APP_BOOKS) return booksTap(x, y);
@@ -728,6 +737,7 @@ static void tap(int x, int y) {
   if (app == APP_RECIPES) return recipesTap(x, y);
   if (app == APP_GAMES) return gamesTap(x, y);
   if (app == APP_NOTES && notesTyping) return typedNoteTap(x, y);
+  if (app == APP_NOTES && noteMenu >= 0) return noteMenuTap(x, y);  // fork: a held note's menu
   if (app == APP_NOTES && noteOpen < 0 && noteJobPending()) return notesStop();  // the Thinking card says "tap to cancel"
   if (app == APP_NOTES && noteOpen < 0 && notesSelecting) return notesSelectTap(x, y);  // fork: Select mode
   if (app == APP_NOTES && noteOpen < 0 && notesChipTap(x, y)) return;  // fork: the filter chips
@@ -1193,6 +1203,9 @@ static void devCommands() {
         touchDownAt = millis();
         tap(line.substring(at, space).toInt(), line.substring(space + 1).toInt());
       }
+    } else if (line.startsWith("hold ")) {  // hold <x> <y>: a finger resting there (Notes: that item's menu)
+      int space = line.indexOf(' ', 5);
+      if (space > 0) noteHold(line.substring(5, space).toInt(), line.substring(space + 1).toInt());
     } else if (line == "full") {  // which apps are full screen
       Serial.printf("full: photos %s, quote %s, on screen %s\n", settings.fullScreen >> APP_PHOTOS & 1 ? "on" : "off",
                     settings.fullScreen >> APP_QUOTE & 1 ? "on" : "off", fullScreenOn() ? "yes" : "no");
@@ -1386,11 +1399,12 @@ void loop() {
     // A touch acts when the finger lifts: little movement is a tap, more is a swipe.
     static int downX, downY, lastX, lastY;
     static uint32_t lastSeen;
+    static bool held;  // fork: this touch was a long press, done already: lifting it does nothing
     if (tapCatch.down && !wasTouching) {  // fork: a finger came down during the refresh and is still there
       downX = tapCatch.downX, downY = tapCatch.downY, lastX = tapCatch.lastX, lastY = tapCatch.lastY;
       touchDownAt = tapCatch.downAt, lastSeen = lastActivity = millis();
       touchDowns++;
-      wasTouching = true;
+      wasTouching = true, held = false;
     }
     tapCatch.down = false;
     GTPoint points[GT911::kMaxTouchPoints];
@@ -1400,7 +1414,7 @@ void loop() {
     if (count > 0) {
       touchToScreen(points[0], lastX, lastY);
       if (!wasTouching) {
-        downX = lastX, downY = lastY;
+        downX = lastX, downY = lastY, held = false;
         touchDownAt = millis();
         touchDowns++;
         Serial.printf("touch: down at %d, %d (sensor %u, %u)\n", lastX, lastY, points[0].x, points[0].y);
@@ -1412,7 +1426,8 @@ void loop() {
       wasTouching = false;
       int dx = lastX - downX, dy = lastY - downY;
       bool quick = keyboardShown || (screen == SCREEN_APP && (fullScreenApp(app) || app == APP_BOOKS));  // typing, a double tap, page turns: taps come fast
-      if (homeTouchUp()) lastTap = millis();  // fork: home scrolled (flicks may come as fast as they like)
+      if (held) held = false, lastTap = millis();
+      else if (homeTouchUp()) lastTap = millis();  // fork: home scrolled (flicks may come as fast as they like)
       else if (millis() - lastTap > (quick ? 60u : 300u)) {
         lastTap = millis();
         if (abs(dx) > 70 || abs(dy) > 70) swipe(downX, downY, dx, dy);
@@ -1422,6 +1437,9 @@ void loop() {
         }
       }
     }
+    // Fork: a finger resting on a note: its menu, without waiting for the lift.
+    if (wasTouching && !held && millis() - touchDownAt > TOUCH_HOLD_MS && millis() - lastSeen < 100 && abs(lastX - downX) < 25 && abs(lastY - downY) < 25)
+      held = noteHold(downX, downY);
   }
   homeTick();  // fork: home scrolling: the next picture of it
   // A tap held back for a second one that didn't come (none down since, in time): it acts now.
@@ -1544,6 +1562,14 @@ void loop() {
              timerSecondsLeft() != timerDrawnLeft) {
       showTick = true;
       render(false);
+    } else if (barTimerMin >= 0 && (timerSecondsLeft() + 59) / 60 != barTimerMin && !(screen == SCREEN_APP && app == APP_TIMER)) {
+      // Fork: the minutes in the status bar. Not over what a refresh would disturb: a finger, typing, a photo, speech.
+      bool wait = wasTouching || redrawDue || keyboardShown || voiceBusy || greyShown || homeMotion.moving() || fullScreenOn() ||
+                  (screen == SCREEN_APP && app == APP_PHOTOS) || millis() - lastActivity < 1000;
+      if (!wait) {
+        showTick = true;
+        render(false);
+      }
     }
   }
 

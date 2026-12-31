@@ -53,6 +53,18 @@ static String calDuration(long seconds) {
   return TF(S_CAL_H, m / 60) + (m % 60 ? " " + TF(S_CAL_MIN, m % 60) : String());
 }
 
+// Fork: a button's words, centred at cx, cy and kept inside its width w: in `f`,
+// else small on up to two lines, the last cut short if it must be.
+static void buttonLabel(int cx, int cy, int w, const char *label, const GFXfont *f) {
+  const GFXfont *small = &FreeSansBold9pt7b;
+  int room = w - 20;
+  if (textW(f, label) <= room) return textCentre(cx, cy + 8, f, label);
+  std::vector<String> lines = wrapped(small, label, room);
+  if (lines.size() > 2) lines[1] = fitted(small, lines[1] + " " + lines[2], room), lines.resize(2);
+  int n = lines.size();
+  for (int k = 0; k < n; k++) textCentre(cx, cy + 6 + (2 * k + 1 - n) * 11, small, lines[k].c_str());
+}
+
 static void pillButton(int x, int y, int w, int h, const char *label, bool filled, const GFXfont *f) {
   if (filled) canvas->fillRoundRect(x, y, w, h, min(h / 2, 20), INK);
   else {
@@ -60,7 +72,7 @@ static void pillButton(int x, int y, int w, int h, const char *label, bool fille
     canvas->drawRoundRect(x + 1, y + 1, w - 2, h - 2, min(h / 2, 20) - 1, INK);
   }
   canvas->setTextColor(filled ? PAPER : INK);
-  textCentre(x + w / 2, y + h / 2 + 8, f, label);
+  buttonLabel(x + w / 2, y + h / 2, w, label, f);
   canvas->setTextColor(INK);
 }
 

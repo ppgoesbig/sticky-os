@@ -83,7 +83,10 @@ static void render(bool full) {
     case APP_ASK: drawAsk(); break;
     case APP_TODAY: xSemaphoreTake(dataLock, portMAX_DELAY); drawToday(); xSemaphoreGive(dataLock); break;
     case APP_CALENDAR: xSemaphoreTake(dataLock, portMAX_DELAY); drawCalendar(); xSemaphoreGive(dataLock); break;
-    case APP_NOTES: drawNotes(); break;
+    case APP_NOTES:
+      drawNotes();
+      drawNoteMenu();  // fork
+      break;
     case APP_SETTINGS: drawSettings(); break;
     case APP_TIMER: drawTimer(); break;
     case APP_ABOUT: xSemaphoreTake(dataLock, portMAX_DELAY); drawAbout(); xSemaphoreGive(dataLock); break;
@@ -154,8 +157,8 @@ static void drawWelcome() {
   drawSetupCard(title.c_str(), {T(S_WELCOME_1), T(S_WELCOME_2)}, bh + 30);
   int bw = TALL ? (W - 60) / 2 : 200, bx = TALL ? 20 : 28;
   welcomeButtonsY = by, welcomeButtonsX = bx;
-  pillButton(bx, by, bw, bh, fitted(&FreeSansBold12pt7b, T(S_WELCOME_WIFI), bw - 16).c_str(), false, &FreeSansBold12pt7b);
-  pillButton(bx + bw + 20, by, bw, bh, fitted(&FreeSansBold12pt7b, T(S_WELCOME_START), bw - 16).c_str(), true, &FreeSansBold12pt7b);
+  pillButton(bx, by, bw, bh, T(S_WELCOME_WIFI), false, &FreeSansBold12pt7b);
+  pillButton(bx + bw + 20, by, bw, bh, T(S_WELCOME_START), true, &FreeSansBold12pt7b);
 }
 
 static void welcomeWifi() {

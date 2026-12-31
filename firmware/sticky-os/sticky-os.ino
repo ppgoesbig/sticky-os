@@ -147,6 +147,7 @@
 #include "ota.h"
 #include "voicecmd.h"  // fork: spoken commands in AI Notes (fork_voicecmd.ino)
 #include "voicerow.h"  // fork: stored voice notes' rows in Notes (fork_voiceq.ino)
+#include "note_icons.h"  // fork: the marks of notes (a03_notes.ino)
 #include "measure.h"   // fork: measurement notes' sizes, for their diagrams (a03_notes.ino)
 #include "src/sticky_drivers/epaper_panel.h"
 #include "src/sticky_drivers/gt911.h"
@@ -346,6 +347,7 @@ struct Settings {
 enum { OK_SLEEP_ASK, OK_UPSTREAM };  // fork: before v1.16.1, the OK button's two set ups ("okmode")
 // Fork: what a button does (Settings > Buttons), besides opening an app (0..APP_COUNT-1).
 enum KeyAction { KA_SLEEP = 90, KA_ACTION, KA_HOME, KA_ASK, KA_NOTE };
+static const int TOUCH_HOLD_MS = 600;  // fork: how long a finger rests on a note to open its menu
 static const int KEY_HOLD_MS = 900;  // fork: how long UP or DOWN alone is held to open its app
 static const int KEY_NONE = 99;      // fork: the "Nothing" row on the shortcut pages (in okPressDo / okHoldDo too)
 // Fork: the ghosting budget show() allows before a full refresh (upstream: 60).
@@ -443,6 +445,7 @@ static int calendarPage, notesPage;
 static String notesSay;  // the AI's last line; empty: the hint (S_NOTES_HINT)
 static uint32_t timerRingsAt;           // millis() when the running timer rings
 static bool timerRunning;
+static int barTimerMin = -1, barTimerX = -1;  // fork: the minutes left the status bar shows, and from where; -1: it shows none
 static int timerMinutes = 5;        // the length last chosen
 static String timerSay;             // "Time's up at 14:32", or empty
 static int quickFrom = SCREEN_HOME;
@@ -586,6 +589,8 @@ static volatile bool recTick;            // this refresh only moves the countdow
 // Fork: a note or a question said from another screen leaves that screen up.
 static bool voiceAway;           // one is on its way now
 static String voiceSaid;         // what came of the last note, in the banner...
+enum VoiceSaidKind { VS_PLAIN, VS_NOTE, VS_TIMER, VS_APP };
+static int voiceSaidKind;        // what the assistant did, for the banner's picture; VS_PLAIN: nothing (an answer, or why not)
 static uint32_t voiceSaidUntil;  // ...until then (millis(); 0: nothing to say)
 static size_t voiceRecord(bool (*keepGoing)(), int16_t **pcm);
 static bool sleepingNow;  // deepSleep(): the screen stays, with a moon (fullScreenOn(), drawBar())
@@ -1180,6 +1185,24 @@ static void moonIcon(int x, int y, uint16_t ink, uint16_t paper) {
 // Inside an app: the house (tap the bar to go home), the time and the app's
 // name. Card, Bluetooth, WiFi, USB power and battery on the right. A running
 // timer shows its minutes left when there's room.
+// Fork: the running timer, left of the bar's icons, on every screen but its own (home's
+// corner too): "12 min", or the number alone where that's all there is room for. `edge`:
+// the left edge of the icons, moved to the timer's; `from`: how far left it may reach.
+static HomeWidget homeWidget();
+static void barTimer(int &edge, int from) {
+  barTimerMin = barTimerX = -1;
+  if (!timerRunning || sleepingNow || setupMode || updScreen || (screen == SCREEN_APP && app == APP_TIMER)) return;
+  char line[24];
+  int left = (timerSecondsLeft() + 59) / 60;
+  snprintf(line, sizeof line, T(S_MIN_SHORT), left);
+  if (edge - 14 - textW(&FreeSansBold12pt7b, line) - 20 < from) snprintf(line, sizeof line, "%d", left);
+  int x = edge - 14 - textW(&FreeSansBold12pt7b, line);
+  if (x - 20 < from) return;
+  text(x, 29, &FreeSansBold12pt7b, line);
+  hourglassIcon(x - 20, 11);
+  barTimerMin = left, barTimerX = edge = x - 20;
+}
+
 // Fork: no bar over home, only its icons in the top right corner (homeWidget()).
 static void drawBar() {
   char line[40];
@@ -1217,7 +1240,11 @@ static void drawBar() {
     moonIcon(right - 20, 10, INK, PAPER);
     right -= 32;
   }
-  if (bare) return;
+  if (bare) {
+    HomeWidget w = homeWidget();
+    return barTimer(edge, TALL && w.timeTop >= BAR_H ? 16 : w.colX);  // clear of the time
+  }
+  barTimer(edge, 16 + 80 + 90);  // the clock, and some of the title
 
   // Fork: no house (upstream draws one in an app); a tap on the bar still goes home.
   int x = 16;
@@ -1244,15 +1271,6 @@ static void drawBar() {
   else utf8Copy(line, appName(app), sizeof line);
   String name = fitted(&FreeSans12pt7b, line, edge - 10 - x);  // the room up to the icons, measured
   text(x, 29, &FreeSans12pt7b, name.c_str());
-  x = canvas->getCursorX() + 16;
-
-  if (timerRunning && !(screen == SCREEN_APP && app == APP_TIMER)) {
-    snprintf(line, sizeof line, T(S_MIN_SHORT), (timerSecondsLeft() + 59) / 60);
-    if (x + 20 + textW(&FreeSansBold12pt7b, line) < edge - 12) {
-      hourglassIcon(x, 11);
-      text(x + 20, 29, &FreeSansBold12pt7b, line);
-    }
-  }
 }
 
 // ---------------------------------------------------------------- clock
