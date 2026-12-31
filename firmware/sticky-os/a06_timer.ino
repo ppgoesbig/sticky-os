@@ -118,7 +118,8 @@ static void drawTimerPad() {
     const char *label = i == 9 ? T(S_TIMER_DEL) : i == 11 ? T(S_TIMER_START) : i < 12 ? d : TIMER_QUICK[i - 12] ? quick : T(S_TIMER_FOCUS);
     bool big = i < 9 || i == 10;
     canvas->setTextColor(start && live ? PAPER : INK);
-    textCentre(bx + w / 2, by + h / 2 + (big ? 13 : 9), big ? &FreeSansBold18pt7b : &FreeSansBold12pt7b, label);
+    if (big) textCentre(bx + w / 2, by + h / 2 + 13, &FreeSansBold18pt7b, label);
+    else buttonLabel(bx + w / 2, by + h / 2, w, label, &FreeSansBold12pt7b);  // fork: kept in
     canvas->setTextColor(INK);
   }
 }
@@ -195,7 +196,7 @@ static void drawTimer() {
       canvas->drawRoundRect(bx + 1, by + 1, w - 2, h - 2, 15, INK);
     }
     canvas->setTextColor(stop ? PAPER : INK);
-    textCentre(bx + w / 2, by + h / 2 + 9, &FreeSansBold12pt7b, timerButtonLabel(i));
+    buttonLabel(bx + w / 2, by + h / 2, w, timerButtonLabel(i), &FreeSansBold12pt7b);
     canvas->setTextColor(INK);
   }
 }

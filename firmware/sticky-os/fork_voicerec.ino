@@ -55,9 +55,27 @@ static void voiceBannerShow() {
 
 // What came of a note, in the banner for a while; a tap on it opens Notes.
 static void voiceSay(const String &what) {
-  voiceSaid = what;
-  voiceSaidUntil = max<uint32_t>(1, millis() + 8000);
+  voiceDid(VS_PLAIN, what);
   render(false);
+}
+
+// What the assistant did (VS_...), for the banner: the next render() shows it.
+static void voiceDid(int kind, const String &what) {
+  voiceSaid = what, voiceSaidKind = kind;
+  voiceSaidUntil = what.length() ? max<uint32_t>(1, millis() + 8000) : 0;
+}
+
+// The banner's picture, in the 28 x 28 square at x, y, white on the black: a tick in a
+// ring once it's done, and the assistant's sparkle for an answer.
+static void voiceDidIcon(int x, int y) {
+  if (voiceSaidKind == VS_PLAIN) {
+    int cx = x + 14, cy = y + 14, r = 13, w = 4;
+    canvas->fillTriangle(cx, cy - r, cx - w, cy, cx + w, cy, PAPER), canvas->fillTriangle(cx, cy + r, cx - w, cy, cx + w, cy, PAPER);
+    canvas->fillTriangle(cx - r, cy, cx, cy - w, cx, cy + w, PAPER), canvas->fillTriangle(cx + r, cy, cx, cy - w, cx, cy + w, PAPER);
+    return;
+  }
+  canvas->fillCircle(x + 14, y + 14, 14, PAPER);
+  for (int k = -1; k <= 1; k++) canvas->drawLine(x + 7, y + 14 + k, x + 12, y + 19 + k, INK), canvas->drawLine(x + 12, y + 19 + k, x + 21, y + 9 + k, INK);
 }
 
 // The loop: the banner goes, and the status bar is back.
@@ -75,7 +93,8 @@ static bool voiceBannerTap(int y) {
   if (!state || y >= BAR_H + 10) return false;
   if (state == 3) {
     voiceSaidUntil = 0;
-    openApp(APP_NOTES);
+    if (voiceSaidKind == VS_TIMER || voiceSaidKind == VS_APP || (screen == SCREEN_APP && app == APP_NOTES)) render(false);  // you're there: the banner goes
+    else openApp(APP_NOTES);
   } else if (notesKind() == JOB_DICTATE) {  // the keyboard's Cancel stops that
   } else if (voiceAway) {
     voiceAway = false;

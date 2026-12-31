@@ -103,7 +103,11 @@ static std::vector<int> notesOrderOf(int parent) {
     const NoteItem &it = items[i];
     if (parent >= 0 ? it.parent == under : notesFilter < 0 ? !it.parent : it.kind == notesFilter) order.push_back(i);
   }
-  std::stable_sort(order.begin(), order.end(), [&items](int a, int b) { return noteRank(items[a]) < noteRank(items[b]); });
+  // Each kind newest first (what one answer added stays as it was said); a note's subnotes in the order they were added.
+  std::stable_sort(order.begin(), order.end(), [&items, parent](int a, int b) {
+    int ra = noteRank(items[a]), rb = noteRank(items[b]);
+    return ra != rb ? ra < rb : parent < 0 && items[a].added > items[b].added;
+  });
   return order;
 }
 static std::vector<int> notesOrder() { return notesOrderOf(-1); }
@@ -626,11 +630,7 @@ static void drawNoteOpen() {
     if (armed) canvas->fillRoundRect(bx + 6, by, bw - 12, NOTE_BUTTON_H, 12, INK);
     else canvas->drawRoundRect(bx + 6, by, bw - 12, NOTE_BUTTON_H, 12, INK), canvas->drawRoundRect(bx + 7, by + 1, bw - 14, NOTE_BUTTON_H - 2, 11, INK);
     canvas->setTextColor(armed ? PAPER : INK);
-    std::vector<String> words = wrapped(&FreeSansBold9pt7b, noteButtons[i], bw - 24);
-    if (textW(&FreeSansBold12pt7b, noteButtons[i]) <= bw - 24) textCentre(bx + bw / 2, by + NOTE_BUTTON_H / 2 + 8, &FreeSansBold12pt7b, noteButtons[i]);
-    else  // two lines at most ("Change" over "type")
-      for (int k = 0, n = min((int)words.size(), 2); k < n; k++)
-        textCentre(bx + bw / 2, by + NOTE_BUTTON_H / 2 + 6 + (2 * k + 1 - n) * 11, &FreeSansBold9pt7b, words[k].c_str());
+    buttonLabel(bx + bw / 2, by + NOTE_BUTTON_H / 2, bw - 12, noteButtons[i], &FreeSansBold12pt7b);
     canvas->setTextColor(INK);
   }
 }
@@ -789,14 +789,27 @@ static const char *selLabel(int b, char *buf, size_t n) {
   }
 }
 
+// The words' type: small when all four wouldn't fit across (upright, "Delete 12?").
+static const GFXfont *selFont() {
+  char buf[32];
+  int total = 24 + 8;
+  for (int i = 0; i < SEL_BUTTONS; i++) {
+    int w = max(textW(&FreeSansBold12pt7b, selLabel(i, buf, sizeof buf)) + 28, 80);
+    if (i == SEL_DELETE) w = max(w, textW(&FreeSansBold12pt7b, T(S_NOTE_DELETE_N_SURE)) + 28);
+    total += w + (i ? 10 : 0);
+  }
+  return total <= W ? &FreeSansBold12pt7b : &FreeSansBold9pt7b;
+}
+
 static void selBox(int b, int stripY, int &x, int &y, int &w, int &h) {
   char buf[32];
   int right = W - 24;
+  const GFXfont *f = selFont();
   h = 44, y = noteStripMid() - h / 2;
   for (int i = 0; i <= b; i++) {
     const char *label = selLabel(i, buf, sizeof buf);
-    w = max(textW(&FreeSansBold12pt7b, label) + 28, 80);
-    if (i == SEL_DELETE) w = max(w, textW(&FreeSansBold12pt7b, T(S_NOTE_DELETE_N_SURE)) + 28);  // steady when it arms
+    w = max(textW(f, label) + 28, 80);
+    if (i == SEL_DELETE) w = max(w, textW(f, T(S_NOTE_DELETE_N_SURE)) + 28);  // steady when it arms
     x = right - w;
     right = x - 10;
   }
@@ -817,7 +830,9 @@ static void drawSelectStrip(int stripY, int pages) {
       if (!dim) canvas->drawRoundRect(x + 1, y + 1, w - 2, h - 2, 9, INK);
     }
     canvas->setTextColor(filled ? PAPER : INK);
-    textCentre(x + w / 2, y + h / 2 + 8, dim ? &FreeSans12pt7b : &FreeSansBold12pt7b, selLabel(b, buf, sizeof buf));
+    bool small = selFont() == &FreeSansBold9pt7b;
+    textCentre(x + w / 2, y + h / 2 + (small ? 6 : 8), small ? (dim ? &FreeSans9pt7b : &FreeSansBold9pt7b) : dim ? &FreeSans12pt7b : &FreeSansBold12pt7b,
+               selLabel(b, buf, sizeof buf));
     canvas->setTextColor(INK);
   }
   // Left of them: how many are picked (and the page), as room allows.

@@ -250,6 +250,13 @@ S(S_BUTTONS_SUM, "OK: %s, hold: %s")  // under Buttons, 9pt, ~260 px
 S(S_TIMER_PAD_HINT, "hours : minutes")  // under the typed length, 12pt
 S(S_TIMER_START, "Start")  // the keypad's start key, bold 12pt, ~90 px
 S(S_TIMER_DEL, "Del")  // the keypad's delete key, bold 12pt, ~90 px
+S(S_VOICE_TIMER, "Timer started: %s")  // the banner once a spoken command has run, bold 12pt: "Timer started: 5 min"
+S(S_VOICE_FOCUS, "Focus started")
+S(S_VOICE_STOPPED, "Timer stopped")
+S(S_VOICE_NO_TIMER, "No timer was running")
+S(S_VOICE_ADDED, "Added to the timer: %s")
+S(S_VOICE_OPENED, "Opened %s")  // an app's name
+S(S_VOICE_HOME, "Opened Home")
 S(S_VOICE_APP_HIDDEN, "%s is hidden. Show it in Settings > Apps.")  // Notes, after "open <app>" said for a hidden app
 S(S_VOICE_TOO_LATE, "Heard too late to run: \"%s\"")  // Notes' strip: a command said with no WiFi, heard once online
 S(S_APP_TODAY, "Today")  // the Today Timer app's name: under its icon (12pt, ~180 px), the status bar

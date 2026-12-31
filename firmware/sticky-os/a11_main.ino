@@ -434,7 +434,6 @@ static void notesPoll() {
     if (serialVoice) Serial.printf("voice: command \"%s\"\n", heard.c_str()), serialVoice = false;
     if (queued) return voiceCmdLate(cmd, say, heard);
     voiceCmdRun(cmd, say);
-    if (away && notesSay.length() && !(screen == SCREEN_APP && app == APP_NOTES)) voiceSay(notesSay);  // fork: a task it added, or why it couldn't
     return;
   }
   bool recipeTyping = screen == SCREEN_APP && app == APP_RECIPES && recipeMode == RM_TYPING;  // the same keyboard
@@ -455,7 +454,10 @@ static void notesPoll() {
   } else {
     notesSay = say;
     notesPage = 0;
-    if (away && !(screen == SCREEN_APP && app == APP_NOTES)) return voiceSay(say);  // fork: in the banner, the page stays
+    bool inNotes = screen == SCREEN_APP && app == APP_NOTES;
+    // Fork: in the banner, over whatever page is up: what it did, with its picture.
+    if (away || (inNotes && !notesTyping)) voiceDid(notesMarked() ? VS_NOTE : VS_PLAIN, say);
+    if (away && !inNotes) return render(false);
   }
   if (serialVoice) Serial.printf("voice: %s\n", say.c_str()), serialVoice = false;
   if (screen == SCREEN_APP && (app == APP_NOTES || (app == APP_RECIPES && recipeTyping) || gameTyping || app == APP_HABITS || app == APP_ASK)) render(false);
@@ -711,8 +713,10 @@ static void tap(int x, int y) {
   if (screen == SCREEN_WELCOME) return welcomeTap(x, y);
   if (voiceBannerTap(y)) return;  // fork
   if (screen == SCREEN_QUICK) return quickTap(x, y);
+  if (screen == SCREEN_HOME && y < BAR_H && barTimerX >= 0 && x >= barTimerX - 12) return openApp(APP_TIMER);  // fork
   if (screen == SCREEN_HOME) return homeTap(x, y);
   bool full = fullScreenOn();
+  if (y < BAR_H + 10 && barTimerX >= 0 && x >= barTimerX - 12 && !full) return openApp(APP_TIMER);  // fork: the running timer in the bar
   if (y < BAR_H + 10 && !full) return goHome();  // the status bar, with its house: home (full screen has none)
   if (fullScreenApp(app) && !(app == APP_QUOTE && !full && onQuoteButton(x, y))) return contentTap(x, y);
   if (app == APP_BOOKS) return booksTap(x, y);
@@ -1558,6 +1562,14 @@ void loop() {
              timerSecondsLeft() != timerDrawnLeft) {
       showTick = true;
       render(false);
+    } else if (barTimerMin >= 0 && (timerSecondsLeft() + 59) / 60 != barTimerMin && !(screen == SCREEN_APP && app == APP_TIMER)) {
+      // Fork: the minutes in the status bar. Not over what a refresh would disturb: a finger, typing, a photo, speech.
+      bool wait = wasTouching || redrawDue || keyboardShown || voiceBusy || greyShown || homeMotion.moving() || fullScreenOn() ||
+                  (screen == SCREEN_APP && app == APP_PHOTOS) || millis() - lastActivity < 1000;
+      if (!wait) {
+        showTick = true;
+        render(false);
+      }
     }
   }
 

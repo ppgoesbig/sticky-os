@@ -157,8 +157,8 @@ static void drawWelcome() {
   drawSetupCard(title.c_str(), {T(S_WELCOME_1), T(S_WELCOME_2)}, bh + 30);
   int bw = TALL ? (W - 60) / 2 : 200, bx = TALL ? 20 : 28;
   welcomeButtonsY = by, welcomeButtonsX = bx;
-  pillButton(bx, by, bw, bh, fitted(&FreeSansBold12pt7b, T(S_WELCOME_WIFI), bw - 16).c_str(), false, &FreeSansBold12pt7b);
-  pillButton(bx + bw + 20, by, bw, bh, fitted(&FreeSansBold12pt7b, T(S_WELCOME_START), bw - 16).c_str(), true, &FreeSansBold12pt7b);
+  pillButton(bx, by, bw, bh, T(S_WELCOME_WIFI), false, &FreeSansBold12pt7b);
+  pillButton(bx + bw + 20, by, bw, bh, T(S_WELCOME_START), true, &FreeSansBold12pt7b);
 }
 
 static void welcomeWifi() {
