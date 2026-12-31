@@ -5,7 +5,9 @@
 // ---------------------------------------------------------------- notes and to-dos
 
 // Fork: the filter buttons (chips) take a row over the list.
-static const int NOTE_ROW = 46, CHIP_Y = BODY_Y + 8, CHIP_H = 40, NOTE_TOP = CHIP_Y + CHIP_H + 10, MIC_R = 24;
+static const int NOTE_ROW = 52, CHIP_Y = BODY_Y + 8, CHIP_H = 40, NOTE_TOP = CHIP_Y + CHIP_H + 6, MIC_R = 24;
+// The strip under the list, line and all, at its least; and clear under its buttons, off the edge of the screen.
+static const int NOTE_STRIP = 66, NOTE_LIFT = 14;
 static bool notesListening;  // the microphone is on: the button shows filled
 
 // A round button with a microphone drawn in it; filled while listening.
@@ -26,9 +28,11 @@ static void typeButton(int cx, int cy) {
   keyboardGlyph(cx, cy, INK);
 }
 
+#define NOTE_ROWS ((H - NOTE_TOP - NOTE_STRIP) / NOTE_ROW)  // 6 wide, 12 tall
 // Is (x, y) on the microphone button, or the keyboard one left of it?
 // Generous, so a fingertip finds them.
-static int noteStripY() { return NOTE_TOP + ((H - NOTE_TOP - 52) / NOTE_ROW) * NOTE_ROW + 4; }
+static int noteStripY() { return NOTE_TOP + NOTE_ROWS * NOTE_ROW + 4; }
+static int noteStripMid() { return (noteStripY() + H - NOTE_LIFT) / 2; }  // the middle of its buttons
 static bool onMicButton(int x, int y) { return x > W - 2 * MIC_R - 34 && y > noteStripY() - 6; }
 static bool onTypeButton(int x, int y) { return x > W - 4 * MIC_R - 66 && x <= W - 2 * MIC_R - 34 && y > noteStripY() - 6; }
 // Fork: the Select button, left of the keyboard one (shown when there's something to select).
@@ -36,10 +40,11 @@ static bool onSelectButton(int x, int y) {
   return !notesItems().empty() && x > W - 6 * MIC_R - 98 && x <= W - 4 * MIC_R - 66 && y > noteStripY() - 6;
 }
 static bool notesTyping;  // the keyboard is up for a typed note
-#define NOTE_ROWS ((H - NOTE_TOP - 52) / NOTE_ROW)  // 7 wide, 14 tall
 // Fork: Select mode. Tapping rows ticks them; the bottom strip then has
 // Group, All / None, Delete (tap twice) and Done. Leaving Notes ends it.
 static bool notesSelecting;
+static int noteMenu = -1;          // fork: the item whose menu is up (held down); -1: none (fork_notemenu.ino)
+static bool noteMenuTypes, noteMenuDelete;  // it shows the types; Delete in it was tapped once
 static bool notesSelDeleteArmed;  // Delete was tapped once: the next tap on it deletes them
 
 // A round button with a small ticked list in it: Select.
@@ -155,21 +160,6 @@ static void checkBox(int x, int y, bool done) {  // 28 x 28, top-left at x, y
     }
 }
 
-// Fork: a feature request's mark, a small light bulb, centred on cx, cy (about 16 x 24).
-static void featureMark(int cx, int cy) {
-  canvas->fillCircle(cx, cy - 4, 8, INK);
-  canvas->fillCircle(cx, cy - 4, 4, PAPER);
-  canvas->fillRect(cx - 4, cy + 4, 9, 3, INK);
-  canvas->fillRect(cx - 3, cy + 8, 7, 3, INK);
-}
-
-// Fork: a measurement's mark, a small ruler, centred on cx, cy (26 x 12).
-static void measureMark(int cx, int cy) {
-  canvas->drawRect(cx - 13, cy - 6, 26, 12, INK);
-  canvas->drawRect(cx - 12, cy - 5, 24, 10, INK);
-  for (int k = 0; k < 5; k++) canvas->drawFastVLine(cx - 8 + 4 * k, cy - 5, k % 2 ? 3 : 6, INK);
-}
-
 // ---- fork: a measurement's diagram (measure.h reads the sizes from its words)
 
 static void boldLine(int x0, int y0, int x1, int y1) {
@@ -271,16 +261,27 @@ static void measureIcon(const NoteItem &it, int x, int y) {
     canvas->drawEllipse(x + 14, y + 6, 10, 4, INK);
     canvas->drawFastVLine(x + 4, y + 6, 16, INK), canvas->drawFastVLine(x + 24, y + 6, 16, INK);
     ellipseHalf(x + 14, y + 22, 10, 4, true, false, true);
-  } else measureMark(x + 14, y + 14);
+  } else noteicons::ruler(*canvas, x, y, INK);
 }
 
 // Fork: an item's mark, in the 28 x 28 square whose top-left is x, y: a tick
-// box (tasks and shopping), a bulb, a box, cylinder or ruler (a measurement), or a dot for a note.
+// box, a bag (shopping; ticked once bought), a page, a bulb (or a beetle: a
+// title starting "Bug:"), a question mark, a box, cylinder or ruler.
 static void kindMark(const NoteItem &it, int x, int y) {
-  if (it.task) checkBox(x, y, it.done);
-  else if (it.kind == NK_FEATURE) featureMark(x + 14, y + 16);
-  else if (it.kind == NK_MEASURE) measureIcon(it, x, y);
-  else canvas->fillCircle(x + 14, y + 14, 5, INK);
+  if (it.kind == NK_MEASURE) return measureIcon(it, x, y);
+  kindIcon(it.kind, x, y, it.done, notetitle::isBug(it.text.c_str()));
+}
+
+// The mark of a kind (the chips, the list of types).
+static void kindIcon(int kind, int x, int y, bool done, bool bug) {
+  switch (kind) {
+    case NK_TASK: return checkBox(x, y, done);
+    case NK_SHOP: return noteicons::bag(*canvas, x, y, done, INK, PAPER);
+    case NK_MEASURE: return noteicons::ruler(*canvas, x, y, INK);
+    case NK_FEATURE: return bug ? noteicons::beetle(*canvas, x, y, INK, PAPER) : noteicons::bulb(*canvas, x, y, INK, PAPER);
+    case NK_QUESTION: return noteicons::question(*canvas, x, y, INK);
+    default: return noteicons::page(*canvas, x, y, INK);
+  }
 }
 
 // Fork: what the open item is, bold over its words.
@@ -290,6 +291,7 @@ static const char *noteKindLabel(const NoteItem &it) {
     case NK_SHOP: return T(it.done ? S_NOTE_SHOP_DONE : S_NOTE_SHOP);
     case NK_MEASURE: return T(S_NOTE_MEASURE);
     case NK_FEATURE: return T(S_NOTE_FEATURE);
+    case NK_QUESTION: return T(S_NOTE_QUESTION);
     default: return T(S_NOTE_NOTE);
   }
 }
@@ -318,6 +320,7 @@ static void notesMarksTick() {
   bool in = screen == SCREEN_APP && app == APP_NOTES;
   if (wasIn && !in && notesMarked()) notesClearMarks();
   if (wasIn && !in && notesSelecting) notesSelectEnd();  // fork: Select mode ends with Notes
+  if (wasIn && !in) noteMenu = -1;                          // fork: and a held note's menu
   if (wasIn && !in) notesFilter = -1;                       // fork: and so does a filter
   wasIn = in;
   if (notesMarked() && millis() - notesMarkedAt() > 120000UL) {
@@ -330,6 +333,8 @@ static void notesMarksTick() {
 // the pick), the words, and on the right what the last answer did, how many
 // subnotes it holds (fork), and an arrow when there's more to see.
 static void drawNoteRow(int index, int y, bool line) {
+  if (line) canvas->drawFastHLine(76, y + NOTE_ROW - 1, W - 106, INK);
+  y += (NOTE_ROW - 46) / 2;  // what follows is laid out in 46
   const NoteItem &it = notesItems()[index];
   if (notesSelecting) pickMark(30, y + 8, it.picked);  // fork: Select mode
   else kindMark(it, 30, y + 8);
@@ -360,7 +365,6 @@ static void drawNoteRow(int index, int y, bool line) {
       canvas->drawLine(ax + 7 + k, ay, ax + k, ay + 8, INK);
     }
   }
-  if (line) canvas->drawFastHLine(76, y + NOTE_ROW - 1, W - 106, INK);
 }
 
 // ---- fork: the filter chips over the list: All, then each kind it holds
@@ -384,22 +388,25 @@ static const char *chipLabel(int kind, bool brief) {
     case NK_NOTE: return T(S_NOTE_CHIP_NOTE);
     case NK_MEASURE: return T(brief ? S_NOTE_CHIP_MEASURE_S : S_NOTE_CHIP_MEASURE);
     case NK_FEATURE: return T(brief ? S_NOTE_CHIP_FEATURE_S : S_NOTE_CHIP_FEATURE);
+    case NK_QUESTION: return T(S_NOTE_CHIP_QUESTION);
     default: return T(S_NOTE_CHIP_ALL);
   }
 }
 
 // The chips' boxes, left to right from x 30, as wide as their words in the
-// biggest style that fits the row: full words, short words, then 9pt.
+// biggest style that fits the row: full words, short words, then the kinds'
+// marks, with words only on All and the one that's on.
 static const GFXfont *chipFont;
-static bool chipBrief;
+static bool chipBrief, chipMarks;
+static bool chipMark(int kind) { return chipMarks && kind >= 0 && kind != notesFilter; }
 static int chipLayout(int *kinds, int *xs, int *ws) {
   int n = chipKinds(kinds);
   const GFXfont *fonts[] = {&FreeSansBold12pt7b, &FreeSansBold12pt7b, &FreeSansBold9pt7b};
   for (int style = 0; style < 3; style++) {
-    chipFont = fonts[style], chipBrief = style > 0;
-    int pad = style == 2 ? 16 : 26, x = 30;
+    chipFont = fonts[style], chipBrief = style > 0, chipMarks = style == 2;
+    int pad = 26, x = 30;
     for (int i = 0; i < n; i++) {
-      xs[i] = x, ws[i] = textW(chipFont, chipLabel(kinds[i], chipBrief)) + pad;
+      xs[i] = x, ws[i] = chipMark(kinds[i]) ? 44 : textW(chipFont, chipLabel(kinds[i], chipBrief)) + pad;
       x += ws[i] + 8;
     }
     if (x - 8 <= W - 30) break;
@@ -414,6 +421,10 @@ static void drawChips() {
     bool on = kinds[i] == notesFilter;
     if (on) canvas->fillRoundRect(xs[i], CHIP_Y, ws[i], CHIP_H, CHIP_H / 2, INK);
     else canvas->drawRoundRect(xs[i], CHIP_Y, ws[i], CHIP_H, CHIP_H / 2, INK);
+    if (chipMark(kinds[i])) {
+      kindIcon(kinds[i], xs[i] + (ws[i] - 28) / 2, CHIP_Y + (CHIP_H - 28) / 2, false, false);
+      continue;
+    }
     canvas->setTextColor(on ? PAPER : INK);
     textCentre(xs[i] + ws[i] / 2, CHIP_Y + CHIP_H / 2 + (chipFont == &FreeSansBold9pt7b ? 6 : 8), chipFont, chipLabel(kinds[i], chipBrief));
     canvas->setTextColor(INK);
@@ -449,6 +460,8 @@ static int noteSubPage;            // fork: the page of the open note's subnotes
 static int noteSubRow[16];         // fork: which subnote each of its rows shows, -1: none
 static int noteSubTop, noteSubRows;  // fork: where those rows were drawn (0 rows: none), for taps
 static int noteKbParent = -1;      // fork: the keyboard is for a subnote under this item
+static int noteKbEdit = -1;        // fork: the keyboard has this item's words, to change them...
+static String noteKbWas;           // ...which were these
 static bool noteKbGroup;           // fork: the keyboard is for the name of a group (Select mode)
 
 // Fork: Back, OK and a swipe down: a subnote goes back to its note, the rest to the list.
@@ -473,7 +486,7 @@ static void noteButtonsFor(int index) {
 static void noteButtonBox(int i, int &x, int &y, int &w) {
   w = (W - 40) / 4;
   x = 20 + i * w;
-  y = H - NOTE_BUTTON_H - 10;
+  y = H - NOTE_BUTTON_H - NOTE_LIFT;
 }
 
 // Fork: the open note's words as a title (two lines at most), how many
@@ -567,7 +580,7 @@ static void drawNoteOpen() {
   }
   canvas->drawFastHLine(30, y + 48, W - 60, INK);
 
-  int top = y + 62, bottom = H - NOTE_BUTTON_H - 24, width = W - 60;
+  int top = y + 62, bottom = H - NOTE_BUTTON_H - NOTE_LIFT - 14, width = W - 60;
   Measure measure;
   if (notesChildCount(noteOpen)) drawNoteSubnotes(it, top, bottom);
   else if (it.kind == NK_MEASURE && measureParse(it.text.c_str(), measure)) drawMeasureOpen(it, measure, top, bottom);  // fork
@@ -613,8 +626,11 @@ static void drawNoteOpen() {
     if (armed) canvas->fillRoundRect(bx + 6, by, bw - 12, NOTE_BUTTON_H, 12, INK);
     else canvas->drawRoundRect(bx + 6, by, bw - 12, NOTE_BUTTON_H, 12, INK), canvas->drawRoundRect(bx + 7, by + 1, bw - 14, NOTE_BUTTON_H - 2, 11, INK);
     canvas->setTextColor(armed ? PAPER : INK);
-    const GFXfont *bf = textW(&FreeSansBold12pt7b, noteButtons[i]) <= bw - 24 ? &FreeSansBold12pt7b : &FreeSans9pt7b;
-    textCentre(bx + bw / 2, by + NOTE_BUTTON_H / 2 + 8, bf, noteButtons[i]);
+    std::vector<String> words = wrapped(&FreeSansBold9pt7b, noteButtons[i], bw - 24);
+    if (textW(&FreeSansBold12pt7b, noteButtons[i]) <= bw - 24) textCentre(bx + bw / 2, by + NOTE_BUTTON_H / 2 + 8, &FreeSansBold12pt7b, noteButtons[i]);
+    else  // two lines at most ("Change" over "type")
+      for (int k = 0, n = min((int)words.size(), 2); k < n; k++)
+        textCentre(bx + bw / 2, by + NOTE_BUTTON_H / 2 + 6 + (2 * k + 1 - n) * 11, &FreeSansBold9pt7b, words[k].c_str());
     canvas->setTextColor(INK);
   }
 }
@@ -647,14 +663,14 @@ static void noteOpenSwipe(int dx, int dy, bool vertical) {
 // Fork: the keyboard, for a subnote under `parent` or the name of a group.
 static void typeSubnote(int parent) {
   keyboardBegin(noteKb, "", T(S_NOTE_SUB_TYPE), T(S_NOTE_SUB_HINT), 200);
-  noteKbParent = parent, noteKbGroup = false;
+  noteKbParent = parent, noteKbGroup = false, noteKbEdit = -1;
   notesTyping = true;
   render(false);
 }
 
 static void typeGroupName() {
   keyboardBegin(noteKb, "", T(S_NOTE_GROUP_TYPE), T(S_NOTE_GROUP_HINT), 120);
-  noteKbParent = -1, noteKbGroup = true;
+  noteKbParent = -1, noteKbGroup = true, noteKbEdit = -1;
   notesTyping = true;
   render(false);
 }
@@ -666,6 +682,17 @@ static bool notesKbDone(const String &typed) {
     noteKbGroup = false;
     int at = typed.length() ? notesGroupPicked(typed) : -1;
     if (at >= 0) notesSelectEnd(), noteOpen = at, noteSubPage = 0, noteDeleteArmed = false;
+    return true;
+  }
+  if (noteKbEdit >= 0) {
+    int at = noteKbEdit;
+    noteKbEdit = -1;
+    // An answer may have moved the list meanwhile: found by its words. Gone: what was typed is a new note.
+    std::vector<NoteItem> &items = notesItems();
+    if (at >= (int)items.size() || items[at].text != noteKbWas)
+      for (at = items.size() - 1; at >= 0 && items[at].text != noteKbWas;) at--;
+    if (at < 0) return !typed.length();
+    notesSetText(at, typed);  // nothing typed: it stays as it was
     return true;
   }
   if (noteKbParent < 0) return false;
@@ -688,7 +715,7 @@ static bool notesKbDone(const String &typed) {
 // and a note's subnotes (the tick box, or the words to open one).
 static void noteOpenTap(int x, int y) {
   std::vector<NoteItem> &items = notesItems();
-  if (y < H - NOTE_BUTTON_H - 10) {
+  if (y < H - NOTE_BUTTON_H - NOTE_LIFT) {
     bool wasArmed = noteDeleteArmed;
     noteDeleteArmed = false;
     if (y < BODY_Y + 64 && x < 76 && items[noteOpen].task) {
@@ -717,7 +744,7 @@ static void noteOpenTap(int x, int y) {
       if (it.task && !notesChildCount(noteOpen)) notesToggle(noteOpen);
       else return typeSubnote(noteOpen);
       break;
-    case 2: notesSetKind(noteOpen, (it.kind + 1) % NK_KINDS); break;  // Task, Shopping, Note, Measurement, Feature request
+    case 2: return noteMenuOpen(noteOpen, true);  // the list of types (fork_notemenu.ino)
     case 3: {
       if (!noteDeleteArmed) {
         noteDeleteArmed = true;
@@ -765,7 +792,7 @@ static const char *selLabel(int b, char *buf, size_t n) {
 static void selBox(int b, int stripY, int &x, int &y, int &w, int &h) {
   char buf[32];
   int right = W - 24;
-  h = 44, y = stripY + (H - stripY - h) / 2;
+  h = 44, y = noteStripMid() - h / 2;
   for (int i = 0; i <= b; i++) {
     const char *label = selLabel(i, buf, sizeof buf);
     w = max(textW(&FreeSansBold12pt7b, label) + 28, 80);
@@ -876,11 +903,11 @@ static void drawNotes(const char *busy = nullptr) {
   int stripY = NOTE_TOP + NOTE_ROWS * NOTE_ROW + 4;
   canvas->drawFastHLine(30, stripY, W - 60, INK);
   if (notesSelecting && !busy) return drawSelectStrip(stripY, pages);
-  micButton(W - MIC_R - 24, stripY + (H - stripY) / 2, notesListening);
-  typeButton(W - 3 * MIC_R - 44, stripY + (H - stripY) / 2);
+  micButton(W - MIC_R - 24, noteStripMid(), notesListening);
+  typeButton(W - 3 * MIC_R - 44, noteStripMid());
   int textRightEdge = W - 4 * MIC_R - 64;
   if (anyNotes) {  // fork: Select, to delete several at once
-    selectButton(W - 5 * MIC_R - 64, stripY + (H - stripY) / 2);
+    selectButton(W - 5 * MIC_R - 64, noteStripMid());
     textRightEdge -= 2 * MIC_R + 20;
   }
   if (pages > 1) {

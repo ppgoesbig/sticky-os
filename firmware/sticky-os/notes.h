@@ -6,7 +6,7 @@
 
 // Fork: what an item is. Tasks and shopping have tick boxes; the list shows
 // them in this order (open ones first, ticked ones last).
-enum NoteKind : uint8_t { NK_TASK, NK_SHOP, NK_NOTE, NK_MEASURE, NK_FEATURE, NK_KINDS };
+enum NoteKind : uint8_t { NK_TASK, NK_SHOP, NK_NOTE, NK_MEASURE, NK_FEATURE, NK_QUESTION, NK_KINDS };
 
 struct NoteItem {
   bool task, done;  // task: it has a tick box (NK_TASK or NK_SHOP); kept in step with `kind`
@@ -27,6 +27,7 @@ std::vector<NoteItem> &notesItems();
 void notesDemo(bool on);  // screenshots: show made-up items (never saved) instead of the real ones  // tasks and notes in the order they were added
 void notesToggle(int index);          // tick or untick a task; saved at once
 void notesSetKind(int index, uint8_t kind);  // fork: it becomes a task, a note...; unticked; saved
+bool notesSetText(int index, const String &text);  // fork: its words, as typed; saved. False: there was nothing in them
 void notesDelete(int index);          // saved at once; a note's subnotes go with it
 // Fork: subnotes, one level deep. A note on the list can hold subnotes; a
 // subnote holds none. notesChildCount: how many `index` holds.

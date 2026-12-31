@@ -16,6 +16,7 @@
 #include "dictation.h"
 #include "measure.h"
 #include "notesimport.h"
+#include "notetitle.h"
 #include "glyphs.h"
 #include "i18n.h"
 #include "json.h"
@@ -81,8 +82,8 @@ void notesDemo(bool on) {
            made(NK_MEASURE, "Bookshelf 80 x 30 x 180 cm", t - 90000), made(NK_TASK, "Pay the electricity bill", t - 260000, true)};
 }
 
-// Fork: the kinds' letters in the file. T and N as before; F a feature request.
-static const char KIND_CHARS[NK_KINDS + 1] = "TSNMF";
+// Fork: the kinds' letters in the file. T and N as before; F a feature request, Q a question.
+static const char KIND_CHARS[NK_KINDS + 1] = "TSNMFQ";
 
 // Fork: a note's subnotes. Ids are only kept for notes that hold some.
 static int indexOfId(uint16_t id) {
@@ -192,6 +193,15 @@ void notesSetKind(int index, uint8_t kind) {
   setKind(items[index], kind);
   items[index].done = false;
   save();
+}
+
+bool notesSetText(int index, const String &typed) {
+  String words = textFold(typed);
+  words.trim();
+  if (index < 0 || index >= (int)items.size() || !words.length()) return false;
+  items[index].text = words;
+  save();
+  return true;
 }
 
 // Removes the items `gone` says, and the subnotes of any note among them.
@@ -623,26 +633,31 @@ static String instructions(bool commands) {
          "NOTE: a new note\n"
          "MEASURE: a measurement to keep, what was measured and its sizes with units, written like "
          "\"Bookshelf 80 x 30 x 180 cm\" (width x depth x height) or \"Vase diameter 12 cm, height 30 cm\"\n"
-         "FEATURE: a new feature request\n"
+         "FEATURE: a new feature request, or a bug report\n"
+         "QUESTION: something the person wants to find out or research later\n"
          "DONE: the number of a task or shopping item that is now finished\n"
          "UNDONE: the number of a task or shopping item to open again\n"
          "REMOVE: the number of an item to delete\n"
          "SAY: one short sentence for the person, 150 characters at most\n" +
          cmds +
-         "Write the text after TASK:, SHOP:, NOTE:, MEASURE:, FEATURE: and SAY: in " + lang + ", with " + lang + "'s proper letters and "
+         "Write the text after TASK:, SHOP:, NOTE:, MEASURE:, FEATURE:, QUESTION: and SAY: in " + lang + ", with " + lang + "'s proper letters and "
          "diacritics, and no emoji. "
-         "That text is a short title: the person's own words are kept under it. Keep the names, numbers, times and places in it. "
+         "That text is a short title: the person's own words are kept under it. Keep the names, numbers, times and places they said in it. "
          "When they name a day by when they said it (tomorrow, next Friday), write the day and date it is, like Fri 2 Jan. "
+         "When they said it is only for working out such days: never put that date or time in the text. "
          "Several things to do become several TASK lines. Something to remember that isn't an action is a NOTE. "
          "When the person says something is a feature request (or for the feature requests list), it is a FEATURE, "
          "without the words feature request. "
+         "When the person reports a bug, or something in this device or its apps that is broken or needs fixing, it is a FEATURE "
+         "that starts with Bug: (never a TASK). "
+         "When they want to look something up, research it or have a question to answer later, it is a QUESTION. "
          "If the person asks a question about the list or wants it analysed (what is most urgent, what to do "
          "first, a summary), answer in SAY and change nothing. Always end with exactly one SAY line.";
 }
 
 // The list as the AI sees it, numbered from 1. Built on the loop.
 static String listText() {
-  static const char *const OPEN[NK_KINDS] = {"[to do] ", "[to buy] ", "[note] ", "[measurement] ", "[feature request] "};
+  static const char *const OPEN[NK_KINDS] = {"[to do] ", "[to buy] ", "[note] ", "[measurement] ", "[feature request] ", "[question] "};
   String list;
   for (size_t i = 0; i < items.size(); i++) {
     const NoteItem &it = items[i];
@@ -654,9 +669,9 @@ static String listText() {
   return list;
 }
 
-// Fork: the kind a TASK:, SHOP:, NOTE:, MEASURE: or FEATURE: line adds; -1 for any other word.
+// Fork: the kind a TASK:, SHOP:, NOTE:, MEASURE:, FEATURE: or QUESTION: line adds; -1 for any other word.
 static int lineKind(const String &word) {
-  static const char *const WORDS[NK_KINDS] = {"TASK", "SHOP", "NOTE", "MEASURE", "FEATURE"};
+  static const char *const WORDS[NK_KINDS] = {"TASK", "SHOP", "NOTE", "MEASURE", "FEATURE", "QUESTION"};
   for (int k = 0; k < NK_KINDS; k++)
     if (word == WORDS[k]) return k;
   return -1;
@@ -804,7 +819,7 @@ static String askApply(const String &out) {
     from = nl + 1;
     trimmed.trim();
     int colon = trimmed.indexOf(':'), kind = colon > 0 ? lineKind(trimmed.substring(0, colon)) : -1;
-    if (kind >= 0) {
+    if (kind >= 0 && kind != NK_QUESTION) {  // (Ask isn't told of QUESTION: such a line is part of its answer)
       if (!added) notesClearMarks();
       add(kind, trimmed.substring(colon + 1));
       added = true;
@@ -836,7 +851,8 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
                                           "remind me to ", "i need to ", "i have to ", "don't forget to "};
     String lower = heard;
     lower.toLowerCase();
-    String task, feature, shop;
+    String task, feature, shop, question;
+    if (notetitle::saysBug(heard.c_str())) feature = notetitle::bugTitle(heard.c_str()).c_str();  // "Bug: it froze"
     for (const char *start : STARTS)
       if (lower.startsWith(start)) {
         task = heard.substring(strlen(start));
@@ -851,10 +867,15 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
       feature = heard.substring(15);
       while (feature.length() && strchr(":-, ", feature[0])) feature.remove(0, 1);
     }
+    static const char *const LOOK_UP[] = {"question: ", "question, ", "research ", "look up ", "find out "};
+    for (const char *start : LOOK_UP)
+      if (lower.startsWith(start)) question = start[0] == 'q' ? heard.substring(strlen(start)) : heard;
+    if (question.length()) question.setCharAt(0, toupper(question[0]));
     while (task.endsWith(".") || task.endsWith("!")) task.remove(task.length() - 1);
     if (task.length()) task.setCharAt(0, toupper(task[0]));
     if (feature.length()) feature.setCharAt(0, toupper(feature[0]));
     if (feature.length()) add(NK_FEATURE, feature);
+    else if (question.length()) add(NK_QUESTION, question);
     else if (shop.length()) add(NK_SHOP, shop);
     else if (!task.length() && measured(heard)) add(NK_MEASURE, heard);  // fork: "the tank is 30 cm across and 50 tall"
     else add(task.length() ? NK_TASK : NK_NOTE, task.length() ? task : heard);
@@ -906,6 +927,13 @@ static void applyAnswer(const String &heard, int code, const String &out, const 
     else if ((word == "TIMER" || word == "OPEN") && heardCmd.kind == VC_NONE && commandsOn)  // fork: the first one only
       voiceCmdFromAi(word.c_str(), rest.c_str(), heardCmd);
   }
+  // Fork: the titles, against what was said (notetitle.h).
+  time_t spoken = addedAt ? addedAt : time(nullptr);
+  struct tm day;
+  if (heard.length() && spoken > 1700000000 && localtime_r(&spoken, &day))
+    for (auto &a : adds) a.second = notetitle::unstamped(a.second.c_str(), heard.c_str(), day.tm_year + 1900, day.tm_mon, day.tm_mday, day.tm_wday).c_str();
+  if (adds.size() == 1 && notetitle::saysBug(heard.c_str()) && (adds[0].first == NK_TASK || adds[0].first == NK_NOTE || adds[0].first == NK_FEATURE))
+    adds[0] = {NK_FEATURE, String(notetitle::bugTitle(adds[0].second.c_str()).c_str())};
   std::sort(remove.begin(), remove.end());
   remove.erase(std::unique(remove.begin(), remove.end()), remove.end());
   if (remove.size()) {  // fork: a note's subnotes go with it

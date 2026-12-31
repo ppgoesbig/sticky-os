@@ -96,6 +96,8 @@ S(S_N_NOTES_ADDED_SHOP, " Added it to shopping.")  // follows S_N_NOTES_NO_KEY a
 S(S_NOTE_SHOP, "Shopping")  // Notes: what the open item is, bold 12pt
 S(S_NOTE_SHOP_DONE, "Shopping, bought")
 S(S_NOTE_MEASURE, "Measurement")
+S(S_NOTE_QUESTION, "Question")
+S(S_NOTE_EDIT, "Edit")  // a held note's menu, bold 12pt; also above the keyboard
 S(S_NOTE_VOLUME, "Volume: %s")  // under a measurement's diagram; %s is like "432 L" or "35 in³"
 S(S_NOTE_CHIP_ALL, "All")  // Notes: the filter buttons over the list, bold 12pt: every kind
 S(S_NOTE_CHIP_TASK, "To do")  // only tasks
@@ -103,10 +105,11 @@ S(S_NOTE_CHIP_SHOP, "Shopping")
 S(S_NOTE_CHIP_NOTE, "Notes")
 S(S_NOTE_CHIP_MEASURE, "Measurements")
 S(S_NOTE_CHIP_FEATURE, "Features")  // feature requests
+S(S_NOTE_CHIP_QUESTION, "Questions")
 S(S_NOTE_CHIP_SHOP_S, "Shop")  // the same, short, when the full ones don't fit (portrait)
 S(S_NOTE_CHIP_MEASURE_S, "Sizes")
 S(S_NOTE_CHIP_FEATURE_S, "Ideas")
-S(S_NOTE_CHANGE_TYPE, "Change type")  // a button (a quarter of the width): Task, Shopping, Note, Measurement, Feature request in turn
+S(S_NOTE_CHANGE_TYPE, "Change type")  // a button (a quarter of the width): the list of types
 S(S_NOTE_ADD_SUB, "Add subnote")  // a button (a quarter of the width): types a subnote under this note
 S(S_NOTE_SUB_TYPE, "Add a subnote")  // above the keyboard, bold 12pt
 S(S_NOTE_SUB_HINT, "Goes under this note")  // the empty field

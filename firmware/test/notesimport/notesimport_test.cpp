@@ -47,6 +47,10 @@ int main() {
   CHECK(m[5].kind == 0 && m[5].text == "Fix the door" && m[5].parent == 3);
   CHECK(m[6].kind == 2 && m[6].text == "Code is 4411" && m[6].parent == 3);
 
+  // Questions, from a backup and from a list.
+  auto q = notesImportParse("Q0 @1794500000 Why is the sky blue?\n# Questions\n\n- Which paint for the shed (2026-12-30)\n");
+  CHECK(q.size() == 2 && q[0].kind == 5 && q[0].text == "Why is the sky blue?" && q[1].kind == 5 && q[1].text == "Which paint for the shed");
+
   // A plain list, pasted: one note a line; bullets and numbers go.
   auto p = notesImportParse("\xEF\xBB\xBFwater the plants\n* call mum\n2. back up the laptop\n\n   \n");
   CHECK(p.size() == 3);

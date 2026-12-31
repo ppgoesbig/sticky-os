@@ -147,6 +147,7 @@
 #include "ota.h"
 #include "voicecmd.h"  // fork: spoken commands in AI Notes (fork_voicecmd.ino)
 #include "voicerow.h"  // fork: stored voice notes' rows in Notes (fork_voiceq.ino)
+#include "note_icons.h"  // fork: the marks of notes (a03_notes.ino)
 #include "measure.h"   // fork: measurement notes' sizes, for their diagrams (a03_notes.ino)
 #include "src/sticky_drivers/epaper_panel.h"
 #include "src/sticky_drivers/gt911.h"
@@ -346,6 +347,7 @@ struct Settings {
 enum { OK_SLEEP_ASK, OK_UPSTREAM };  // fork: before v1.16.1, the OK button's two set ups ("okmode")
 // Fork: what a button does (Settings > Buttons), besides opening an app (0..APP_COUNT-1).
 enum KeyAction { KA_SLEEP = 90, KA_ACTION, KA_HOME, KA_ASK, KA_NOTE };
+static const int TOUCH_HOLD_MS = 600;  // fork: how long a finger rests on a note to open its menu
 static const int KEY_HOLD_MS = 900;  // fork: how long UP or DOWN alone is held to open its app
 static const int KEY_NONE = 99;      // fork: the "Nothing" row on the shortcut pages (in okPressDo / okHoldDo too)
 // Fork: the ghosting budget show() allows before a full refresh (upstream: 60).

@@ -83,7 +83,10 @@ static void render(bool full) {
     case APP_ASK: drawAsk(); break;
     case APP_TODAY: xSemaphoreTake(dataLock, portMAX_DELAY); drawToday(); xSemaphoreGive(dataLock); break;
     case APP_CALENDAR: xSemaphoreTake(dataLock, portMAX_DELAY); drawCalendar(); xSemaphoreGive(dataLock); break;
-    case APP_NOTES: drawNotes(); break;
+    case APP_NOTES:
+      drawNotes();
+      drawNoteMenu();  // fork
+      break;
     case APP_SETTINGS: drawSettings(); break;
     case APP_TIMER: drawTimer(); break;
     case APP_ABOUT: xSemaphoreTake(dataLock, portMAX_DELAY); drawAbout(); xSemaphoreGive(dataLock); break;

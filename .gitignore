@@ -21,5 +21,6 @@ firmware/sticky-os/private_seed.h
 __pycache__/
 firmware/test/mock/build/
 firmware/test/notesimport/build/
+firmware/test/notetitle/build/
 firmware/test/kbpredict/build/
 firmware/test/tapcatch/build/

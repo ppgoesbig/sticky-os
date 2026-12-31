@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char KINDS[] = "TSNMF";
+static const char KINDS[] = "TSNMFQ";
 static const size_t MAX_LINES = 400, MAX_TEXT = 600;
 
 // Days since 1970-01-01 of a date (Howard Hinnant's days_from_civil).
@@ -64,6 +64,7 @@ static int headingKind(const std::string &words) {
     return 0;
   if (w.find("measure") != std::string::npos || w.find("sizes") != std::string::npos) return 3;
   if (w.find("feature") != std::string::npos || w.find("ideas") != std::string::npos) return 4;
+  if (w.find("question") != std::string::npos || w.find("research") != std::string::npos) return 5;
   return -1;
 }
 

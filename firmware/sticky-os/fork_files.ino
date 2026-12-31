@@ -228,7 +228,7 @@ static void filesNotes(bool features) {
   } else {
     // By kind, as the list sorts them (open before done); a note's subnotes
     // indented under it, whatever their kind.
-    static const char *heads[NK_KINDS] = {"Tasks", "Shopping", "Notes", "Measurements", "Feature requests"};
+    static const char *heads[NK_KINDS] = {"Tasks", "Shopping", "Notes", "Measurements", "Feature requests", "Questions"};
     auto line = [&](const NoteItem &i, const char *indent) {
       out.print(String(indent) + "- " + (i.task ? (i.done ? "[x] " : "[ ] ") : "") + i.text + when(i.added) + "\n");
     };

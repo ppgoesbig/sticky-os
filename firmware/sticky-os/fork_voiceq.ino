@@ -212,11 +212,12 @@ static void drawVoiceRow(int at, int y, bool line) {
   else snprintf(when, sizeof when, "%s", T(S_VQ_NO_TIME));
   voiceLength(v.info.ms, length, sizeof length);
   bool sending = v.id == vqInFlight;
+  if (line) canvas->drawFastHLine(76, y + NOTE_ROW - 1, W - 106, INK);
+  y += (NOTE_ROW - 46) / 2;  // laid out in 46
   micGlyph(44, y + 22, INK);
   fdraw::measure = textW;
   fdraw::VoiceRowLook look = {when, length, T(sending ? S_VQ_SENDING : S_VQ_TO_DO), sending};
   fdraw::voiceRow(*canvas, y, W - 34, v.info, look, &FreeSans12pt7b, &FreeSans9pt7b, &FreeSansBold9pt7b);
-  if (line) canvas->drawFastHLine(76, y + NOTE_ROW - 1, W - 106, INK);
 }
 
 // A tap on one: try now instead of waiting for the next try, or say what it waits for.
