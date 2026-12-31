@@ -203,9 +203,9 @@ and white on black, with *Starting...* and the version for a couple of seconds, 
 sleep goes straight back to where it was. The home screen is much like a
 simplified Android phone's:
 
-- **A widget** at the top: the time in big digits, the date and the weather
-  beside it, and the next calendar event (under the time in portrait, after
-  the weather in landscape). There's no status bar over home, only
+- **A widget** at the top: the time in big digits on the left, the weather
+  on the right, and the date and the next calendar event (under them in
+  portrait, between them in landscape). There's no status bar over home, only
   the battery and Wi-Fi in the top right corner. Tap the time for Timer, the
   weather for Weather, the event for Calendar.
 - **An icon for every app** below it, in a grid (five across in landscape,

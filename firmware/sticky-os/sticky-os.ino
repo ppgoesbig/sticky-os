@@ -310,7 +310,7 @@ struct HomeLayout {
   int widgetH, cols, cellW, cellH, gridTop, rowsVisible;
   int tile, tileY, icon, labelY, ring;  // in a cell: the tile's side and top, its icon, the name's baseline, the gap to the ring
 };
-// Fork: where the home widget's parts go (homeWidget()). Baselines, but weatherY: the middle of the sky.
+// Fork: where the home widget's parts go (homeWidget()). Baselines, but timeTop.
 struct HomeWidget { int timeX, timeTop, dateX, dateY, colX, weatherY, eventY, height; };
 
 // Settings, kept in the board's flash.

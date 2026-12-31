@@ -215,10 +215,21 @@ static std::vector<int> homeApps() {
   return out;
 }
 
-// Fork: no status bar over home (only its icons, top right), and a compact widget:
-// the time in the Clock's digits, and beside it, under the icons, the date and the
-// weather. The next event goes under the time upright, after the weather in landscape.
-static int homeEventX;  // landscape: where the event was drawn, for a tap
+// Fork: no status bar over home (only its icons, top right), and a compact widget on
+// two edges and shared lines. The left edge (16 px in): the time, its top level with the
+// icons. The right edge: the icons, and the weather on the time's foot. Upright, a line
+// under them has the date on the left and the next event on the right; in landscape both
+// are beside the time, on the icons' line and the time's foot.
+static int homeEventX, homeWeatherX;  // where these two were drawn, for a tap
+
+// From a digit's cell's left edge to its ink, so the time's ink starts on the edge.
+static int homeTimeInk(char c) {
+  const GFXfont &f = ClockDigits72;
+  int cell = 0;
+  for (char d = '0'; d <= '9'; d++) cell = max<int>(cell, f.glyph[d - f.first].xAdvance);
+  const GFXglyph &g = f.glyph[c - f.first];
+  return (cell - g.xAdvance) / 2 + g.xOffset;
+}
 
 static HomeWidget homeWidget() {
   HomeWidget w;
@@ -227,10 +238,11 @@ static HomeWidget homeWidget() {
   struct tm tm = *localtime(&t0);
   if (timeKnown()) clockDigitsText(t, sizeof t, tm);
   else strlcpy(t, "00:00", sizeof t);
-  w.timeX = 16, w.timeTop = TALL ? 16 : 14;
-  w.colX = w.dateX = w.timeX + bigTimeW(&ClockDigits72, t) + (TALL ? 20 : 28);  // 9:59 leaves more room than 10:00
-  if (TALL) w.dateY = 58, w.weatherY = 79, w.eventY = 118, w.height = 138;
-  else w.dateY = 38, w.weatherY = 70, w.eventY = 78, w.height = 105;  // (480 - 105 - 12) / 121: three rows
+  w.timeX = 16 - homeTimeInk(t[0]), w.timeTop = 12;
+  w.colX = w.timeX + bigTimeW(&ClockDigits72, t) + 24;
+  w.weatherY = 84;  // the time's foot
+  if (TALL) w.dateX = 16, w.dateY = w.eventY = 116, w.height = 138;
+  else w.dateX = w.colX, w.dateY = 29, w.eventY = 84, w.height = 105;  // (480 - 105 - 12) / 121: three rows
   return w;
 }
 
@@ -293,58 +305,65 @@ static void drawHomeWidget() {
   struct tm tm = *localtime(&t);
   HomeLayout L = homeLayout();
   HomeWidget w = homeWidget();
+  const int right = W - 16;
+  int dateEnd = 0;
   if (timeKnown()) {
     clockDigitsText(line, sizeof line, tm);
     bigTime(&ClockDigits72, line, w.timeX + bigTimeW(&ClockDigits72, line) / 2, w.timeTop);
-    tStrftime(line, sizeof line, T(S_FMT_WEEKDAY_DAY_MONTH), &tm);
-    if (textW(&FreeSans12pt7b, line) > W - 16 - w.dateX) tStrftime(line, sizeof line, T(S_FMT_DAY_DATE), &tm);  // upright, mostly: "Mon 28 Dec"
-    text(w.dateX, w.dateY, &FreeSans12pt7b, fitted(&FreeSans12pt7b, line, W - 16 - w.dateX).c_str());
+    tStrftime(line, sizeof line, i18nLang() == L_EN ? "%a %b %e" : T(S_FMT_DAY_DATE), &tm);  // "Mon Dec 28"
+    text(w.dateX, w.dateY, &FreeSans12pt7b, line);
+    dateEnd = w.dateX + textW(&FreeSans12pt7b, line);
   } else {
-    text(20, w.timeTop + 45, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, T(netUp() ? S_CLOCK_SETTING_TIME : S_NO_WIFI_YET), w.colX - 32).c_str());
+    text(16, w.timeTop + 45, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, T(netUp() ? S_CLOCK_SETTING_TIME : S_NO_WIFI_YET), w.colX - 32).c_str());
   }
 
-  int x = w.colX, room = W - 16 - x, ex = TALL ? 20 : x;
+  // The weather, on the right edge.
   if (weather.ok) {
-    const int sky = 34, base = w.weatherY + 9;
-    skyIcon(x + sky / 2, w.weatherY, sky, weather.code);
-    int end = tempText(x + sky + 8, base, &FreeSansBold12pt7b, shownTemp(weather.temp), 0, tempUnit(), 3);
-    // The place, whole or not at all: in landscape only a short one, to leave the event some room.
-    String place = weatherPlace();
-    if (end + 10 + textW(&FreeSans12pt7b, place.c_str()) <= (TALL ? W - 16 : x + 260)) {
-      text(end + 10, base, &FreeSans12pt7b, place.c_str());
-      end += 10 + textW(&FreeSans12pt7b, place.c_str());
-    }
-    if (!TALL) ex = end + 28;
+    const int sky = 34, ringR = 3;
+    const GFXfont *f = &FreeSansBold12pt7b;
+    float temp = shownTemp(weather.temp);
+    String number = String(wholeTemp(temp));
+    // As tempText() sets it: the number, the ring, the unit. (Its advance: with a digit after it, less that digit.)
+    int tw = textW(f, (number + "0").c_str()) - textW(f, "0") + 2 * ringR + 5 + textW(f, tempUnit());
+    homeWeatherX = right - tw - 8 - sky;
+    skyIcon(homeWeatherX + sky / 2, w.weatherY - 9, sky, weather.code);
+    tempText(right - tw, w.weatherY, f, temp, 0, tempUnit(), ringR);
   } else {
     const char *why = T(!weatherConfigured() ? S_HOME_WEATHER_SETUP : netUp() ? S_HOME_WEATHER_COMING : S_HOME_NO_WEATHER);
-    if (TALL) {  // a narrow column: two small lines
+    int room = right - w.colX;
+    if (TALL) {  // a narrow column: up to two small lines
       std::vector<String> lines = wrapped(&FreeSans9pt7b, why, room);
-      for (int i = 0; i < (int)lines.size() && i < 2; i++) {
-        String l = lines[i];
-        if (i == 1 && lines.size() > 2) l = fitted(&FreeSans9pt7b, l + " " + lines[2], room);
-        text(x, w.weatherY - 1 + i * 18, &FreeSans9pt7b, l.c_str());
-      }
+      if (lines.size() > 2) lines[1] = fitted(&FreeSans9pt7b, lines[1] + " " + lines[2], room), lines.resize(2);
+      for (int i = 0; i < (int)lines.size(); i++) textRight(right, w.weatherY - 18 * ((int)lines.size() - 1 - i), &FreeSans9pt7b, lines[i].c_str());
+      homeWeatherX = w.colX;
     } else {
-      String line1 = fitted(&FreeSans12pt7b, why, room);
-      text(x, w.weatherY + 8, &FreeSans12pt7b, line1.c_str());
-      ex = x + textW(&FreeSans12pt7b, line1.c_str()) + 28;
+      String l = fitted(&FreeSans12pt7b, why, room);
+      textRight(right, w.weatherY, &FreeSans12pt7b, l.c_str());
+      homeWeatherX = right - textW(&FreeSans12pt7b, l.c_str());
     }
   }
-  homeEventX = ex;
-  room = W - 16 - ex;
 
+  // The next event: upright, on the right edge after the date; in landscape, beside the time, up to the weather.
+  String row, bare;  // bare: without "Next:", where that doesn't fit
   const CalEvent *e = nextEvent();
-  if (room < 120) {  // landscape, a long word on the weather: no event beside it
-  } else if (e) {
+  if (e) {
     time_t st = e->start;
     struct tm s = *localtime(&st);
     bool today = s.tm_yday == tm.tm_yday && s.tm_year == tm.tm_year;
     if (e->allDay) tStrftime(line, sizeof line, today ? T(S_TODAY) : "%a", &s);
     else tStrftime(line, sizeof line, today ? "%H:%M" : T(S_FMT_DAY_HM), &s);
-    String row = TF(S_HOME_NEXT, line, e->title);
-    text(ex, w.eventY, &FreeSans12pt7b, fitted(&FreeSans12pt7b, row, room).c_str());
+    row = TF(S_HOME_NEXT, line, e->title);
+    bare = String(line) + "  " + e->title;
   } else if (calendarOk) {
-    text(ex, w.eventY, &FreeSans12pt7b, fitted(&FreeSans12pt7b, T(S_HOME_NOTHING), room).c_str());
+    row = T(S_HOME_NOTHING);
+  }
+  int from = TALL ? dateEnd + 24 : w.colX, room = (TALL ? right : homeWeatherX - 24) - from;
+  homeEventX = from;
+  if (row.length() && room >= 120) {  // less: landscape, a long word on the weather
+    if (bare.length() && textW(&FreeSans12pt7b, row.c_str()) > room) row = bare;
+    row = fitted(&FreeSans12pt7b, row, room);
+    if (TALL) homeEventX = right - textW(&FreeSans12pt7b, row.c_str());
+    text(homeEventX, w.eventY, &FreeSans12pt7b, row.c_str());
   }
   canvas->drawFastHLine(16, L.gridTop - 6, W - 32, INK);
 }
@@ -482,9 +501,9 @@ static void homeTap(int x, int y) {
   if (y < L.gridTop - 6) {  // the widget: the part tapped opens its app
     // Fork: the time opens the Timer (there's no Clock app now).
     HomeWidget w = homeWidget();
-    bool event = TALL ? y >= w.eventY - 22 : y >= w.dateY + 8 && x >= homeEventX - 14;
-    if (event) openApp(APP_CALENDAR);
-    else openApp(x >= w.colX - 10 && y >= w.dateY + (TALL ? 2 : 8) ? APP_WEATHER : APP_TIMER);
+    bool event = TALL ? y >= w.weatherY + 8 && x >= homeEventX - 12 : y >= w.dateY + 16 && x >= w.colX - 12 && x < homeWeatherX - 12;
+    bool sky = y >= 40 && x >= homeWeatherX - 12;
+    openApp(event ? APP_CALENDAR : sky ? APP_WEATHER : APP_TIMER);
     return;
   }
   auto apps = homeApps();
