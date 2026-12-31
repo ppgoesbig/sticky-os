@@ -508,20 +508,14 @@ static void drawQuick() {
   text(24, BODY_Y + (TALL ? 90 : 72), &FreeSans12pt7b, fitted(&FreeSans12pt7b, line, W - 48).c_str());
 
   for (int i = 0; i < Q_COUNT; i++) {
-    const char *label = "", *value = "";
+    const char *label = "";
     bool on = false;
-    String v;
     switch (i) {
-      case Q_ROTATION: label = T(S_Q_ROTATION); on = settings.turn == TURN_AUTO; value = T(on ? S_Q_ROTATION_ON : S_Q_LOCKED); break;
-      case Q_MUTE: label = T(S_Q_MUTE); on = settings.mute; value = T(on ? S_Q_MUTE_ON : S_OFF); break;
-      case Q_WIFI:
-        label = T(S_Q_WIFI);
-        on = netUp();
-        v = on ? netName() : String(T(S_Q_TAP_CONNECT));
-        value = v.c_str();
-        break;
-      case Q_CLEAN: label = T(S_Q_CLEAN); value = T(S_Q_FULL_REFRESH); break;
-      case Q_SETTINGS: label = T(S_Q_ALL_SETTINGS); value = T(S_Q_OPEN_SETTINGS); break;
+      case Q_ROTATION: label = T(S_Q_ROTATION); on = settings.turn == TURN_AUTO; break;
+      case Q_MUTE: label = T(S_Q_MUTE); on = settings.mute; break;
+      case Q_WIFI: label = T(S_Q_WIFI); on = netUp(); break;
+      case Q_CLEAN: label = T(S_Q_CLEAN); break;
+      case Q_SETTINGS: label = T(S_Q_ALL_SETTINGS); break;
     }
     int x, y, w, h;
     quickTile(i, x, y, w, h);
@@ -530,7 +524,7 @@ static void drawQuick() {
       canvas->drawRoundRect(x, y, w, h, 18, INK);
       canvas->drawRoundRect(x + 1, y + 1, w - 2, h - 2, 17, INK);
     }
-    // Fork: the tile's icon, top left, then its name and state under it.
+    // Fork: the tile's icon, top left, and its name under it (no small text: a filled tile is on).
     uint16_t fg = on ? PAPER : INK, bg = on ? INK : PAPER;
     int icx = x + 34, icy = y + (TALL ? 38 : 32), is = 32;
     switch (i) {
@@ -541,8 +535,7 @@ static void drawQuick() {
       case Q_SETTINGS: fdraw::iconGear(*canvas, icx, icy, is, fg, bg); break;
     }
     canvas->setTextColor(fg);
-    text(x + 18, y + h - 34, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, label, w - 36).c_str());
-    text(x + 18, y + h - 12, &FreeSans9pt7b, fitted(&FreeSans9pt7b, value, w - 36).c_str());
+    text(x + 18, y + h - 20, &FreeSansBold12pt7b, fitted(&FreeSansBold12pt7b, label, w - 36).c_str());
     canvas->setTextColor(INK);
   }
   int x, y, w, h;

@@ -509,7 +509,7 @@ static void openApp(int next) {
   hourlyDate = 0;
   if (recipeMode == RM_TYPING) recipeMode = RM_LIST;  // an open recipe stays open: you may be cooking
   if (app == APP_TIMER) timerEntry[0] = 0;  // fork: its keypad opens at 0:00
-  aboutNotes = false;  // fork: About opens on its first page
+  aboutNotes = false, relnoteOpen = 0;  // fork: About opens on its first page
   if (app == APP_QUOTE) quoteReset();  // it opens on the day's quote
   if (app == APP_GAMES) gamesOpenApp();  // it opens on its launcher (a game left half-played waits there)
   if (app == APP_BOOKS) booksOpenApp();  // the book left open, else the library

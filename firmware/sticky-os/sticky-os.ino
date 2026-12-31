@@ -298,7 +298,7 @@ enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
 // ROW_BRAND: About's first page, a page of its own (drawAboutHome()).
-enum RowKind { ROW_HEADER, ROW_LINK, ROW_SWITCH, ROW_RADIO, ROW_INFO, ROW_BACK, ROW_BRAND, ROW_GRAPH, ROW_NOTE };  // fork: ROW_GRAPH, the battery's (fork_battery.ino); ROW_NOTE, a release note (fork_relnotes.ino)
+enum RowKind { ROW_HEADER, ROW_LINK, ROW_SWITCH, ROW_RADIO, ROW_INFO, ROW_BACK, ROW_BRAND, ROW_GRAPH, ROW_NOTE, ROW_FOLD };  // fork: ROW_GRAPH, the battery's (fork_battery.ino); ROW_NOTE and ROW_FOLD, a release note and its release (fork_relnotes.ino)
 struct ListRow {
   int kind, id, icon;  // icon: -1 none, 0.. a settings picture, 100 + n app n's icon
   String title, summary;
@@ -451,6 +451,7 @@ static bool demoMode;               // screenshots: made-up events, notes, town 
 static int settingsPage;             // Settings' main list, or one of its option pages
 static int listPage;                 // the page of a long list (Settings, About) on screen
 static bool aboutNotes;               // fork, About: showing What's new (fork_relnotes.ino)
+static int relnoteOpen;               // the release open there, 0 the newest; -1: none
 // Photos and Quote: a double tap turns full screen on and off (contentTap()).
 static const uint32_t DTAP_MS = 350;
 static const int DTAP_PX = 40;

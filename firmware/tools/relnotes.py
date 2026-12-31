@@ -10,8 +10,6 @@ or downloaded copy) no file is written, and About has no What's new.
 """
 import os, re, subprocess, sys
 
-RELEASES = 8
-
 def parse(tag, date, message):
     """A tag's lines: "=v1.2.0, Dec 28, 2026", "!Headline", "-A change"..."""
     lines = [l.strip() for l in re.split(r'-----BEGIN (?:PGP|SSH) SIGNATURE-----', message)[0].splitlines()]
@@ -39,8 +37,6 @@ def releases():
                                   '--format=%(objecttype)%00%(taggerdate:format:%b %e, %Y)%00%(contents)').split('\0', 2)
         if kind == 'tag':  # a plain tag has no notes, only its commit's message
             out.append(parse(t, ' '.join(date.split()), message))
-        if len(out) == RELEASES:
-            break
     return out
 
 def header(notes):

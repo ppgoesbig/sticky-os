@@ -293,7 +293,7 @@ static bool relnotesHave();  // fork, fork_relnotes.ino: this and the next
 static int relnoteHeight(const ListRow &r);
 static int listRowHeight(const ListRow &r) {
   if (r.kind == ROW_BRAND) return H - 34 - (BODY_Y + 6) - (relnotesHave() ? 56 : 0);  // the whole page (listPages()), but fork: What's new's row
-  if (r.kind == ROW_NOTE) return relnoteHeight(r);  // fork
+  if (r.kind == ROW_NOTE || r.kind == ROW_FOLD) return relnoteHeight(r);  // fork
   if (r.kind == ROW_GRAPH) return TALL ? 290 : 230;  // fork
   if (r.kind == ROW_HEADER) return 44;
   if (r.kind == ROW_BACK) return 58;
@@ -308,7 +308,7 @@ static std::vector<int> listPages(const std::vector<ListRow> &rows) {
   for (int i = 0; i < (int)rows.size(); i++) {
     int h = listRowHeight(rows[i]);
     if (rows[i].kind == ROW_HEADER && i + 1 < (int)rows.size()) h += listRowHeight(rows[i + 1]);
-    if (rows[i].kind == ROW_HEADER && i + 2 < (int)rows.size() && rows[i + 1].kind == ROW_NOTE) h += listRowHeight(rows[i + 2]);  // fork: nor a release's headline
+    if (rows[i].kind == ROW_FOLD && rows[i].on && i + 1 < (int)rows.size()) h += listRowHeight(rows[i + 1]);  // fork: nor an open release
     if (y + h > bottom && i > starts.back()) {
       starts.push_back(i);
       y = BODY_Y + 6;
@@ -344,7 +344,7 @@ static void drawList(const std::vector<ListRow> &rows) {
       drawAboutHome(y, h);
     } else if (r.kind == ROW_GRAPH) {  // fork
       batteryGraph(y, h);
-    } else if (r.kind == ROW_NOTE) {  // fork
+    } else if (r.kind == ROW_NOTE || r.kind == ROW_FOLD) {  // fork
       relnoteDraw(r, y);
     } else if (r.kind == ROW_BACK) {
       thickLine(LIST_LEFT + 12, y + 20, LIST_LEFT + 2, y + 30, 3);
@@ -1117,7 +1117,8 @@ static void settingsTap(int x, int y) {
 
 // ---- About
 
-static void relnoteRows(std::vector<ListRow> &rows);  // fork, fork_relnotes.ino
+static void relnoteRows(std::vector<ListRow> &rows);  // fork, fork_relnotes.ino: this and the next
+static void relnoteTap(int id);
 
 static std::vector<ListRow> aboutRows() {
   std::vector<ListRow> rows;
@@ -1163,11 +1164,13 @@ static void drawAboutHome(int top, int h) {
 
 static void drawAbout() { drawList(aboutRows()); }
 
-// Fork: What's new, and its way back. (Nothing else to tap: swipe or OK turns the pages.)
+// Fork: What's new, its releases, and its way back. (Nothing else to tap: swipe or OK turns the pages.)
 static void aboutTap(int y) {
   int i = listRowAt(y);
-  if (i < 0 || (listShown[i].kind != ROW_LINK && listShown[i].kind != ROW_BACK)) return;
-  aboutNotes = listShown[i].kind == ROW_LINK;
-  listPage = 0;
+  if (i < 0) return;
+  ListRow r = listShown[i];
+  if (r.kind == ROW_FOLD) relnoteTap(r.id);
+  else if (r.kind == ROW_LINK || r.kind == ROW_BACK) aboutNotes = r.kind == ROW_LINK, relnoteOpen = 0, listPage = 0;
+  else return;
   render(false);
 }
