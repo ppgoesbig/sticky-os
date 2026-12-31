@@ -74,6 +74,15 @@ class FilesOut : public Print {
   }
 };
 
+// A download's name, dated so that one doesn't replace or pass for another:
+// "sticky-notes-2026-12-31.md". No date while the board doesn't know it.
+static String filesDated(const char *name, const char *ext) {
+  char day[16] = "";
+  time_t t = time(nullptr);
+  if (timeKnown()) strftime(day, sizeof day, "-%Y-%m-%d", localtime(&t));
+  return String(name) + day + ext;
+}
+
 static void filesBegin(const char *type, const char *name) {
   lastActivity = millis();  // someone is using it: no sleep
   filesServer->sendHeader("Content-Disposition", String("attachment; filename=\"") + name + "\"");
@@ -169,9 +178,9 @@ static void filesIndex() {
   String notes = filesServer->arg("notes");
   if (notes.length()) out.print("<p class=ok>" + filesHtml(notes) + "</p>");
   out.print("<h2>Download</h2><ul>"
-            "<li><a href='/notes.md" + q + "'>Tasks and notes</a></li>"
-            "<li><a href='/sticky-notes-backup.txt" + q + "'>Notes backup</a> <span class=note>(everything in Notes, "
-            "to bring back below)</span></li>"
+            "<li><a href='/notes.md" + q + "'>Tasks and notes</a> <span class=note>(a list to read or print)</span></li>"
+            "<li><a href='/sticky-notes-backup.txt" + q + "'>Notes backup</a> <span class=note>(a copy to keep. To "
+            "restore it, choose the file under Add to Notes, below)</span></li>"
             "<li><a href='/feature-requests.md" + q + "'>Feature requests</a></li>"
             "<li><a href='/ask-chats.md" + q + "'>Ask chats</a></li>"
             "<li><a href='/readings.csv" + q + "'>Battery and room readings</a> <span class=note>(a spreadsheet: "
@@ -182,7 +191,7 @@ static void filesIndex() {
             "<form method=post action='/notes-import" + q + "'>"
             "<p><textarea name=text rows=5 style='width:100%;font:inherit' placeholder='Or paste a list, one item a line'></textarea></p>"
             "<p><button>Add</button></p></form>"
-            "<p class=note>A notes backup, the Tasks and notes download, or any list. Items Notes already has are left as "
+            "<p class=note>Choose a notes backup, a Tasks and notes download, or any list. Items Notes already has are left as "
             "they are, and nothing is deleted. Headings like Shopping or Tasks say what the items under them are; "
             "<code>[ ]</code> makes a task; indented items go under the one above.</p>");
   out.print("<h2>Send books and documents</h2>"
@@ -211,8 +220,8 @@ static void filesIndex() {
 
 static void filesNotes(bool features) {
   if (!filesAllowed()) return;
-  const char *name = features ? "feature-requests.md" : "notes.md";
-  filesBegin("text/markdown; charset=utf-8", name);
+  String name = filesDated(features ? "sticky-feature-requests" : "sticky-notes", ".md");
+  filesBegin("text/markdown; charset=utf-8", name.c_str());
   FilesOut out;
   auto &items = notesItems();
   auto when = [](uint32_t t) {
@@ -247,17 +256,17 @@ static void filesNotes(bool features) {
     }
     if (first) out.print("# Notes\n\nNothing yet.\n");
   }
-  filesEnd(out, name);
+  filesEnd(out, name.c_str());
 }
 
 // Fork: Notes as the flash keeps it, to bring back with Add to Notes.
 static void filesNotesBackup() {
   if (!filesAllowed()) return;
-  const char *name = "sticky-notes-backup.txt";
-  filesBegin("text/plain; charset=utf-8", name);
+  String name = filesDated("sticky-notes-backup", ".txt");
+  filesBegin("text/plain; charset=utf-8", name.c_str());
   FilesOut out;
   out.print(notesBackup());
-  filesEnd(out, name);
+  filesEnd(out, name.c_str());
 }
 
 // Fork: a notes file to add, a piece at a time (at most 64 KB; Notes holds 60 items).
@@ -298,7 +307,8 @@ static void filesNotesDone() {
 
 static void filesChats() {
   if (!filesAllowed()) return;
-  filesBegin("text/markdown; charset=utf-8", "ask-chats.md");
+  String name = filesDated("sticky-ask-chats", ".md");
+  filesBegin("text/markdown; charset=utf-8", name.c_str());
   FilesOut out;
   out.print("# Ask chats\n");
   for (int id : askChatIds()) {
@@ -318,15 +328,16 @@ static void filesChats() {
       else if (line.startsWith("R\t")) out.print("_(A reply to Q" + String(line.substring(2).toInt() + 1) + ")_\n\n");
     }
   }
-  filesEnd(out, "ask-chats.md");
+  filesEnd(out, name.c_str());
 }
 
 static void filesReadings() {
   if (!filesAllowed()) return;
-  filesBegin("text/csv; charset=utf-8", "sticky-readings.csv");
+  String name = filesDated("sticky-readings", ".csv");
+  filesBegin("text/csv; charset=utf-8", name.c_str());
   FilesOut out;
   batteryCsv(out);
-  filesEnd(out, "sticky-readings.csv");
+  filesEnd(out, name.c_str());
 }
 
 static void filesBook() {

@@ -54,6 +54,10 @@ S(S_OK_SLEEP_ASK_HINT, "Like a phone's side button")
 S(S_OK_UPSTREAM, "Press for the app, hold for a voice note")
 S(S_TAP_RETRY, "Tap to try again")  // in place of "Press OK to try again" when OK puts the board to sleep
 S(S_Q_CLOSE_SWIPE, "Swipe up to close")
+S(S_Q_MUTE, "Mute")  // a quick settings tile: nothing sounds, the timer included
+S(S_Q_MUTE_ON, "The timer is silent too")
+S(S_SOUND_MUTED, "Muted in quick settings")  // Settings > Buttons > Button sounds, while Mute is on
+S(S_ABOUT_NEW, "What's new")  // About: the release notes
 S(S_HOURS_BACK_TAP, "Tap the day again to go back")
 S(S_TIMER_ENDS, "> %H:%M")  // Timer, under the bar: when it rings, "> 2:30 PM"
 S(S_APP_ASK, "Ask")  // the AI chat app's name: under its icon (12pt, ~180 px), the status bar

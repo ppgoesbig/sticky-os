@@ -183,7 +183,11 @@ static void drawTimer() {
     String all = phase + "   " + line;
     utf8Copy(line, all.c_str(), sizeof line);
   }
-  textCentre(W / 2, below + (TALL ? 60 : 40), TALL ? &FreeSansBold18pt7b : &FreeSansBold12pt7b, line);
+  const GFXfont *endFont = TALL ? &FreeSansBold18pt7b : &FreeSansBold12pt7b;
+  int endY = below + (TALL ? 60 : 40), mark = settings.mute ? 40 : 0;  // fork: muted, a crossed-out speaker after it: it won't ring
+  if (textW(endFont, line) + mark > W - 32) endFont = &FreeSansBold12pt7b;
+  textCentre((W - mark) / 2, endY, endFont, line);
+  if (mark) fdraw::iconSound(*canvas, (W - mark + textW(endFont, line)) / 2 + 26, endY - (endFont == &FreeSansBold12pt7b ? 8 : 12), 26, false, INK);
 
   for (int i = 0; i < 3; i++) {
     int bx, by, w, h;
@@ -218,7 +222,7 @@ static void timerTap(int x, int y) {
   }
 }
 
-// The time is up: show the timer whatever is on screen, and ring (even with sounds off).
+// The time is up: show the timer whatever is on screen, and ring (even with button sounds off, but not when muted).
 static void timerRing() {
   if (pomoOn) {  // fork: the Focus cycle goes on by itself, with a short ring
     if (pomoBreak) {
@@ -235,7 +239,7 @@ static void timerRing() {
     app = APP_TIMER;
     noteOpen = -1;
     render(false);
-    for (int k = 0; k < (pomoBreak ? 2 : 3); k++) {
+    for (int k = 0; !settings.mute && k < (pomoBreak ? 2 : 3); k++) {
       tone(PIN_BUZZER, 2800, 120);
       delay(220);
     }
@@ -254,7 +258,7 @@ static void timerRing() {
   app = APP_TIMER;
   noteOpen = -1;
   render(false);
-  for (int round = 0; round < 4; round++) {
+  for (int round = 0; !settings.mute && round < 4; round++) {
     for (int k = 0; k < 3; k++) {
       tone(PIN_BUZZER, 2800, 90);
       delay(160);

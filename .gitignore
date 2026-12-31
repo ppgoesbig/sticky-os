@@ -1,5 +1,6 @@
 # Builds
 firmware/sticky-os/build/
+firmware/sticky-os/relnotes.h
 firmware/test/ebook/build/
 firmware/test/subway/build/
 firmware/test/voicecmd/build/

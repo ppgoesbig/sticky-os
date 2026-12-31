@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0  # fork: the version tags, for About > What's new
       - uses: arduino/setup-arduino-cli@81d310742121c928ea9c8bbd407b4217b432ae02 # v2.0.0
       - name: Install the ESP32 core and libraries
         run: |
@@ -43,6 +45,8 @@ jobs:
         run: firmware/test/notesimport/run.sh
       - name: Translations
         run: firmware/test/i18n/run.sh
+      - name: Release notes on the board (About > What's new)
+        run: firmware/test/relnotes/run.sh
       - name: Books (readers, pager, library, fonts)
         run: firmware/test/ebook/run.sh
       - name: "Games (CrossPlay's rules: Solitaire, Mines, Four in a Row, Chess)"

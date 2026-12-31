@@ -36,6 +36,8 @@ if [ "${STICKY_ICS_HTTP:-}" = 1 ]; then
   [[ "$VERSION" == v* ]] && { echo "STICKY_ICS_HTTP is for test builds, not $VERSION" >&2; exit 1; }
   FLAGS="$FLAGS -DSTICKY_ICS_ALLOW_HTTP"
 fi
+# About > What's new: the release notes, from the version tags there are here (none: no such row).
+python3 ../tools/relnotes.py relnotes.h || rm -f relnotes.h
 arduino-cli compile --fqbn "$FQBN" --build-path build \
   --build-property "compiler.cpp.extra_flags=$FLAGS" \
   --build-property "upload.maximum_size=$APP_MAX" .

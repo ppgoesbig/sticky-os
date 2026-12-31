@@ -149,7 +149,12 @@ jobs:
           arduino-cli core install esp32:esp32@3.3.11 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli lib install "Adafruit BusIO@1.17.4" "Adafruit GFX Library@1.12.6" "PubSubClient@2.8"
       - name: Build
-        run: STICKY_VERSION="$VERSION" ./upload.sh build
+        run: |
+          # Fork: the tags' messages are About > What's new. (checkout leaves this
+          # version's own tag without its message, so they are fetched again.)
+          git fetch --force --tags origin
+          STICKY_VERSION="$VERSION" ./upload.sh build
+          grep -q "=$VERSION," firmware/sticky-os/relnotes.h || echo "::warning::$VERSION has no release notes on the board"
       - name: Make the release files
         run: |
           set -euo pipefail

@@ -509,6 +509,7 @@ static void openApp(int next) {
   hourlyDate = 0;
   if (recipeMode == RM_TYPING) recipeMode = RM_LIST;  // an open recipe stays open: you may be cooking
   if (app == APP_TIMER) timerEntry[0] = 0;  // fork: its keypad opens at 0:00
+  aboutNotes = false;  // fork: About opens on its first page
   if (app == APP_QUOTE) quoteReset();  // it opens on the day's quote
   if (app == APP_GAMES) gamesOpenApp();  // it opens on its launcher (a game left half-played waits there)
   if (app == APP_BOOKS) booksOpenApp();  // the book left open, else the library
@@ -715,7 +716,7 @@ static void tap(int x, int y) {
   if (app == APP_SETTINGS && wifiTyping) return wifiTypeResult(keyboardTap(wifiKb, x, y));
   if (app == APP_SETTINGS && wifiJoining) return;
   if (app == APP_SETTINGS) return settingsTap(x, y);
-  if (app == APP_ABOUT) return;  // nothing to tap: swipe or OK turns the pages
+  if (app == APP_ABOUT) return aboutTap(y);
   if (app == APP_CALENDAR) return calendarTap(x, y);
   if (app == APP_WEATHER && hourlyDate) return hourlyTap(x, y);
   if (app == APP_WEATHER && weatherTap(x, y)) return;  // a day: its hours

@@ -298,7 +298,7 @@ enum SettingsPage { SP_MAIN, SP_ROTATION, SP_TEMPERATURE, SP_SLEEP, SP_APPS, SP_
 
 // One row of a list screen (Settings, About). Long lists turn a page at a time.
 // ROW_BRAND: About's first page, a page of its own (drawAboutHome()).
-enum RowKind { ROW_HEADER, ROW_LINK, ROW_SWITCH, ROW_RADIO, ROW_INFO, ROW_BACK, ROW_BRAND, ROW_GRAPH };  // fork: ROW_GRAPH, the battery's (fork_battery.ino)
+enum RowKind { ROW_HEADER, ROW_LINK, ROW_SWITCH, ROW_RADIO, ROW_INFO, ROW_BACK, ROW_BRAND, ROW_GRAPH, ROW_NOTE };  // fork: ROW_GRAPH, the battery's (fork_battery.ino); ROW_NOTE, a release note (fork_relnotes.ino)
 struct ListRow {
   int kind, id, icon;  // icon: -1 none, 0.. a settings picture, 100 + n app n's icon
   String title, summary;
@@ -326,6 +326,7 @@ static const int AMBIENT_CHOICES = sizeof AMBIENT_MIN / sizeof AMBIENT_MIN[0];
 struct Settings {
   int turn = TURN_AUTO;
   bool sound = false;       // as the board came: buzzer off
+  bool mute = false;        // fork: quick settings' Mute: nothing sounds, the timer included
   bool fahrenheit = false;
   int sleepChoice = 0;      // index into SLEEP_MINUTES; on battery only
   uint32_t hidden = 0;      // apps left off the home screen, one bit each
@@ -449,6 +450,7 @@ static int quickFrom = SCREEN_HOME;
 static bool demoMode;               // screenshots: made-up events, notes, town and network (serial "demo on")  // where the quick settings go back to
 static int settingsPage;             // Settings' main list, or one of its option pages
 static int listPage;                 // the page of a long list (Settings, About) on screen
+static bool aboutNotes;               // fork, About: showing What's new (fork_relnotes.ino)
 // Photos and Quote: a double tap turns full screen on and off (contentTap()).
 static const uint32_t DTAP_MS = 350;
 static const int DTAP_PX = 40;
@@ -555,7 +557,7 @@ static void holdAt(int pin, int level) {
 }
 
 static void beep(int hz, int ms) {
-  if (!settings.sound) return;
+  if (!settings.sound || settings.mute) return;
   tone(PIN_BUZZER, hz, ms);
   delay(ms + 10);
   noTone(PIN_BUZZER);
@@ -923,6 +925,7 @@ static void settingsLoad() {
   prefs.begin("sticky", false);
   settings.turn = constrain(prefs.getInt("turn", TURN_AUTO), 0, TURN_COUNT - 1);
   settings.sound = prefs.getBool("sound", false);
+  settings.mute = prefs.getBool("mute", false);
   settings.fahrenheit = prefs.getBool("fahrenheit", false);
   if (prefs.isKey("sleep2")) settings.sleepChoice = constrain(prefs.getInt("sleep2", 0), 0, SLEEP_CHOICES - 1);
   else {
@@ -976,6 +979,7 @@ static void settingsLoad() {
 static void settingsSave() {
   prefs.putInt("turn", settings.turn);
   prefs.putBool("sound", settings.sound);
+  prefs.putBool("mute", settings.mute);
   prefs.putBool("fahrenheit", settings.fahrenheit);
   prefs.putInt("sleep2", settings.sleepChoice);
   prefs.putInt("clean", settings.cleanChoice);

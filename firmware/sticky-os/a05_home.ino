@@ -486,7 +486,8 @@ static void homeTap(int x, int y) {
 // ---------------------------------------------------------------- quick settings
 
 // Fork (v1.16): no Sleep now (UP and DOWN held, or the auto sleep, still sleep); an icon on each tile.
-enum Quick { Q_ROTATION, Q_SOUND, Q_WIFI, Q_CLEAN, Q_SETTINGS, Q_COUNT };
+// Mute (was Sound, the button beeps: still in Settings > Buttons) silences the timer too.
+enum Quick { Q_ROTATION, Q_MUTE, Q_WIFI, Q_CLEAN, Q_SETTINGS, Q_COUNT };
 
 static void quickTile(int i, int &x, int &y, int &w, int &h) {
   int cols = TALL ? 2 : 3;
@@ -512,7 +513,7 @@ static void drawQuick() {
     String v;
     switch (i) {
       case Q_ROTATION: label = T(S_Q_ROTATION); on = settings.turn == TURN_AUTO; value = T(on ? S_Q_ROTATION_ON : S_Q_LOCKED); break;
-      case Q_SOUND: label = T(S_Q_SOUND); on = settings.sound; value = T(on ? S_ON : S_OFF); break;
+      case Q_MUTE: label = T(S_Q_MUTE); on = settings.mute; value = T(on ? S_Q_MUTE_ON : S_OFF); break;
       case Q_WIFI:
         label = T(S_Q_WIFI);
         on = netUp();
@@ -534,7 +535,7 @@ static void drawQuick() {
     int icx = x + 34, icy = y + (TALL ? 38 : 32), is = 32;
     switch (i) {
       case Q_ROTATION: fdraw::iconRotate(*canvas, icx, icy, is, fg); break;
-      case Q_SOUND: fdraw::iconSound(*canvas, icx, icy, is, settings.sound, fg); break;
+      case Q_MUTE: fdraw::iconSound(*canvas, icx, icy, is, !settings.mute, fg); break;
       case Q_WIFI: fdraw::iconWifi(*canvas, icx, icy, is, fg); break;
       case Q_CLEAN: fdraw::iconClean(*canvas, icx, icy, is, fg); break;
       case Q_SETTINGS: fdraw::iconGear(*canvas, icx, icy, is, fg, bg); break;
@@ -576,9 +577,10 @@ static void quickTap(int x, int y) {
         } else settings.turn = TURN_AUTO;
         settingsSave();
         break;
-      case Q_SOUND:
-        settings.sound = !settings.sound;
+      case Q_MUTE:
+        settings.mute = !settings.mute;
         settingsSave();
+        Serial.printf("settings: mute %d\n", settings.mute);
         beep(2600, 40);
         break;
       case Q_WIFI: reconnectAsk = true; break;
